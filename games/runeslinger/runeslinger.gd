@@ -448,6 +448,8 @@ func set_shell_paused(p: bool) -> void:
 
 func _input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		if SettingsStore.should_show_touch_controls():
+			return
 		_mouse_firing = event.pressed and _started and not _over and not _shell_paused
 	if not _started or _over or _shell_paused:
 		return
@@ -462,8 +464,16 @@ func _input(event: InputEvent) -> void:
 		elif ks == SettingsStore.get_keybind("runeslinger", "catalystSwap"):
 			_swap_slot("catalyst")
 
+var _last_wall_msec: int = 0
+var _radar_frame_tick: int = 0
+var _hud_last_shrines: int = -1
+
 func _process(delta: float) -> void:
-	var wall_dt := minf(delta, 0.25)
+	var now_ms := Time.get_ticks_msec()
+	if _last_wall_msec == 0:
+		_last_wall_msec = now_ms
+	var wall_dt := clampf(float(now_ms - _last_wall_msec) / 1000.0, 0.0, 0.5)
+	_last_wall_msec = now_ms
 	_now_sec += wall_dt
 	if _shell_paused:
 		return
@@ -472,7 +482,8 @@ func _process(delta: float) -> void:
 	_bg_canvas.queue_redraw()
 	_world_draw.queue_redraw()
 	_overlay_draw.queue_redraw()
-	if _radar_draw != null:
+	_radar_frame_tick += 1
+	if _radar_draw != null and _radar_frame_tick % SettingsStore.get_minimap_interval() == 0:
 		_radar_draw.queue_redraw()
 
 func _physics_process(raw_dt: float) -> void:
@@ -1011,25 +1022,27 @@ func _update_hud() -> void:
 	_dash_bar.value = clampf((1.0 - float(_player["dash_cd"]) / 1.12) * 100.0, 0.0, 100.0)
 	_chrono_pill.visible = _slow_mo_timer > 0.0 and not _victory_slow_mo
 
-	if _shrines_destroyed >= 3:
-		_obj_lbl.text = "NE BRIDGE OPEN: SLAY ARCH-RUNESMITH!"
-		_obj_lbl.add_theme_color_override("font_color", Color("#fb7185"))
-	else:
-		_obj_lbl.text = "SHATTER OUTER SHRINES (%d/3)" % _shrines_destroyed
-		_obj_lbl.add_theme_color_override("font_color", Color("#fbbf24"))
-
-	for i in range(4):
-		var pip := _pips[i]
-		if i < 3:
-			if i < _shrines_destroyed:
-				pip.add_theme_stylebox_override("panel", AetherTheme.box(Color("#fbbf24"), Color("#fef08a"), 2, 999, 0, 0))
-			else:
-				pip.add_theme_stylebox_override("panel", AetherTheme.box(Color.TRANSPARENT, Color("#64748b"), 2, 999, 0, 0))
+	if _hud_last_shrines != _shrines_destroyed:
+		_hud_last_shrines = _shrines_destroyed
+		if _shrines_destroyed >= 3:
+			_obj_lbl.text = "NE BRIDGE OPEN: SLAY ARCH-RUNESMITH!"
+			_obj_lbl.add_theme_color_override("font_color", Color("#fb7185"))
 		else:
-			if _shrines_destroyed >= 3:
-				pip.add_theme_stylebox_override("panel", AetherTheme.box(Color(244.0/255.0, 63.0/255.0, 94.0/255.0, 0.35), Color("#fb7185"), 2, 999, 0, 0))
+			_obj_lbl.text = "SHATTER OUTER SHRINES (%d/3)" % _shrines_destroyed
+			_obj_lbl.add_theme_color_override("font_color", Color("#fbbf24"))
+
+		for i in range(4):
+			var pip := _pips[i]
+			if i < 3:
+				if i < _shrines_destroyed:
+					pip.add_theme_stylebox_override("panel", AetherTheme.box(Color("#fbbf24"), Color("#fef08a"), 2, 999, 0, 0))
+				else:
+					pip.add_theme_stylebox_override("panel", AetherTheme.box(Color.TRANSPARENT, Color("#64748b"), 2, 999, 0, 0))
 			else:
-				pip.add_theme_stylebox_override("panel", AetherTheme.box(Color.TRANSPARENT, Color("#64748b"), 2, 999, 0, 0))
+				if _shrines_destroyed >= 3:
+					pip.add_theme_stylebox_override("panel", AetherTheme.box(Color(244.0/255.0, 63.0/255.0, 94.0/255.0, 0.35), Color("#fb7185"), 2, 999, 0, 0))
+				else:
+					pip.add_theme_stylebox_override("panel", AetherTheme.box(Color.TRANSPARENT, Color("#64748b"), 2, 999, 0, 0))
 
 	var core: Dictionary = CORES[int(_equipped["core"])]
 	var form: Dictionary = FORMS[int(_equipped["form"])]

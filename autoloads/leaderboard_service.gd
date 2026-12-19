@@ -16,9 +16,66 @@ var _project_id: String = ""
 var _id_token: String = ""
 var _refresh_token: String = ""
 
+const SEEDED_RIVALS: Dictionary = {
+	"runeslinger": [
+		["seed_rs_1", "ArchMageVaelen", 68420, 14],
+		["seed_rs_2", "FrostWeaver", 79150, 9],
+		["seed_rs_3", "AstralComet", 91800, 11],
+		["seed_rs_4", "EmberSlinger", 104300, 7],
+		["seed_rs_5", "VoltCatalyst", 118950, 5],
+		["seed_rs_6", "SkyIslandSage", 136400, 4],
+		["seed_rs_7", "RuneSeeker", 158200, 3],
+		["seed_rs_8", "ShrineBreaker", 184600, 2],
+	],
+	"aether-clock": [
+		["seed_ac_1", "ChronoSeraph", 58200, 16],
+		["seed_ac_2", "BelfryPhantom", 71450, 10],
+		["seed_ac_3", "ApexTemplar", 84900, 8],
+		["seed_ac_4", "FoundryAce", 99600, 6],
+		["seed_ac_5", "PhaseDuelist", 114300, 5],
+		["seed_ac_6", "BrassClocksmith", 132750, 4],
+		["seed_ac_7", "CryptRunner", 154100, 3],
+		["seed_ac_8", "SealKeeper", 179800, 2],
+	],
+	"chrono-siege": [
+		["seed_cs_1", "TetherRanger", 63800, 15],
+		["seed_cs_2", "YankMaster", 76250, 11],
+		["seed_cs_3", "BastionGhost", 89400, 8],
+		["seed_cs_4", "OutpostSniper", 103100, 6],
+		["seed_cs_5", "GolemSlayer", 119850, 5],
+		["seed_cs_6", "ValleyWarden", 138500, 4],
+		["seed_cs_7", "TrapTactician", 162900, 3],
+		["seed_cs_8", "KeepRaider", 191200, 2],
+	],
+}
+
 func _ready() -> void:
 	_load_config()
 	_load_cache()
+	_ensure_seeded_rivals()
+
+func _ensure_seeded_rivals() -> void:
+	var changed := false
+	for gid in SEEDED_RIVALS.keys():
+		if not _cache.has(gid) or typeof(_cache[gid]) != TYPE_DICTIONARY:
+			_cache[gid] = {}
+		var bucket: Dictionary = _cache[gid]
+		if bucket.size() < 4:
+			for row in SEEDED_RIVALS[gid]:
+				var suid: String = str(row[0])
+				if not bucket.has(suid):
+					bucket[suid] = {
+						"uid": suid,
+						"player_name": str(row[1]),
+						"game_id": gid,
+						"best_time_ms": int(row[2]),
+						"runs_completed": int(row[3]),
+						"updated_at_ms": 1700000000000,
+					}
+					changed = true
+			_cache[gid] = bucket
+	if changed:
+		_save_cache()
 
 func is_firebase_configured() -> bool:
 	return not _api_key.is_empty() and not _project_id.is_empty()

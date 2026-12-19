@@ -241,10 +241,13 @@ class ComboTracker:
 	func get_speed_mult() -> float:
 		return 1.0 + minf(0.12, maxf(0.0, float(count - 1)) * 0.025)
 
+	var _sb_cache: Dictionary = {}
+
 	func render_hud(ci: CanvasItem, view_size: Vector2, now_sec: float, y_offset: float = 0.0) -> void:
 		if count < 2 or timer <= 0.0:
 			return
-		var accent := Color("#fb7185") if count >= 7 else (Color("#fbbf24") if count >= 4 else Color("#38bdf8"))
+		var tier := 2 if count >= 7 else (1 if count >= 4 else 0)
+		var accent := Color("#fb7185") if tier == 2 else (Color("#fbbf24") if tier == 1 else Color("#38bdf8"))
 		var ratio := clampf(timer / DECAY_WINDOW, 0.0, 1.0)
 		var pop_scale := (1.0 + sin((pop_timer / 0.24) * PI) * 0.16) if pop_timer > 0.0 else 1.0
 		var pulse := 0.92 + sin(now_sec * 10.0) * 0.08
@@ -255,8 +258,9 @@ class ComboTracker:
 		var dmg_pct := int(roundf((get_damage_mult() - 1.0) * 100.0))
 
 		ci.draw_set_transform(Vector2(cx, cy), 0.0, Vector2(pop_scale, pop_scale))
-		var sb := AetherTheme.box(Color(9.0/255.0, 13.0/255.0, 26.0/255.0, 0.88), accent, 2, 10, 0, 0)
-		ci.draw_style_box(sb, Rect2(-badge_w * 0.5, -badge_h * 0.5, badge_w, badge_h))
+		if not _sb_cache.has(tier):
+			_sb_cache[tier] = AetherTheme.box(Color(9.0/255.0, 13.0/255.0, 26.0/255.0, 0.88), accent, 2, 10, 0, 0)
+		ci.draw_style_box(_sb_cache[tier], Rect2(-badge_w * 0.5, -badge_h * 0.5, badge_w, badge_h))
 		ci.draw_string(SpriteAtlas.font_inter_black, Vector2(-badge_w * 0.5 + 11.0, 2.0), "%dx COMBO" % count, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, accent)
 		ci.draw_string(SpriteAtlas.font_inter_extrabold, Vector2(0.0, 1.0), "+%d%% DMG" % dmg_pct, HORIZONTAL_ALIGNMENT_RIGHT, int(badge_w * 0.5 - 11.0), 10, Color(248.0/255.0, 250.0/255.0, 252.0/255.0, pulse))
 		var track_x := -badge_w * 0.5 + 10.0

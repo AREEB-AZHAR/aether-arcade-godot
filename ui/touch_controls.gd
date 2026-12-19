@@ -1,7 +1,8 @@
 class_name TouchControls
 extends Control
 ## Multi-touch Brawl-style virtual controls overlay for mobile gameplay.
-## Switches live between Joystick and 4-Way D-Pad via SettingsStore.mobile_control_style.
+## Reads custom positions & scales live from SettingsStore.get_touch_placement()
+## and redraws ONLY on input or state changes (zero idle CPU cost).
 
 signal action_triggered(action_name: String, pressed: bool)
 
@@ -26,7 +27,14 @@ const AIM_DRAG_THRESHOLD: float = 20.0
 func _ready() -> void:
 	AetherTheme.fill_parent(self)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	set_process(true)
+	set_process(false)
+	SettingsStore.settings_changed.connect(queue_redraw)
+	resized.connect(queue_redraw)
+
+func set_bolt_state(next_state: String) -> void:
+	if bolt_state != next_state:
+		bolt_state = next_state
+		queue_redraw()
 
 func reset_inputs() -> void:
 	_move_touch_id = -1
@@ -45,36 +53,44 @@ func reset_inputs() -> void:
 	SettingsStore.touch_shoot_held = false
 	queue_redraw()
 
+func _placement_pos(control_id: String) -> Vector2:
+	var pl := SettingsStore.get_touch_placement(game_id, control_id)
+	return Vector2(clampf(float(pl["x_pct"]) * size.x, 42.0, maxf(42.0, size.x - 42.0)), clampf(float(pl["y_pct"]) * size.y, 88.0, maxf(88.0, size.y - 42.0)))
+
+func _placement_scale(control_id: String) -> float:
+	var pl := SettingsStore.get_touch_placement(game_id, control_id)
+	return clampf(float(pl["scale"]), 0.70, 1.40)
+
 func _get_move_center() -> Vector2:
-	var h := size.y
-	return Vector2(clampf(size.x * 0.13, 88.0, 140.0), clampf(h * 0.66, 200.0, h - 108.0))
+	return _placement_pos("moveStick")
+
+func _get_move_radius() -> float:
+	return STICK_RADIUS * _placement_scale("moveStick")
 
 func _get_action_buttons() -> Array[Dictionary]:
-	var rx := size.x - clampf(size.x * 0.10, 82.0, 120.0)
-	var by := clampf(size.y * 0.72, 220.0, size.y - 88.0)
 	match game_id:
 		"aether-clock":
 			return [
-				{"id": "shoot", "label": "SHOOT", "pos": Vector2(rx, by), "r": 42.0, "color": Color("#fbbf24"), "primary": true},
-				{"id": "jump", "label": "JUMP", "pos": Vector2(rx - 96.0, by + 18.0), "r": 36.0, "color": Color("#34d399"), "primary": false},
-				{"id": "dash", "label": "DASH", "pos": Vector2(rx - 76.0, by - 76.0), "r": 31.0, "color": Color("#38bdf8"), "primary": false},
-				{"id": "slash", "label": "SLASH", "pos": Vector2(rx - 156.0, by - 36.0), "r": 29.0, "color": Color("#c084fc"), "primary": false},
-				{"id": "rewind", "label": "R", "pos": Vector2(rx - 12.0, by - 108.0), "r": 20.0, "color": Color("#fb7185"), "primary": false},
+				{"id": "shoot", "label": "SHOOT", "pos": _placement_pos("aimStick"), "r": 42.0 * _placement_scale("aimStick"), "color": Color("#fbbf24"), "primary": true},
+				{"id": "jump", "label": "JUMP", "pos": _placement_pos("jump"), "r": 35.0 * _placement_scale("jump"), "color": Color("#34d399"), "primary": false},
+				{"id": "dash", "label": "DASH", "pos": _placement_pos("dash"), "r": 32.0 * _placement_scale("dash"), "color": Color("#38bdf8"), "primary": false},
+				{"id": "slash", "label": "SLASH", "pos": _placement_pos("slash"), "r": 30.0 * _placement_scale("slash"), "color": Color("#c084fc"), "primary": false},
+				{"id": "rewind", "label": "R", "pos": _placement_pos("rewind"), "r": 22.0 * _placement_scale("rewind"), "color": Color("#fb7185"), "primary": false},
 			]
 		"chrono-siege":
 			var is_pinned := bolt_state == "PINNED"
 			var fire_lbl := "YANK!" if is_pinned else "FIRE"
 			var fire_col := Color("#fbbf24") if is_pinned else Color("#34d399")
 			return [
-				{"id": "shoot", "label": fire_lbl, "pos": Vector2(rx, by), "r": 42.0, "color": fire_col, "primary": true},
-				{"id": "roll", "label": "ROLL", "pos": Vector2(rx - 86.0, by - 68.0), "r": 31.0, "color": Color("#10b981"), "primary": false},
-				{"id": "recall", "label": "RECALL", "pos": Vector2(rx - 104.0, by + 18.0), "r": 30.0, "color": Color("#fbbf24"), "primary": false},
-				{"id": "trap", "label": "TRAP", "pos": Vector2(rx - 166.0, by - 26.0), "r": 26.0, "color": Color("#2dd4bf"), "primary": false},
+				{"id": "shoot", "label": fire_lbl, "pos": _placement_pos("aimStick"), "r": 42.0 * _placement_scale("aimStick"), "color": fire_col, "primary": true},
+				{"id": "roll", "label": "ROLL", "pos": _placement_pos("roll"), "r": 31.0 * _placement_scale("roll"), "color": Color("#10b981"), "primary": false},
+				{"id": "recall", "label": "RECALL", "pos": _placement_pos("yank"), "r": 31.0 * _placement_scale("yank"), "color": Color("#fbbf24"), "primary": false},
+				{"id": "trap", "label": "TRAP", "pos": _placement_pos("trap"), "r": 27.0 * _placement_scale("trap"), "color": Color("#2dd4bf"), "primary": false},
 			]
 		_: # runeslinger
 			return [
-				{"id": "shoot", "label": "CAST", "pos": Vector2(rx, by), "r": 44.0, "color": Color("#38bdf8"), "primary": true},
-				{"id": "dash", "label": "DASH", "pos": Vector2(rx - 94.0, by - 48.0), "r": 34.0, "color": Color("#34d399"), "primary": false},
+				{"id": "shoot", "label": "CAST", "pos": _placement_pos("aimStick"), "r": 43.0 * _placement_scale("aimStick"), "color": Color("#38bdf8"), "primary": true},
+				{"id": "dash", "label": "DASH", "pos": _placement_pos("dash"), "r": 34.0 * _placement_scale("dash"), "color": Color("#34d399"), "primary": false},
 			]
 
 func _get_dpad_dir(pos: Vector2, center: Vector2) -> Vector2:
@@ -117,20 +133,21 @@ func _input(event: InputEvent) -> void:
 					get_viewport().set_input_as_handled()
 					queue_redraw()
 					return
-			# 2. Check left movement zone (don't steal top-left vitals or bottom-left radar)
+			# 2. Check left movement zone (don't steal top-left vitals)
 			var mc := _get_move_center()
-			if _move_touch_id == -1 and p.x < size.x * 0.42 and p.y > 90.0 and p.y < size.y - 24.0:
+			var mr := _get_move_radius()
+			if _move_touch_id == -1 and (p.distance_to(mc) <= mr + 56.0 or (p.x < size.x * 0.42 and p.y > 90.0 and p.y < size.y - 24.0)):
 				_move_touch_id = te.index
 				if SettingsStore.mobile_control_style == "dpad":
 					_move_origin = mc
 					SettingsStore.touch_move = _get_dpad_dir(p, mc)
 				else:
-					_move_origin = mc if p.distance_to(mc) <= STICK_RADIUS + 46.0 else p
+					_move_origin = mc if p.distance_to(mc) <= mr + 46.0 else p
 					var d := p - _move_origin
-					if d.length() > STICK_RADIUS:
-						d = d.normalized() * STICK_RADIUS
+					if d.length() > mr:
+						d = d.normalized() * mr
 					_move_knob = d
-					SettingsStore.touch_move = Vector2.ZERO if d.length() < 8.0 else d / STICK_RADIUS
+					SettingsStore.touch_move = Vector2.ZERO if d.length() < 8.0 else d / mr
 				get_viewport().set_input_as_handled()
 				queue_redraw()
 		else:
@@ -156,14 +173,15 @@ func _input(event: InputEvent) -> void:
 	elif event is InputEventScreenDrag:
 		var de := event as InputEventScreenDrag
 		if de.index == _move_touch_id:
+			var mr := _get_move_radius()
 			if SettingsStore.mobile_control_style == "dpad":
 				SettingsStore.touch_move = _get_dpad_dir(de.position, _move_origin)
 			else:
 				var d := de.position - _move_origin
-				if d.length() > STICK_RADIUS:
-					d = d.normalized() * STICK_RADIUS
+				if d.length() > mr:
+					d = d.normalized() * mr
 				_move_knob = d
-				SettingsStore.touch_move = Vector2.ZERO if d.length() < 8.0 else d / STICK_RADIUS
+				SettingsStore.touch_move = Vector2.ZERO if d.length() < 8.0 else d / mr
 			queue_redraw()
 		elif de.index == _aim_touch_id:
 			var d := de.position - _aim_origin
@@ -176,24 +194,22 @@ func _input(event: InputEvent) -> void:
 				SettingsStore.touch_aiming = true
 			queue_redraw()
 
-func _process(_delta: float) -> void:
-	if not visible:
-		return
-	queue_redraw()
-
 func _draw() -> void:
 	var op := clampf(SettingsStore.touch_opacity, 0.35, 1.0)
 	var mc := _move_origin if (_move_touch_id != -1 and SettingsStore.mobile_control_style == "joystick") else _get_move_center()
+	var mr := _get_move_radius()
+	var ms := _placement_scale("moveStick")
 
 	# Left movement control
 	if SettingsStore.mobile_control_style == "dpad":
-		_draw_dpad(mc, op)
+		_draw_dpad(mc, op, ms)
 	else:
-		draw_circle(mc, STICK_RADIUS, Color(10.0/255.0, 15.0/255.0, 28.0/255.0, 0.42 * op))
-		draw_arc(mc, STICK_RADIUS, 0.0, TAU, 32, Color(148.0/255.0, 163.0/255.0, 184.0/255.0, (0.72 if _move_touch_id != -1 else 0.38) * op), 2.5)
+		draw_circle(mc, mr, Color(10.0/255.0, 15.0/255.0, 28.0/255.0, 0.42 * op))
+		draw_arc(mc, mr, 0.0, TAU, 32, Color(148.0/255.0, 163.0/255.0, 184.0/255.0, (0.72 if _move_touch_id != -1 else 0.38) * op), 2.5)
 		var kpos := mc + _move_knob
-		draw_circle(kpos, 24.0, Color(56.0/255.0, 189.0/255.0, 248.0/255.0, (0.52 if _move_touch_id != -1 else 0.28) * op))
-		draw_arc(kpos, 24.0, 0.0, TAU, 24, Color(224.0/255.0, 242.0/255.0, 254.0/255.0, 0.78 * op), 2.0)
+		var kr := 24.0 * ms
+		draw_circle(kpos, kr, Color(56.0/255.0, 189.0/255.0, 248.0/255.0, (0.52 if _move_touch_id != -1 else 0.28) * op))
+		draw_arc(kpos, kr, 0.0, TAU, 24, Color(224.0/255.0, 242.0/255.0, 254.0/255.0, 0.78 * op), 2.0)
 
 	# Right action buttons
 	var btns := _get_action_buttons()
@@ -215,22 +231,24 @@ func _draw() -> void:
 		var tw := SpriteAtlas.font_inter_black.get_string_size(lbl, HORIZONTAL_ALIGNMENT_LEFT, -1, fsize).x
 		draw_string(SpriteAtlas.font_inter_black, draw_pos + Vector2(-tw * 0.5, fsize * 0.35), lbl, HORIZONTAL_ALIGNMENT_LEFT, -1, fsize, Color(1, 1, 1, (1.0 if active else 0.90) * op))
 
-func _draw_dpad(c: Vector2, op: float) -> void:
+func _draw_dpad(c: Vector2, op: float, sc: float) -> void:
 	var mv := SettingsStore.touch_move
+	var off := 34.0 * sc
+	var btn_r := 22.0 * sc
 	var dirs := [
-		{"v": Vector2(0, -1), "o": Vector2(0, -34), "lbl": "▲", "on": mv.y < -0.3},
-		{"v": Vector2(0, 1),  "o": Vector2(0, 34),  "lbl": "▼", "on": mv.y > 0.3},
-		{"v": Vector2(-1, 0), "o": Vector2(-34, 0), "lbl": "◀", "on": mv.x < -0.3},
-		{"v": Vector2(1, 0),  "o": Vector2(34, 0),  "lbl": "▶", "on": mv.x > 0.3},
+		{"o": Vector2(0, -off), "lbl": "▲", "on": mv.y < -0.3},
+		{"o": Vector2(0, off),  "lbl": "▼", "on": mv.y > 0.3},
+		{"o": Vector2(-off, 0), "lbl": "◀", "on": mv.x < -0.3},
+		{"o": Vector2(off, 0),  "lbl": "▶", "on": mv.x > 0.3},
 	]
-	draw_circle(c, 58.0, Color(10.0/255.0, 15.0/255.0, 28.0/255.0, 0.36 * op))
+	draw_circle(c, 58.0 * sc, Color(10.0/255.0, 15.0/255.0, 28.0/255.0, 0.36 * op))
 	for d in dirs:
 		var p: Vector2 = c + d["o"]
 		var on: bool = bool(d["on"])
 		var bg := Color(56.0/255.0, 189.0/255.0, 248.0/255.0, 0.52 * op) if on else Color(15.0/255.0, 23.0/255.0, 42.0/255.0, 0.65 * op)
 		var bd := Color(186.0/255.0, 230.0/255.0, 253.0/255.0, 0.9 * op) if on else Color(148.0/255.0, 163.0/255.0, 184.0/255.0, 0.45 * op)
-		draw_circle(p, 22.0, bg)
-		draw_arc(p, 22.0, 0.0, TAU, 20, bd, 2.0)
+		draw_circle(p, btn_r, bg)
+		draw_arc(p, btn_r, 0.0, TAU, 20, bd, 2.0)
 		var lbl: String = str(d["lbl"])
 		var tw := SpriteAtlas.font_inter_black.get_string_size(lbl, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
 		draw_string(SpriteAtlas.font_inter_black, p + Vector2(-tw * 0.5, 5.0), lbl, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(1, 1, 1, 0.92 * op))

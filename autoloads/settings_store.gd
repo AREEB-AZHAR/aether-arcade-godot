@@ -49,6 +49,7 @@ const GAME_TOUCH_DEFS: Dictionary = {
 		{"id": "jump", "label": "Jump", "x_pct": 0.74, "y_pct": 0.82, "scale": 1.02},
 		{"id": "dash", "label": "Dash / Phase", "x_pct": 0.74, "y_pct": 0.56, "scale": 0.96},
 		{"id": "slash", "label": "Rapier", "x_pct": 0.625, "y_pct": 0.76, "scale": 0.92},
+		{"id": "rewind", "label": "Rewind", "x_pct": 0.86, "y_pct": 0.44, "scale": 0.85},
 		{"id": "minimap", "label": "Citadel Map", "x_pct": 0.11, "y_pct": 0.86, "scale": 1.0},
 	],
 	"chrono-siege": [

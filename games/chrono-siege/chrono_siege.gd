@@ -404,6 +404,8 @@ func _input(event: InputEvent) -> void:
 	if not _started or _over or _shell_paused:
 		return
 	if event is InputEventMouseButton and event.pressed:
+		if SettingsStore.should_show_touch_controls():
+			return
 		if event.button_index == MOUSE_BUTTON_LEFT:
 			_fire_or_yank()
 		elif event.button_index == MOUSE_BUTTON_RIGHT:
@@ -417,8 +419,17 @@ func _input(event: InputEvent) -> void:
 		elif ks == SettingsStore.get_keybind("chrono-siege", "trap"):
 			_place_trap()
 
+var _last_wall_msec: int = 0
+var _radar_frame_tick: int = 0
+var _hud_bolt_state: String = ""
+var _hud_op_mask: int = -1
+
 func _process(delta: float) -> void:
-	var wall_dt := minf(delta, 0.25)
+	var now_ms := Time.get_ticks_msec()
+	if _last_wall_msec == 0:
+		_last_wall_msec = now_ms
+	var wall_dt := clampf(float(now_ms - _last_wall_msec) / 1000.0, 0.0, 0.5)
+	_last_wall_msec = now_ms
 	_now_sec += wall_dt
 	if _shell_paused:
 		return
@@ -427,7 +438,8 @@ func _process(delta: float) -> void:
 	_bg_canvas.queue_redraw()
 	_world_draw.queue_redraw()
 	_overlay_draw.queue_redraw()
-	if _radar_draw != null:
+	_radar_frame_tick += 1
+	if _radar_draw != null and _radar_frame_tick % SettingsStore.get_minimap_interval() == 0:
 		_radar_draw.queue_redraw()
 
 func _physics_process(raw_dt: float) -> void:
@@ -751,6 +763,12 @@ func _update_enemies(dt: float) -> void:
 	var px := float(_player["x"]); var py := float(_player["y"])
 	for i in range(_enemies.size()):
 		var e := _enemies[i]
+		var dx := px - float(e["x"]); var dy := py - float(e["y"])
+		var dist_sq := dx * dx + dy * dy
+		var dr := float(e["detect_range"])
+		var sleep_r := dr * 1.65
+		if not bool(e["alerted"]) and dist_sq > sleep_r * sleep_r and float(e["flash"]) <= 0.0 and absf(float(e["kb_x"])) <= 1.0 and absf(float(e["kb_y"])) <= 1.0:
+			continue
 		e["flash"] = maxf(0.0, float(e["flash"]) - dt)
 		e["hit_cd"] = maxf(0.0, float(e["hit_cd"]) - dt)
 		e["attack_cd"] = maxf(0.0, float(e["attack_cd"]) - dt)
@@ -763,10 +781,8 @@ func _update_enemies(dt: float) -> void:
 		else:
 			e["kb_x"] = 0.0; e["kb_y"] = 0.0
 
-		var dx := px - float(e["x"]); var dy := py - float(e["y"])
-		var dist := Vector2(dx, dy).length()
-		var dr := float(e["detect_range"])
-		if not bool(e["alerted"]) and dist > dr * 1.65: continue
+		if not bool(e["alerted"]) and dist_sq > sleep_r * sleep_r: continue
+		var dist := sqrt(dist_sq)
 		if not bool(e["alerted"]) and dist <= dr:
 			e["alerted"] = true
 			_fx.spawn_text(float(e["x"]), float(e["y"]) - float(e["r"]) - 22.0, "!", Color("#fde047"), 1.15)
@@ -947,27 +963,32 @@ func _update_hud() -> void:
 	_hp_bar.value = clampf(float(_player["hp"]), 0.0, 100.0)
 	_dash_bar.value = clampf((1.0 - float(_player["dash_cd"]) / 1.1) * 100.0, 0.0, 100.0)
 	var bst := str(_bolt["state"])
-	if bst == "LOADED":
-		_bolt_pill_lbl.text = "🏹 TETHER-BOLT LOADED"
-		_bolt_pill_lbl.add_theme_color_override("font_color", Color("#a7f3d0"))
-		_bolt_pill_panel.add_theme_stylebox_override("panel", AetherTheme.box(Color(6.0/255.0, 24.0/255.0, 18.0/255.0, 0.8), Color("#34d399"), 1, 999, 10, 3))
-	elif bst == "PINNED":
-		_bolt_pill_lbl.text = "⚡ PINNED — CLICK / E TO YANK!"
-		_bolt_pill_lbl.add_theme_color_override("font_color", Color("#fde68a"))
-		_bolt_pill_panel.add_theme_stylebox_override("panel", AetherTheme.box(Color(38.0/255.0, 24.0/255.0, 6.0/255.0, 0.86), Color("#fbbf24"), 1, 999, 10, 3))
-	else:
-		_bolt_pill_lbl.text = "🌪 BOLT IN FLIGHT..."
-		_bolt_pill_lbl.add_theme_color_override("font_color", Color("#fde68a"))
-	for i in range(3):
-		var freed := bool(_outposts[i]["liberated"])
-		var tp: PanelContainer = _op_tags[i]["panel"]
-		var tl: Label = _op_tags[i]["label"]
-		if freed:
-			tp.add_theme_stylebox_override("panel", AetherTheme.box(Color("#10b981"), Color("#d1fae5"), 1, 999, 9, 2))
-			tl.add_theme_color_override("font_color", Color("#051f15"))
+	if bst != _hud_bolt_state:
+		_hud_bolt_state = bst
+		if bst == "LOADED":
+			_bolt_pill_lbl.text = "🏹 TETHER-BOLT LOADED"
+			_bolt_pill_lbl.add_theme_color_override("font_color", Color("#a7f3d0"))
+			_bolt_pill_panel.add_theme_stylebox_override("panel", AetherTheme.box(Color(6.0/255.0, 24.0/255.0, 18.0/255.0, 0.8), Color("#34d399"), 1, 999, 10, 3))
+		elif bst == "PINNED":
+			_bolt_pill_lbl.text = "⚡ PINNED — CLICK / E TO YANK!"
+			_bolt_pill_lbl.add_theme_color_override("font_color", Color("#fde68a"))
+			_bolt_pill_panel.add_theme_stylebox_override("panel", AetherTheme.box(Color(38.0/255.0, 24.0/255.0, 6.0/255.0, 0.86), Color("#fbbf24"), 1, 999, 10, 3))
 		else:
-			tp.add_theme_stylebox_override("panel", AetherTheme.box(Color(30.0/255.0, 41.0/255.0, 59.0/255.0, 0.75), Color(1, 1, 1, 0.1), 1, 999, 9, 2))
-			tl.add_theme_color_override("font_color", Color("#94a3b8"))
+			_bolt_pill_lbl.text = "🌪 BOLT IN FLIGHT..."
+			_bolt_pill_lbl.add_theme_color_override("font_color", Color("#fde68a"))
+	var op_mask := (1 if bool(_outposts[0]["liberated"]) else 0) | (2 if bool(_outposts[1]["liberated"]) else 0) | (4 if bool(_outposts[2]["liberated"]) else 0)
+	if op_mask != _hud_op_mask:
+		_hud_op_mask = op_mask
+		for i in range(3):
+			var freed := bool(_outposts[i]["liberated"])
+			var tp: PanelContainer = _op_tags[i]["panel"]
+			var tl: Label = _op_tags[i]["label"]
+			if freed:
+				tp.add_theme_stylebox_override("panel", AetherTheme.box(Color("#10b981"), Color("#d1fae5"), 1, 999, 9, 2))
+				tl.add_theme_color_override("font_color", Color("#051f15"))
+			else:
+				tp.add_theme_stylebox_override("panel", AetherTheme.box(Color(30.0/255.0, 41.0/255.0, 59.0/255.0, 0.75), Color(1, 1, 1, 0.1), 1, 999, 9, 2))
+				tl.add_theme_color_override("font_color", Color("#94a3b8"))
 	_upg_light_lbl.text = "⚡ LIGHTNING TETHER (ACTIVE)" if bool(_upgrades["lightning"]) else "⚡ LIGHTNING (West Watch)"
 	_upg_light_lbl.add_theme_color_override("font_color", Color("#38bdf8") if bool(_upgrades["lightning"]) else Color("#64748b"))
 	_upg_det_lbl.text = "💥 DETONATOR YANK (ACTIVE)" if bool(_upgrades["explosive"]) else "💥 DETONATOR (East Mill)"
@@ -997,8 +1018,14 @@ class _BgDraw extends Control:
 
 class _WorldDraw extends Node2D:
 	var game
+	var _sb_yank: StyleBoxFlat
+	var _sb_op_freed: StyleBoxFlat
+	var _sb_op_locked: StyleBoxFlat
 	func _init(g) -> void:
 		game = g
+		_sb_yank = AetherTheme.box(Color(9.0/255.0, 13.0/255.0, 22.0/255.0, 0.88), Color("#fbbf24"), 1, 6, 0, 0)
+		_sb_op_freed = AetherTheme.box(Color(6.0/255.0, 13.0/255.0, 10.0/255.0, 0.84), Color(52.0/255.0, 211.0/255.0, 153.0/255.0, 0.78), 1, 999, 0, 0)
+		_sb_op_locked = AetherTheme.box(Color(6.0/255.0, 13.0/255.0, 10.0/255.0, 0.84), Color(251.0/255.0, 191.0/255.0, 36.0/255.0, 0.65), 1, 999, 0, 0)
 	func _draw() -> void:
 		var vs: Vector2 = game.get_viewport().get_visible_rect().size
 		var alpha := Engine.get_physics_interpolation_fraction()
@@ -1125,7 +1152,7 @@ class _WorldDraw extends Node2D:
 				draw_arc(bpos, (16.0 if crit else 13.0) + sin(now * (12.0 if crit else 8.0)) * 3.5, 0.0, TAU, 24, Color("#fef08a") if crit else Color(251.0/255.0, 191.0/255.0, 36.0/255.0, 0.72), 2.6 if crit else 2.0)
 				if crit:
 					var bp := Vector2(bpos.x - 44.0, bpos.y - 34.0 + sin(now * 10.0) * 2.0)
-					draw_style_box(AetherTheme.box(Color(9.0/255.0, 13.0/255.0, 22.0/255.0, 0.88), Color("#fbbf24"), 1, 6, 0, 0), Rect2(bp, Vector2(88, 18)))
+					draw_style_box(_sb_yank, Rect2(bp, Vector2(88, 18)))
 					draw_string(SpriteAtlas.font_inter_black, bp + Vector2(8, 13), "⚡ YANK CRIT!", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color("#fef08a"))
 
 		var rec_or_crit := str(b["state"]) == "RECALLING" or bool(game._yank_crit_ready)
@@ -1165,7 +1192,7 @@ class _WorldDraw extends Node2D:
 			var lbl := "%s — LIBERATED" % str(op["name"]) if freed else "%s OUTPOST" % str(op["name"])
 			var pw := roundf(float(lbl.length()) * 8.6 + 22.0)
 			var rect := Rect2(float(op["x"]) - pw * 0.5, float(op["name_y"]) - 12.0, pw, 24.0)
-			draw_style_box(AetherTheme.box(Color(6.0/255.0, 13.0/255.0, 10.0/255.0, 0.84), Color(52.0/255.0, 211.0/255.0, 153.0/255.0, 0.78) if freed else Color(251.0/255.0, 191.0/255.0, 36.0/255.0, 0.65), 1, 999, 0, 0), rect)
+			draw_style_box(_sb_op_freed if freed else _sb_op_locked, rect)
 			var tw := SpriteAtlas.font_cinzel_black.get_string_size(lbl, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
 			draw_string(SpriteAtlas.font_cinzel_black, Vector2(float(op["x"]) - tw * 0.5, float(op["name_y"]) + 4.0), lbl, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color("#6ee7b7") if freed else Color("#fde68a"))
 

@@ -72,17 +72,21 @@ func _wire_shell_ui() -> void:
 
 	for c in _controls_grid.get_children():
 		c.queue_free()
-	var defs: Array = SettingsStore.GAME_KEYBIND_DEFS.get(game_id, [])
-	for i in range(mini(6, defs.size())):
-		var d: Dictionary = defs[i]
-		var item := PanelContainer.new()
-		item.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		item.add_theme_stylebox_override("panel", AetherTheme.box(AetherTheme.BG_SECTION, Color(1, 1, 1, 0.08), 1, 10, 10, 8))
-		var iv := VBoxContainer.new()
-		iv.add_child(AetherTheme.make_label(SettingsStore.format_key_label(SettingsStore.get_keybind(game_id, str(d["action"]))), 12, accent, "black", HORIZONTAL_ALIGNMENT_CENTER))
-		iv.add_child(AetherTheme.make_label(str(d["label"]), 11, AetherTheme.TEXT_SEC, "regular", HORIZONTAL_ALIGNMENT_CENTER))
-		item.add_child(iv)
-		_controls_grid.add_child(item)
+	if SettingsStore.is_mobile_platform():
+		_controls_grid.visible = false
+	else:
+		_controls_grid.visible = true
+		var defs: Array = SettingsStore.GAME_KEYBIND_DEFS.get(game_id, [])
+		for i in range(mini(6, defs.size())):
+			var d: Dictionary = defs[i]
+			var item := PanelContainer.new()
+			item.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			item.add_theme_stylebox_override("panel", AetherTheme.box(AetherTheme.BG_SECTION, Color(1, 1, 1, 0.08), 1, 10, 10, 8))
+			var iv := VBoxContainer.new()
+			iv.add_child(AetherTheme.make_label(SettingsStore.format_key_label(SettingsStore.get_keybind(game_id, str(d["action"]))), 12, accent, "black", HORIZONTAL_ALIGNMENT_CENTER))
+			iv.add_child(AetherTheme.make_label(str(d["label"]), 11, AetherTheme.TEXT_SEC, "regular", HORIZONTAL_ALIGNMENT_CENTER))
+			item.add_child(iv)
+			_controls_grid.add_child(item)
 
 	_sync_fps_visibility()
 
@@ -179,7 +183,7 @@ func _process(delta: float) -> void:
 				_touch_controls.reset_inputs()
 			_touch_controls.visible = want_vis
 		if want_vis and _realm_node != null and _realm_node.has_method("get_touch_bolt_state"):
-			_touch_controls.bolt_state = str(_realm_node.call("get_touch_bolt_state"))
+			_touch_controls.set_bolt_state(str(_realm_node.call("get_touch_bolt_state")))
 	if not SettingsStore.show_fps_counter or _fps_label == null:
 		return
 	_fps_accum += delta

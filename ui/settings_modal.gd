@@ -111,69 +111,122 @@ func _rebuild_content() -> void:
 	_add_toggle("Haptic Feedback", "Subtle vibration on hits, critical strikes & dashes", SettingsStore.haptics_enabled, func(v: bool) -> void: SettingsStore.set_haptics_enabled(v))
 	_add_toggle("Show FPS Counter", "Display live frame rate in the bottom-right corner", SettingsStore.show_fps_counter, func(v: bool) -> void: SettingsStore.set_show_fps_counter(v))
 
-	var s_kb := _section()
-	var kvb := VBoxContainer.new()
-	kvb.add_theme_constant_override("separation", 10)
-	var khdr := HBoxContainer.new()
-	khdr.add_child(AetherTheme.make_label("Keyboard Keybinds", 13, Color.WHITE, "bold"))
-	var ksp := Control.new()
-	ksp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	khdr.add_child(ksp)
 	var names := {"runeslinger": "Runeslinger", "aether-clock": "Aether-Clock", "chrono-siege": "Chrono-Siege"}
-	for gid in ["runeslinger", "aether-clock", "chrono-siege"]:
-		var tb := AetherTheme.make_button(names[gid], "chip_active" if _active_game == gid else "chip", "sm")
-		var gc: String = gid
-		tb.pressed.connect(func() -> void:
-			_active_game = gc
+
+	# Mobile / Touch Layout Customization Section
+	if SettingsStore.is_mobile_platform() or SettingsStore.touch_controls_mode == "on":
+		var op_key := str(int(roundf(SettingsStore.touch_opacity * 100.0)))
+		if not ["50", "75", "86", "100"].has(op_key):
+			op_key = "86"
+		_add_chip_section("Touch Controls Opacity", "Adjust transparency of on-screen buttons", [
+			["50", "50%"], ["75", "75%"], ["86", "86%"], ["100", "100%"],
+		], op_key, func(val: String) -> void:
+			SettingsStore.set_touch_opacity(float(int(val)) / 100.0)
+			_rebuild_content()
+		)
+
+		var s_tl := _section()
+		var tlvb := VBoxContainer.new()
+		tlvb.add_theme_constant_override("separation", 8)
+		var tlhdr := HBoxContainer.new()
+		tlhdr.add_theme_constant_override("separation", 6)
+		tlhdr.add_child(AetherTheme.make_label("Custom Touch Layout", 13, Color.WHITE, "bold"))
+		var tlsp := Control.new()
+		tlsp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tlhdr.add_child(tlsp)
+		for gid in ["runeslinger", "aether-clock", "chrono-siege"]:
+			var tb := AetherTheme.make_button(names[gid], "chip_active" if _active_game == gid else "chip", "sm")
+			var gc: String = gid
+			tb.pressed.connect(func() -> void:
+				_active_game = gc
+				_rebuild_content()
+			)
+			tlhdr.add_child(tb)
+		tlvb.add_child(tlhdr)
+		tlvb.add_child(AetherTheme.make_label("Drag & resize the virtual stick and action buttons for each realm.", 11, AetherTheme.TEXT_MUTED, "regular"))
+		var tlfoot := HBoxContainer.new()
+		tlfoot.add_theme_constant_override("separation", 8)
+		var edit_btn := AetherTheme.make_button("Customize %s Layout" % names[_active_game], "primary", "sm")
+		edit_btn.pressed.connect(_open_touch_layout_editor)
+		tlfoot.add_child(edit_btn)
+		var rst_tl_btn := AetherTheme.make_button("Reset Layout", "glass", "sm")
+		rst_tl_btn.pressed.connect(func() -> void:
+			SettingsStore.reset_touch_layout(_active_game)
+		)
+		tlfoot.add_child(rst_tl_btn)
+		tlvb.add_child(tlfoot)
+		s_tl.add_child(tlvb)
+		_card_vb.add_child(s_tl)
+
+	# Hide Keyboard Keybinds on mobile devices (Android/iOS)
+	if not SettingsStore.is_mobile_platform():
+		var s_kb := _section()
+		var kvb := VBoxContainer.new()
+		kvb.add_theme_constant_override("separation", 10)
+		var khdr := HBoxContainer.new()
+		khdr.add_child(AetherTheme.make_label("Keyboard Keybinds", 13, Color.WHITE, "bold"))
+		var ksp := Control.new()
+		ksp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		khdr.add_child(ksp)
+		for gid in ["runeslinger", "aether-clock", "chrono-siege"]:
+			var tb := AetherTheme.make_button(names[gid], "chip_active" if _active_game == gid else "chip", "sm")
+			var gc: String = gid
+			tb.pressed.connect(func() -> void:
+				_active_game = gc
+				_listening_action = ""
+				_rebuild_content()
+			)
+			khdr.add_child(tb)
+		kvb.add_child(khdr)
+
+		var grid := GridContainer.new()
+		grid.columns = 2
+		grid.add_theme_constant_override("h_separation", 10)
+		grid.add_theme_constant_override("v_separation", 8)
+		var defs: Array = SettingsStore.GAME_KEYBIND_DEFS.get(_active_game, [])
+		for d in defs:
+			var act: String = str(d["action"])
+			var row := PanelContainer.new()
+			row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			row.add_theme_stylebox_override("panel", AetherTheme.box(Color(10.0/255.0, 14.0/255.0, 26.0/255.0, 0.7), Color(1, 1, 1, 0.08), 1, 10, 10, 6))
+			var h := HBoxContainer.new()
+			h.add_child(AetherTheme.make_label(str(d["label"]), 11, AetherTheme.TEXT_SEC, "semibold"))
+			var rsp := Control.new()
+			rsp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			h.add_child(rsp)
+			var is_l := _listening_action == act
+			var k_label := "Press key..." if is_l else SettingsStore.format_key_label(SettingsStore.get_keybind(_active_game, act))
+			var kbtn := AetherTheme.make_button(k_label, "accent" if is_l else "glass", "sm", AetherTheme.CYAN)
+			kbtn.custom_minimum_size = Vector2(74, 0)
+			kbtn.pressed.connect(func() -> void:
+				_listening_action = act
+				_rebuild_content()
+			)
+			h.add_child(kbtn)
+			row.add_child(h)
+			grid.add_child(row)
+		kvb.add_child(grid)
+
+		var kfoot := HBoxContainer.new()
+		kfoot.add_child(AetherTheme.make_label("Click any key badge to rebind (Esc cancels)", 11, AetherTheme.TEXT_MUTED, "regular"))
+		var fsp := Control.new()
+		fsp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		kfoot.add_child(fsp)
+		var rst_btn := AetherTheme.make_button("Reset %s Keys" % names[_active_game], "glass", "sm")
+		rst_btn.pressed.connect(func() -> void:
+			SettingsStore.reset_keybinds(_active_game)
 			_listening_action = ""
 			_rebuild_content()
 		)
-		khdr.add_child(tb)
-	kvb.add_child(khdr)
+		kfoot.add_child(rst_btn)
+		kvb.add_child(kfoot)
+		s_kb.add_child(kvb)
+		_card_vb.add_child(s_kb)
 
-	var grid := GridContainer.new()
-	grid.columns = 2
-	grid.add_theme_constant_override("h_separation", 10)
-	grid.add_theme_constant_override("v_separation", 8)
-	var defs: Array = SettingsStore.GAME_KEYBIND_DEFS.get(_active_game, [])
-	for d in defs:
-		var act: String = str(d["action"])
-		var row := PanelContainer.new()
-		row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		row.add_theme_stylebox_override("panel", AetherTheme.box(Color(10.0/255.0, 14.0/255.0, 26.0/255.0, 0.7), Color(1, 1, 1, 0.08), 1, 10, 10, 6))
-		var h := HBoxContainer.new()
-		h.add_child(AetherTheme.make_label(str(d["label"]), 11, AetherTheme.TEXT_SEC, "semibold"))
-		var rsp := Control.new()
-		rsp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		h.add_child(rsp)
-		var is_l := _listening_action == act
-		var k_label := "Press key..." if is_l else SettingsStore.format_key_label(SettingsStore.get_keybind(_active_game, act))
-		var kbtn := AetherTheme.make_button(k_label, "accent" if is_l else "glass", "sm", AetherTheme.CYAN)
-		kbtn.custom_minimum_size = Vector2(74, 0)
-		kbtn.pressed.connect(func() -> void:
-			_listening_action = act
-			_rebuild_content()
-		)
-		h.add_child(kbtn)
-		row.add_child(h)
-		grid.add_child(row)
-	kvb.add_child(grid)
-
-	var kfoot := HBoxContainer.new()
-	kfoot.add_child(AetherTheme.make_label("Click any key badge to rebind (Esc cancels)", 11, AetherTheme.TEXT_MUTED, "regular"))
-	var fsp := Control.new()
-	fsp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	kfoot.add_child(fsp)
-	var rst_btn := AetherTheme.make_button("Reset %s Keys" % names[_active_game], "glass", "sm")
-	rst_btn.pressed.connect(func() -> void:
-		SettingsStore.reset_keybinds(_active_game)
-		_listening_action = ""
-		_rebuild_content()
-	)
-	kfoot.add_child(rst_btn)
-	kvb.add_child(kfoot)
-	s_kb.add_child(kvb)
-	_card_vb.add_child(s_kb)
+func _open_touch_layout_editor() -> void:
+	var ed := TouchLayoutEditor.new()
+	ed.game_id = _active_game
+	add_child(ed)
 
 func _add_chip_section(title: String, sub: String, options: Array, current: String, on_pick: Callable) -> void:
 	var sec := _section()

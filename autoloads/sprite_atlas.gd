@@ -198,31 +198,29 @@ func draw_tile(ci: CanvasItem, atlas_key: String, col: int, row: int, dest: Rect
 	return true
 
 func draw_tiled_rect(ci: CanvasItem, atlas_key: String, col: int, row: int, rect: Rect2, tile_draw_size: float = 32.0, modulate: Color = Color.WHITE) -> bool:
-	var tex: Texture2D = atlas_textures.get(atlas_key, null)
-	if tex == null or rect.size.x <= 0.0 or rect.size.y <= 0.0:
+	if rect.size.x <= 0.0 or rect.size.y <= 0.0:
+		return false
+	var tile_tex := get_tile_tex(atlas_key, col, row)
+	if tile_tex == null:
 		return false
 	var step := maxf(8.0, roundf(tile_draw_size))
-	var scale_ratio := float(TILE_SIZE) / step
-	var x0 := rect.position.x
-	var y0 := rect.position.y
-	var x_end := x0 + rect.size.x
-	var y_end := y0 + rect.size.y
-	var ty := y0
-	while ty < y_end:
-		var dh := minf(step, y_end - ty)
-		var sh := dh * scale_ratio
-		var tx := x0
-		while tx < x_end:
-			var dw := minf(step, x_end - tx)
-			var sw := dw * scale_ratio
-			ci.draw_texture_rect_region(
-				tex,
-				Rect2(tx, ty, dw, dh),
-				Rect2(col * TILE_SIZE, row * TILE_SIZE, sw, sh),
-				modulate
-			)
-			tx += step
-		ty += step
+	# Single GPU draw call using hardware UV repeat (TEXTURE_REPEAT_ENABLED on _WorldDraw)
+	if is_equal_approx(step, float(TILE_SIZE)):
+		ci.draw_texture_rect(tile_tex, rect, true, modulate)
+		return true
+	var u0 := 0.0
+	var v0 := 0.0
+	var u1 := rect.size.x / step
+	var v1 := rect.size.y / step
+	var pts := PackedVector2Array([
+		rect.position,
+		Vector2(rect.position.x + rect.size.x, rect.position.y),
+		rect.position + rect.size,
+		Vector2(rect.position.x, rect.position.y + rect.size.y),
+	])
+	var uvs := PackedVector2Array([Vector2(u0, v0), Vector2(u1, v0), Vector2(u1, v1), Vector2(u0, v1)])
+	var cols := PackedColorArray([modulate, modulate, modulate, modulate])
+	ci.draw_polygon(pts, cols, uvs, tile_tex)
 	return true
 
 func draw_tiled_wall(ci: CanvasItem, atlas_key: String, rect: Rect2, body_tile: Vector2i, cap_tile: Vector2i = Vector2i(-1, -1), tile_draw_size: float = 32.0, modulate: Color = Color.WHITE) -> bool:

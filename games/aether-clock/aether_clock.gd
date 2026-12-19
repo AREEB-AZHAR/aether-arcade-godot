@@ -492,6 +492,8 @@ func _input(event: InputEvent) -> void:
 	if not _started or _over or _shell_paused:
 		return
 	if event is InputEventMouseButton and event.pressed:
+		if SettingsStore.should_show_touch_controls():
+			return
 		if event.button_index == MOUSE_BUTTON_LEFT:
 			_fire_flintlock()
 		elif event.button_index == MOUSE_BUTTON_RIGHT:
@@ -514,8 +516,16 @@ func _input(event: InputEvent) -> void:
 		elif not event.pressed and is_jump and float(_player["dash_timer"]) <= 0.0 and float(_player["vy"]) < -180.0:
 			_player["vy"] = float(_player["vy"]) * 0.55
 
+var _last_wall_msec: int = 0
+var _minimap_frame_tick: int = 0
+var _hud_seal_mask: int = -1
+
 func _process(delta: float) -> void:
-	var wall_dt := minf(delta, 0.25)
+	var now_ms := Time.get_ticks_msec()
+	if _last_wall_msec == 0:
+		_last_wall_msec = now_ms
+	var wall_dt := clampf(float(now_ms - _last_wall_msec) / 1000.0, 0.0, 0.5)
+	_last_wall_msec = now_ms
 	_now_sec += wall_dt
 	if _shell_paused:
 		return
@@ -527,7 +537,8 @@ func _process(delta: float) -> void:
 	_bg_canvas.queue_redraw()
 	_world_draw.queue_redraw()
 	_overlay_draw.queue_redraw()
-	if _minimap_draw != null:
+	_minimap_frame_tick += 1
+	if _minimap_draw != null and _minimap_frame_tick % SettingsStore.get_minimap_interval() == 0:
 		_minimap_draw.queue_redraw()
 
 func _physics_process(raw_dt: float) -> void:
@@ -764,6 +775,12 @@ func _update_enemies(dt: float) -> void:
 	var px := float(_player["x"]); var py := float(_player["y"])
 	for idx in range(_enemies.size()):
 		var e := _enemies[idx]
+		var dx := px - float(e["x"]); var dy := py - float(e["y"])
+		var dist_sq := dx * dx + dy * dy
+		var dr := float(e["detect_range"])
+		var sleep_r := dr * 1.55
+		if not bool(e["alerted"]) and dist_sq > sleep_r * sleep_r and float(e["hit_flash"]) <= 0.0 and absf(float(e["kb_x"])) <= 1.0:
+			continue
 		e["hit_flash"] = maxf(0.0, float(e["hit_flash"]) - dt)
 		var kbx := float(e["kb_x"])
 		if absf(kbx) > 1.0:
@@ -771,12 +788,9 @@ func _update_enemies(dt: float) -> void:
 			e["kb_x"] = kbx * exp(-12.0 * dt)
 		else:
 			e["kb_x"] = 0.0
-
-		var dx := px - float(e["x"]); var dy := py - float(e["y"])
-		var dist := Vector2(dx, dy).length()
-		var dr := float(e["detect_range"])
-		if not bool(e["alerted"]) and dist > dr * 1.55:
+		if not bool(e["alerted"]) and dist_sq > sleep_r * sleep_r:
 			continue
+		var dist := sqrt(dist_sq)
 		var dir_to_p := 1.0 if dx >= 0.0 else -1.0
 		var in_cone := (dir_to_p == float(e["facing"])) or dist < 120.0 or bool(e["alerted"])
 		if dist <= dr and in_cone and ((_sim_tick + idx) % 4 == 0):
@@ -893,18 +907,21 @@ func _update_hud() -> void:
 	elif py < -260.0: wing = "ASTRAL OBSERVATORY — APEX SANCTUM"
 	if wing != _last_wing:
 		_last_wing = wing; _wing_lbl.text = wing
-	for k in _seal_badges.keys():
-		var info: Dictionary = _seal_badges[k]
-		var unlocked := bool(_progression["seals"][k])
-		var bp: PanelContainer = info["panel"]
-		var bl: Label = info["label"]
-		var col: Color = info["color"]
-		if unlocked:
-			bp.add_theme_stylebox_override("panel", AetherTheme.box(col, Color("#fef08a"), 1, 999, 8, 2))
-			bl.add_theme_color_override("font_color", Color("#080710"))
-		else:
-			bp.add_theme_stylebox_override("panel", AetherTheme.box(Color(30.0/255.0, 41.0/255.0, 59.0/255.0, 0.72), Color(1, 1, 1, 0.12), 1, 999, 8, 2))
-			bl.add_theme_color_override("font_color", Color("#94a3b8"))
+	var mask := (1 if bool(_progression["seals"]["dash"]) else 0) | (2 if bool(_progression["seals"]["wall"]) else 0) | (4 if bool(_progression["seals"]["phase"]) else 0) | (8 if bool(_progression["seals"]["kronos"]) else 0)
+	if mask != _hud_seal_mask:
+		_hud_seal_mask = mask
+		for k in _seal_badges.keys():
+			var info: Dictionary = _seal_badges[k]
+			var unlocked := bool(_progression["seals"][k])
+			var bp: PanelContainer = info["panel"]
+			var bl: Label = info["label"]
+			var col: Color = info["color"]
+			if unlocked:
+				bp.add_theme_stylebox_override("panel", AetherTheme.box(col, Color("#fef08a"), 1, 999, 8, 2))
+				bl.add_theme_color_override("font_color", Color("#080710"))
+			else:
+				bp.add_theme_stylebox_override("panel", AetherTheme.box(Color(30.0/255.0, 41.0/255.0, 59.0/255.0, 0.72), Color(1, 1, 1, 0.12), 1, 999, 8, 2))
+				bl.add_theme_color_override("font_color", Color("#94a3b8"))
 
 func _show_intro_modal() -> void:
 	_make_modal("AETHER-CLOCK CITADEL", Color("#fbbf24"), "Explore 5 gothic cathedral wings and claim the Apex Chrono-Seal before the 120s clock collapses. Seals persist across loops!", "IGNITE THE AETHER-CLOCK", true)

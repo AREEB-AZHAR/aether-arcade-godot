@@ -3,6 +3,7 @@ extends Control
 ## Animated twilight observatory backdrop matching HubBackgroundRenderer in BackgroundRenderer.ts 1:1.
 
 var _t: float = 0.0
+var _draw_accum: float = 0.0
 var _pointer := Vector2(0.5, 0.5)
 var _motes: Array[Dictionary] = []
 var _gears: Array[Dictionary] = []
@@ -69,9 +70,14 @@ func _input(event: InputEvent) -> void:
 		_pointer = Vector2(clampf(event.position.x / size.x, 0.0, 1.0), clampf(event.position.y / size.y, 0.0, 1.0))
 
 func _process(delta: float) -> void:
-	if not visible:
+	if not is_visible_in_tree():
 		return
 	_t += delta
+	if SettingsStore.is_mobile_platform():
+		_draw_accum += delta
+		if _draw_accum < 0.033:
+			return
+		_draw_accum = 0.0
 	queue_redraw()
 
 func _draw() -> void:
