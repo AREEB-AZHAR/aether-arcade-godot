@@ -256,6 +256,52 @@ func restart_run() -> void:
 	_build_loop_world()
 	_started = true
 
+func is_gameplay_active() -> bool:
+	return _started and not _over and not _shell_paused
+
+func handle_touch_action(action_name: String, pressed: bool) -> void:
+	if not is_gameplay_active():
+		return
+	match action_name:
+		"jump":
+			if pressed:
+				_player["jump_buffer"] = 0.14
+			elif float(_player["dash_timer"]) <= 0.0 and float(_player["vy"]) < -180.0:
+				_player["vy"] = float(_player["vy"]) * 0.55
+		"dash":
+			if pressed:
+				_trigger_dash()
+		"slash":
+			if pressed:
+				_trigger_rapier()
+		"rewind":
+			if pressed:
+				_trigger_collapse("TIME")
+		"shoot":
+			if pressed:
+				_apply_touch_auto_aim()
+				_fire_flintlock()
+
+func _apply_touch_auto_aim() -> void:
+	if SettingsStore.touch_aiming:
+		_player["aim_x"] = SettingsStore.touch_aim.x
+		_player["aim_y"] = SettingsStore.touch_aim.y
+		return
+	if not SettingsStore.aim_assist:
+		return
+	var vs := get_viewport().get_visible_rect().size
+	var eb := _cam.get_visible_bounds(vs, 24.0)
+	var cands: Array[Dictionary] = []
+	for e in _enemies:
+		if eb.has_point(Vector2(float(e["x"]), float(e["y"]))):
+			cands.append(e)
+	var res := CombatUtils.find_nearest_target(float(_player["x"]), float(_player["y"]), cands, 460.0)
+	if not res.is_empty():
+		var dv: Vector2 = res["aim"]
+		_player["aim_x"] = dv.x
+		_player["aim_y"] = dv.y
+		_player["facing"] = 1.0 if dv.x >= 0.0 else -1.0
+
 func _begin_next_loop() -> void:
 	if _modal_root != null:
 		_modal_root.visible = false
@@ -523,11 +569,15 @@ func _step(dt: float) -> void:
 			_player["reload_timer"] = 0.95
 
 	# Aim
-	var mw := _cam.screen_to_world(get_viewport().get_mouse_position(), vs)
-	var av := Vector2(mw.x - float(_player["x"]), mw.y - float(_player["y"]))
-	if av.length() > 2.0:
-		var an := av.normalized()
-		_player["aim_x"] = an.x; _player["aim_y"] = an.y
+	if SettingsStore.touch_aiming:
+		_player["aim_x"] = SettingsStore.touch_aim.x
+		_player["aim_y"] = SettingsStore.touch_aim.y
+	elif not SettingsStore.should_show_touch_controls():
+		var mw := _cam.screen_to_world(get_viewport().get_mouse_position(), vs)
+		var av := Vector2(mw.x - float(_player["x"]), mw.y - float(_player["y"]))
+		if av.length() > 2.0:
+			var an := av.normalized()
+			_player["aim_x"] = an.x; _player["aim_y"] = an.y
 
 	var mv := SettingsStore.get_move_vector("aether-clock")
 	var was_dashing := float(_player["dash_timer"]) > 0.0
@@ -816,6 +866,9 @@ func _build_hud() -> void:
 	mvb.add_child(_minimap_draw)
 
 	_modal_root = %IntroModal
+	var leg := get_node_or_null("HUDLayer/LegendLabel") as Label
+	if leg != null:
+		leg.visible = not SettingsStore.should_show_touch_controls()
 	(%ModalMenuButton as Button).pressed.connect(func() -> void: exit_requested.emit())
 	(%ModalCtaButton as Button).pressed.connect(func() -> void:
 		if _modal_is_intro:

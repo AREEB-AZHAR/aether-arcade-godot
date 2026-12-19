@@ -22,6 +22,20 @@ func _ready() -> void:
 	AetherTheme.fill_parent(_screen_host)
 
 	show_home()
+	_play_startup_splash()
+
+func _play_startup_splash() -> void:
+	var splash_layer := CanvasLayer.new()
+	splash_layer.layer = 50
+	add_child(splash_layer)
+	var sp := SplashScreen.new()
+	sp.finished.connect(func() -> void:
+		get_tree().create_timer(0.45).timeout.connect(func() -> void:
+			if is_instance_valid(splash_layer):
+				splash_layer.queue_free()
+		)
+	)
+	splash_layer.add_child(sp)
 
 func _clear_current() -> void:
 	if _settings_overlay != null:

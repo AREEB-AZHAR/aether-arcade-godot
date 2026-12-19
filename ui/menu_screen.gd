@@ -26,8 +26,16 @@ func _ready() -> void:
 	_lb_btn.pressed.connect(func() -> void: open_leaderboard.emit())
 	_st_btn.pressed.connect(func() -> void: open_settings.emit())
 	_home_btn.pressed.connect(func() -> void: back_home.emit())
+	get_viewport().size_changed.connect(_fit_to_viewport)
+	_fit_to_viewport()
 	_rebuild_chips()
 	_rebuild_cards()
+
+func _fit_to_viewport() -> void:
+	var vp := get_viewport().get_visible_rect().size
+	var mc := get_node_or_null("ContentCenter/MainCol") as VBoxContainer
+	if mc != null:
+		mc.custom_minimum_size.x = minf(860.0, maxf(680.0, vp.x - 40.0))
 
 func _rebuild_chips() -> void:
 	for c in _chips_row.get_children():

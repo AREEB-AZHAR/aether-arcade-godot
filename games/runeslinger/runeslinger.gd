@@ -406,6 +406,41 @@ func restart_run() -> void:
 	_seed_world()
 	_started = true
 
+func is_gameplay_active() -> bool:
+	return _started and not _over and not _shell_paused
+
+func handle_touch_action(action_name: String, pressed: bool) -> void:
+	if not is_gameplay_active():
+		return
+	match action_name:
+		"dash":
+			if pressed:
+				_trigger_dash()
+		"shoot":
+			if pressed:
+				_apply_touch_auto_aim()
+				if float(_player["fire_cd"]) <= 0.0:
+					_fire_spell()
+
+func _apply_touch_auto_aim() -> void:
+	if SettingsStore.touch_aiming:
+		_player["aim_x"] = SettingsStore.touch_aim.x
+		_player["aim_y"] = SettingsStore.touch_aim.y
+		return
+	if not SettingsStore.aim_assist:
+		return
+	var vs := get_viewport().get_visible_rect().size
+	var eb := _cam.get_visible_bounds(vs, 24.0)
+	var cands: Array[Dictionary] = []
+	for e in _enemies:
+		if eb.has_point(Vector2(float(e["x"]), float(e["y"]))):
+			cands.append(e)
+	var res := CombatUtils.find_nearest_target(float(_player["x"]), float(_player["y"]), cands, 540.0)
+	if not res.is_empty():
+		var dv: Vector2 = res["aim"]
+		_player["aim_x"] = dv.x
+		_player["aim_y"] = dv.y
+
 func set_shell_paused(p: bool) -> void:
 	_shell_paused = p
 	if p:
@@ -469,12 +504,18 @@ func _step(dt: float, raw_dt: float) -> void:
 	_player["fire_cd"] = maxf(0.0, float(_player["fire_cd"]) - dt)
 	_player["mana"] = minf(float(_player["max_mana"]), float(_player["mana"]) + 26.0 * raw_dt)
 
-	var m_world := _cam.screen_to_world(get_viewport().get_mouse_position(), view_size)
-	var aim_vec := Vector2(m_world.x - float(_player["x"]), m_world.y - float(_player["y"]))
-	if aim_vec.length() > 2.0:
-		var an := aim_vec.normalized()
-		_player["aim_x"] = an.x
-		_player["aim_y"] = an.y
+	if SettingsStore.touch_aiming:
+		_player["aim_x"] = SettingsStore.touch_aim.x
+		_player["aim_y"] = SettingsStore.touch_aim.y
+	elif not SettingsStore.should_show_touch_controls():
+		var m_world := _cam.screen_to_world(get_viewport().get_mouse_position(), view_size)
+		var aim_vec := Vector2(m_world.x - float(_player["x"]), m_world.y - float(_player["y"]))
+		if aim_vec.length() > 2.0:
+			var an := aim_vec.normalized()
+			_player["aim_x"] = an.x
+			_player["aim_y"] = an.y
+	elif SettingsStore.touch_shoot_held and SettingsStore.aim_assist:
+		_apply_touch_auto_aim()
 
 	if float(_player["dash_time"]) > 0.0:
 		_player["dash_time"] = float(_player["dash_time"]) - raw_dt
@@ -494,7 +535,7 @@ func _step(dt: float, raw_dt: float) -> void:
 
 	if not _victory_slow_mo:
 		_move_walkable(_player, float(_player["vx"]) * raw_dt, float(_player["vy"]) * raw_dt)
-		if _mouse_firing and float(_player["fire_cd"]) <= 0.0 and not _over:
+		if (_mouse_firing or SettingsStore.touch_shoot_held) and float(_player["fire_cd"]) <= 0.0 and not _over:
 			_fire_spell()
 		_cam.follow(float(_player["x"]), float(_player["y"]), float(_player["aim_x"]), float(_player["aim_y"]), 64.0, raw_dt, 8.0)
 	else:
@@ -939,6 +980,7 @@ func _build_hud() -> void:
 	_obj_lbl = %ObjLabel
 	_pips = [%Pip0, %Pip1, %Pip2, %Pip3]
 	_legend_lbl = %LegendLabel
+	_legend_lbl.visible = not SettingsStore.should_show_touch_controls()
 	_chrono_pill = %ChronoPill
 
 	_slot_btns = [%SlotBtn0, %SlotBtn1, %SlotBtn2]

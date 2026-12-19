@@ -23,10 +23,12 @@ A **1:1 visual, mechanical, and UI recreation** of **Aether Arcade** built in **
 ## What's Inside
 
 ### Hub & Shell (All Editable `.tscn` Scenes)
+- **Animated Startup Splash (`ui/splash_screen.gd` + `assets/art/boot_splash.png`)**: Full-bleed 1920×1080 widescreen cosmic clockwork astrolabe OS boot splash (`Cover` stretch mode) that hands off seamlessly into an animated 2.4s startup reveal with Ken Burns zoom, rotating glowing concentric arcane rings, rising starlight embers, Cinzel title fade-in, shimmering loading bar, and tap/click/key skip.
 - **Home Screen (`ui/home_screen.tscn`)**: Minimalist cosmic clockwork hub with animated rotating brass gears, brand emblem, live Game ID pill, Play / Leaderboard / Settings actions, and first-launch **Choose Your Game ID** modal.
 - **Realm Selection (`ui/menu_screen.tscn`)**: Compact horizontal cards with live animated `CardArtwork` previews, genre filter chips, and persistent play/win badges.
-- **Realm Leaderboards (`ui/leaderboard_screen.tscn`)**: Local standings cached in `user://leaderboard_cache.json` with optional Cloud Firestore REST sync (via gitignored `res://firebase_config.cfg`).
-- **Settings & Controls (`ui/settings_modal.tscn`)**: Game ID editor, graphics quality tiers (`Auto` / `Performance` / `Balanced` / `High`), mobile Joystick/D-Pad preference, 4 gameplay toggles, and per-realm rebindable keybinds with conflict swap. Pinned close header and clean non-overlapping scrollbar padding.
+- **Realm Leaderboards (`ui/leaderboard_screen.tscn`)**: Local standings cached in `user://leaderboard_cache.json` with optional Cloud Firestore REST sync (via gitignored `res://firebase_config.cfg`). Responsive width/height on mobile.
+- **Settings & Controls (`ui/settings_modal.tscn`)**: Game ID editor, graphics quality tiers (`Auto` / `Performance` / `Balanced` / `High`), **UI Scale** (`Auto` 1.30× on mobile / `100%` / `120%` / `135%`), **On-Screen Touch Controls** (`Auto` / `Always On` / `Off`), mobile Joystick/D-Pad preference, 4 gameplay toggles, and per-realm rebindable keybinds with conflict swap. Pinned close header, responsive scroll height, and clean non-overlapping scrollbar padding.
+- **Touch Controls Overlay (`ui/touch_controls.gd`)**: Multi-touch gameplay-only virtual controls that auto-show on Android/iOS (and hide during Intro, Pause, Settings, Victory, and Collapse modals). Switches live between floating **Joystick** and **4-Way D-Pad**, with Brawl-style 1-tap auto-aim + hold/drag manual aim override and per-realm action clusters (`CAST`/`DASH` for Runeslinger, `SHOOT`/`JUMP`/`DASH`/`SLASH`/`R` for Aether-Clock, `FIRE`/`YANK!`/`RECALL`/`ROLL`/`TRAP` for Chrono-Siege).
 - **Loading Screen (`ui/loading_screen.tscn`)**: 900ms Ken Burns zoom transition with stage text and progress bar.
 - **In-Game Shell (`ui/game_shell.tscn`)**: Top-right Settings / Pause / Menu controls bar, live bottom-right FPS & frame-time badge, Pause modal (`Esc`), and Two-Phase Victory flow.
 - **Victory Overlay (`ui/victory_overlay.tscn`)**: Phase 1 slow-motion `victory-conquered.png` banner → Phase 2 summary card with elapsed time, rank progression, standings slice, and Play Again / Full Leaderboard / Back to Menu actions.
@@ -147,6 +149,8 @@ new-game-project/
 │   ├── settings_modal.{tscn,gd}
 │   ├── victory_overlay.{tscn,gd}
 │   ├── game_shell.{tscn,gd}
+│   ├── splash_screen.gd             # Animated widescreen startup splash
+│   ├── touch_controls.gd            # Multi-touch Joystick/D-Pad + action buttons
 │   ├── hub_background.gd
 │   └── card_artwork.gd
 ├── games/                           # Editable .tscn HUDs & Intro Modals + realm logic

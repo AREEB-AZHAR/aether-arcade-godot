@@ -30,7 +30,18 @@ func _ready() -> void:
 	_home_btn.pressed.connect(func() -> void: back_home.emit())
 	_edit_btn.pressed.connect(func() -> void: open_settings.emit())
 	_refresh_btn.pressed.connect(_refresh)
+	get_viewport().size_changed.connect(_fit_to_viewport)
+	_fit_to_viewport()
 	_refresh()
+
+func _fit_to_viewport() -> void:
+	var vp := get_viewport().get_visible_rect().size
+	var mc := get_node_or_null("ContentCenter/MainCol") as VBoxContainer
+	var tc := get_node_or_null("ContentCenter/MainCol/TableCard") as PanelContainer
+	if mc != null:
+		mc.custom_minimum_size.x = minf(960.0, maxf(680.0, vp.x - 48.0))
+	if tc != null:
+		tc.custom_minimum_size.y = clampf(vp.y - 255.0, 190.0, 380.0)
 
 func _refresh() -> void:
 	for c in _tabs_row.get_children():

@@ -68,6 +68,8 @@ var aim_assist: bool = true
 var haptics_enabled: bool = true
 var graphics_quality: String = "auto" # auto | low | balanced | high
 var mobile_control_style: String = "joystick" # joystick | dpad
+var touch_controls_mode: String = "auto" # auto | on | off
+var ui_scale_mode: String = "auto" # auto | 100 | 120 | 135
 var touch_opacity: float = 0.86
 var keybinds: Dictionary = {}
 var touch_layouts: Dictionary = {}
@@ -80,6 +82,44 @@ var touch_shoot_held: bool = false
 
 func _ready() -> void:
 	_load_settings()
+	call_deferred("apply_ui_scale")
+
+func should_show_touch_controls() -> bool:
+	if touch_controls_mode == "on":
+		return true
+	if touch_controls_mode == "off":
+		return false
+	return is_mobile_platform() or DisplayServer.is_touchscreen_available()
+
+func get_effective_ui_scale() -> float:
+	match ui_scale_mode:
+		"100": return 1.0
+		"120": return 1.20
+		"135": return 1.35
+		_: return 1.30 if is_mobile_platform() else 1.0
+
+func apply_ui_scale() -> void:
+	var win := get_window()
+	if win == null:
+		return
+	var target := get_effective_ui_scale()
+	if not is_equal_approx(win.content_scale_factor, target):
+		win.content_scale_factor = target
+
+func set_touch_controls_mode(mode: String) -> void:
+	var norm := mode if ["auto", "on", "off"].has(mode) else "auto"
+	if touch_controls_mode == norm:
+		return
+	touch_controls_mode = norm
+	_save_settings()
+
+func set_ui_scale_mode(mode: String) -> void:
+	var norm := mode if ["auto", "100", "120", "135"].has(mode) else "auto"
+	if ui_scale_mode == norm:
+		return
+	ui_scale_mode = norm
+	apply_ui_scale()
+	_save_settings()
 
 func is_mobile_platform() -> bool:
 	var os_name := OS.get_name()
@@ -359,6 +399,10 @@ func _load_settings() -> void:
 	graphics_quality = q if ["auto", "low", "balanced", "high"].has(q) else "auto"
 	var mcs: String = str(d.get("mobile_control_style", "joystick"))
 	mobile_control_style = "dpad" if mcs == "dpad" else "joystick"
+	var tcm: String = str(d.get("touch_controls_mode", "auto"))
+	touch_controls_mode = tcm if ["auto", "on", "off"].has(tcm) else "auto"
+	var usm: String = str(d.get("ui_scale_mode", "auto"))
+	ui_scale_mode = usm if ["auto", "100", "120", "135"].has(usm) else "auto"
 	touch_opacity = clampf(float(d.get("touch_opacity", 0.86)), 0.35, 1.0)
 	if typeof(d.get("keybinds")) == TYPE_DICTIONARY:
 		keybinds = d["keybinds"]
@@ -374,6 +418,8 @@ func _save_settings() -> void:
 		"haptics_enabled": haptics_enabled,
 		"graphics_quality": graphics_quality,
 		"mobile_control_style": mobile_control_style,
+		"touch_controls_mode": touch_controls_mode,
+		"ui_scale_mode": ui_scale_mode,
 		"touch_opacity": touch_opacity,
 		"keybinds": keybinds,
 		"touch_layouts": touch_layouts,

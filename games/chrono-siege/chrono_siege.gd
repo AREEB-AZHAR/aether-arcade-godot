@@ -293,6 +293,46 @@ func restart_run() -> void:
 	_seed_world()
 	_started = true
 
+func is_gameplay_active() -> bool:
+	return _started and not _over and not _shell_paused
+
+func get_touch_bolt_state() -> String:
+	return str(_bolt.get("state", "LOADED"))
+
+func handle_touch_action(action_name: String, pressed: bool) -> void:
+	if not is_gameplay_active() or not pressed:
+		return
+	match action_name:
+		"roll":
+			_trigger_roll()
+		"recall":
+			_recall_bolt()
+		"trap":
+			_place_trap()
+		"shoot":
+			if str(_bolt.get("state", "LOADED")) == "LOADED":
+				_apply_touch_auto_aim()
+			_fire_or_yank()
+
+func _apply_touch_auto_aim() -> void:
+	if SettingsStore.touch_aiming:
+		_player["aim_x"] = SettingsStore.touch_aim.x
+		_player["aim_y"] = SettingsStore.touch_aim.y
+		return
+	if not SettingsStore.aim_assist:
+		return
+	var vs := get_viewport().get_visible_rect().size
+	var eb := _cam.get_visible_bounds(vs, 24.0)
+	var cands: Array[Dictionary] = []
+	for e in _enemies:
+		if eb.has_point(Vector2(float(e["x"]), float(e["y"]))):
+			cands.append(e)
+	var res := CombatUtils.find_nearest_target(float(_player["x"]), float(_player["y"]), cands, 480.0)
+	if not res.is_empty():
+		var dv: Vector2 = res["aim"]
+		_player["aim_x"] = dv.x
+		_player["aim_y"] = dv.y
+
 func set_shell_paused(p: bool) -> void:
 	_shell_paused = p
 
@@ -413,11 +453,15 @@ func _step(dt: float) -> void:
 	_player["attack_anim"] = maxf(0.0, float(_player["attack_anim"]) - dt)
 	_player["kb_timer"] = maxf(0.0, float(_player["kb_timer"]) - dt)
 
-	var mw := _cam.screen_to_world(get_viewport().get_mouse_position(), vs)
-	var av := Vector2(mw.x - float(_player["x"]), mw.y - float(_player["y"]))
-	if av.length() > 2.0:
-		var an := av.normalized()
-		_player["aim_x"] = an.x; _player["aim_y"] = an.y
+	if SettingsStore.touch_aiming:
+		_player["aim_x"] = SettingsStore.touch_aim.x
+		_player["aim_y"] = SettingsStore.touch_aim.y
+	elif not SettingsStore.should_show_touch_controls():
+		var mw := _cam.screen_to_world(get_viewport().get_mouse_position(), vs)
+		var av := Vector2(mw.x - float(_player["x"]), mw.y - float(_player["y"]))
+		if av.length() > 2.0:
+			var an := av.normalized()
+			_player["aim_x"] = an.x; _player["aim_y"] = an.y
 
 	if float(_player["dash_time"]) > 0.0:
 		_player["dash_time"] = float(_player["dash_time"]) - dt
@@ -892,6 +936,9 @@ func _build_hud() -> void:
 	rc.add_child(_radar_draw)
 
 	_modal_root = %IntroModal
+	var leg := get_node_or_null("HUDLayer/LegendLabel") as Label
+	if leg != null:
+		leg.visible = not SettingsStore.should_show_touch_controls()
 	(%ModalCtaButton as Button).pressed.connect(restart_run)
 	(%ModalMenuButton as Button).pressed.connect(func() -> void: exit_requested.emit())
 

@@ -12,6 +12,7 @@ var _meta: Dictionary = {}
 var _realm_node: Node = null
 var _paused: bool = false
 var _active_overlay: Control = null
+var _touch_controls: TouchControls = null
 var _fps_accum: float = 0.0
 var _fps_frames: int = 0
 
@@ -36,8 +37,20 @@ func _ready() -> void:
 	SaveStore.mark_played(game_id)
 	_wire_shell_ui()
 	_mount_realm()
+	_mount_touch_controls()
 	_show_loading_screen()
 	SettingsStore.settings_changed.connect(_sync_fps_visibility)
+
+func _mount_touch_controls() -> void:
+	_touch_controls = TouchControls.new()
+	_touch_controls.game_id = game_id
+	_touch_controls.visible = false
+	_touch_controls.action_triggered.connect(func(act: String, pressed: bool) -> void:
+		if _realm_node != null and _realm_node.has_method("handle_touch_action"):
+			_realm_node.call("handle_touch_action", act, pressed)
+	)
+	_ui_layer.add_child(_touch_controls)
+	_ui_layer.move_child(_touch_controls, 0)
 
 func _wire_shell_ui() -> void:
 	var accent: Color = _meta.get("accent_color", AetherTheme.GOLD)
@@ -101,6 +114,9 @@ func _set_paused(p: bool, show_card: bool = true) -> void:
 	_paused = p
 	_pause_modal.visible = p and show_card
 	_pause_btn.text = "▶ Resume" if p else "⏸ Pause"
+	if p and _touch_controls != null:
+		_touch_controls.reset_inputs()
+		_touch_controls.visible = false
 	if _realm_node != null and _realm_node.has_method("set_shell_paused"):
 		_realm_node.call("set_shell_paused", p)
 
@@ -153,6 +169,17 @@ func _sync_fps_visibility() -> void:
 		_fps_badge.visible = SettingsStore.show_fps_counter
 
 func _process(delta: float) -> void:
+	if _touch_controls != null:
+		var playing := false
+		if not _paused and _active_overlay == null and _realm_node != null and _realm_node.has_method("is_gameplay_active"):
+			playing = bool(_realm_node.call("is_gameplay_active"))
+		var want_vis := SettingsStore.should_show_touch_controls() and playing
+		if _touch_controls.visible != want_vis:
+			if not want_vis:
+				_touch_controls.reset_inputs()
+			_touch_controls.visible = want_vis
+		if want_vis and _realm_node != null and _realm_node.has_method("get_touch_bolt_state"):
+			_touch_controls.bolt_state = str(_realm_node.call("get_touch_bolt_state"))
 	if not SettingsStore.show_fps_counter or _fps_label == null:
 		return
 	_fps_accum += delta

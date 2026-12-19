@@ -23,7 +23,18 @@ func _ready() -> void:
 		queue_free()
 	)
 	_card_vb.add_theme_constant_override("separation", 10)
+	get_viewport().size_changed.connect(_fit_to_viewport)
+	_fit_to_viewport()
 	_rebuild_content()
+
+func _fit_to_viewport() -> void:
+	var vp := get_viewport().get_visible_rect().size
+	var card := get_node_or_null("ModalCenter/ModalCard") as PanelContainer
+	var scroll := get_node_or_null("ModalCenter/ModalCard/CardRoot/Scroll") as ScrollContainer
+	if card != null:
+		card.custom_minimum_size.x = minf(640.0, maxf(360.0, vp.x - 40.0))
+	if scroll != null:
+		scroll.custom_minimum_size = Vector2(minf(588.0, maxf(308.0, vp.x - 92.0)), clampf(vp.y - 165.0, 210.0, 500.0))
 
 func _section() -> PanelContainer:
 	var p := PanelContainer.new()
@@ -74,6 +85,19 @@ func _rebuild_content() -> void:
 		["auto", "Auto"], ["low", "Performance"], ["balanced", "Balanced"], ["high", "High"],
 	], SettingsStore.graphics_quality, func(val: String) -> void:
 		SettingsStore.set_graphics_quality(val)
+		_rebuild_content()
+	)
+	_add_chip_section("UI Scale", "Increase text & button size for phones", [
+		["auto", "Auto"], ["100", "100%"], ["120", "120%"], ["135", "135%"],
+	], SettingsStore.ui_scale_mode, func(val: String) -> void:
+		SettingsStore.set_ui_scale_mode(val)
+		call_deferred("_fit_to_viewport")
+		_rebuild_content()
+	)
+	_add_chip_section("On-Screen Touch Controls", "Show virtual controls during gameplay", [
+		["auto", "Auto"], ["on", "Always On"], ["off", "Off"],
+	], SettingsStore.touch_controls_mode, func(val: String) -> void:
+		SettingsStore.set_touch_controls_mode(val)
 		_rebuild_content()
 	)
 	_add_chip_section("Mobile Movement Controls", "Choose virtual thumbstick or classic D-Pad", [
