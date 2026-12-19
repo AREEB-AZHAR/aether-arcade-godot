@@ -1,7 +1,9 @@
 extends Node
-## Leaderboard Service: Local persistent standings (user://leaderboard_cache.json) +
-## optional live Firebase Firestore REST API sync (reads res://firebase_config.cfg if present).
+## Leaderboard Service: Live Cloud Firestore REST API sync (reads res://firebase_config.cfg)
+## + local persistent standings cache (user://leaderboard_cache.json) + offline seeded rivals.
 ## Implements exact FLIP slice calculation matching src/firebase/LeaderboardService.ts.
+
+signal leaderboard_updated(game_id: String)
 
 const CACHE_PATH: String = "user://leaderboard_cache.json"
 const AUTH_PATH: String = "user://auth.json"
@@ -11,6 +13,9 @@ const MAX_TIME_MS: int = 3600000
 
 var _local_uid: String = ""
 var _cache: Dictionary = {} # game_id -> Dictionary[uid -> entry]
+var _cloud_cache: Dictionary = {} # game_id -> Dictionary[uid -> entry]
+var _cloud_synced: Dictionary = {} # game_id -> bool
+var _fetching: Dictionary = {} # game_id -> bool
 var _api_key: String = ""
 var _project_id: String = ""
 var _id_token: String = ""
@@ -51,8 +56,15 @@ const SEEDED_RIVALS: Dictionary = {
 
 func _ready() -> void:
 	_load_config()
+	_load_auth()
 	_load_cache()
 	_ensure_seeded_rivals()
+	if is_firebase_configured():
+		call_deferred("refresh_all_cloud")
+
+func refresh_all_cloud() -> void:
+	for gid in ["runeslinger", "aether-clock", "chrono-siege"]:
+		refresh_leaderboard_cloud(gid)
 
 func _ensure_seeded_rivals() -> void:
 	var changed := false
@@ -111,7 +123,88 @@ func get_uid() -> String:
 	return _local_uid
 
 func fetch_leaderboard(game_id: String, max_entries: int = 50) -> Dictionary:
-	return _get_local_snapshot(game_id, max_entries)
+	return _get_snapshot(game_id, max_entries)
+
+func refresh_leaderboard_cloud(game_id: String) -> void:
+	if not is_firebase_configured():
+		return
+	if bool(_fetching.get(game_id, false)):
+		return
+	_fetching[game_id] = true
+	var http := HTTPRequest.new()
+	http.timeout = 8.0
+	add_child(http)
+	var url := "https://firestore.googleapis.com/v1/projects/%s/databases/(default)/documents/leaderboards/%s/entries?pageSize=50" % [_project_id, game_id]
+	http.request_completed.connect(func(_r: int, code: int, _h: PackedStringArray, body: PackedByteArray) -> void:
+		http.queue_free()
+		_fetching[game_id] = false
+		if code != 200:
+			return
+		var parsed: Variant = JSON.parse_string(body.get_string_from_utf8())
+		if typeof(parsed) != TYPE_DICTIONARY:
+			return
+		var docs: Array = (parsed as Dictionary).get("documents", [])
+		var cloud_bucket: Dictionary = {}
+		for doc in docs:
+			if typeof(doc) != TYPE_DICTIONARY:
+				continue
+			var fields: Dictionary = (doc as Dictionary).get("fields", {})
+			var doc_name: String = str((doc as Dictionary).get("name", ""))
+			var fallback_uid := doc_name.get_file()
+			var uid := str(_fs_val(fields, "uid", fallback_uid))
+			var pname := str(_fs_val(fields, "playerName", "Wanderer"))
+			var best_ms := int(_fs_val(fields, "bestTimeMs", MAX_TIME_MS))
+			var runs := int(_fs_val(fields, "runsCompleted", 1))
+			var upd_ms := _fs_time_ms(fields, "updatedAt")
+			if uid.is_empty():
+				continue
+			cloud_bucket[uid] = {
+				"uid": uid,
+				"player_name": pname,
+				"game_id": game_id,
+				"best_time_ms": _clamp_time_ms(best_ms),
+				"runs_completed": maxi(1, runs),
+				"updated_at_ms": upd_ms,
+			}
+		_cloud_cache[game_id] = cloud_bucket
+		_cloud_synced[game_id] = true
+		leaderboard_updated.emit(game_id)
+	)
+	var err := http.request(url, [], HTTPClient.METHOD_GET)
+	if err != OK:
+		http.queue_free()
+		_fetching[game_id] = false
+
+static func _fs_val(fields: Dictionary, key: String, default_val: Variant) -> Variant:
+	if not fields.has(key) or typeof(fields[key]) != TYPE_DICTIONARY:
+		return default_val
+	var f: Dictionary = fields[key]
+	if f.has("stringValue"):
+		return str(f["stringValue"])
+	if f.has("integerValue"):
+		return int(str(f["integerValue"]))
+	if f.has("doubleValue"):
+		return float(f["doubleValue"])
+	return default_val
+
+static func _fs_time_ms(fields: Dictionary, key: String) -> int:
+	if not fields.has(key) or typeof(fields[key]) != TYPE_DICTIONARY:
+		return 0
+	var f: Dictionary = fields[key]
+	if f.has("timestampValue"):
+		var iso := str(f["timestampValue"])
+		var unix := Time.get_unix_time_from_datetime_string(iso)
+		return int(unix) * 1000
+	if f.has("integerValue"):
+		return int(str(f["integerValue"]))
+	return 0
+
+func _active_bucket(game_id: String) -> Dictionary:
+	if bool(_cloud_synced.get(game_id, false)):
+		var cb: Dictionary = _cloud_cache.get(game_id, {})
+		if not cb.is_empty():
+			return cb
+	return _cache.get(game_id, {})
 
 func submit_stage_completion(game_id: String, elapsed_ms: int) -> Dictionary:
 	var uid := get_uid()
@@ -121,7 +214,7 @@ func submit_stage_completion(game_id: String, elapsed_ms: int) -> Dictionary:
 
 	if not _cache.has(game_id):
 		_cache[game_id] = {}
-	var bucket: Dictionary = _cache[game_id]
+	var bucket: Dictionary = _active_bucket(game_id).duplicate(true)
 
 	var before_ranked := _rank_bucket(bucket, uid)
 	var prev_entry: Dictionary = bucket.get(uid, {})
@@ -138,7 +231,7 @@ func submit_stage_completion(game_id: String, elapsed_ms: int) -> Dictionary:
 	var best_time := clamped if is_new_best else prev_best
 	var runs := int(prev_entry.get("runs_completed", 0)) + 1
 
-	bucket[uid] = {
+	var entry := {
 		"uid": uid,
 		"player_name": pname,
 		"game_id": game_id,
@@ -146,10 +239,12 @@ func submit_stage_completion(game_id: String, elapsed_ms: int) -> Dictionary:
 		"runs_completed": runs,
 		"updated_at_ms": now_ms,
 	}
-	_cache[game_id] = bucket
+	bucket[uid] = entry
+	_cache[game_id][uid] = entry
+	if bool(_cloud_synced.get(game_id, false)):
+		_cloud_cache[game_id][uid] = entry
 	_save_cache()
 
-	# Optional async Firestore REST sync if configured (fire-and-forget with timeout)
 	if is_firebase_configured():
 		_sync_completion_cloud_async(game_id, pname, best_time, runs)
 
@@ -175,7 +270,7 @@ func submit_stage_completion(game_id: String, elapsed_ms: int) -> Dictionary:
 		"surpassed_names": slices["surpassed_names"],
 		"before_slice": slices["before_slice"],
 		"after_slice": slices["after_slice"],
-		"source": "cloud" if is_firebase_configured() else "local",
+		"source": "cloud" if (is_firebase_configured() and bool(_cloud_synced.get(game_id, false))) else "local",
 	}
 
 func sync_player_name(new_name: String) -> void:
@@ -184,6 +279,12 @@ func sync_player_name(new_name: String) -> void:
 		var bucket: Dictionary = _cache[gid]
 		if bucket.has(uid):
 			bucket[uid]["player_name"] = new_name
+			if is_firebase_configured():
+				_sync_completion_cloud_async(gid, new_name, int(bucket[uid]["best_time_ms"]), int(bucket[uid]["runs_completed"]))
+	for gid in _cloud_cache.keys():
+		var cb: Dictionary = _cloud_cache[gid]
+		if cb.has(uid):
+			cb[uid]["player_name"] = new_name
 	_save_cache()
 
 func _rank_bucket(bucket: Dictionary, current_uid: String) -> Array[Dictionary]:
@@ -208,9 +309,10 @@ func _rank_bucket(bucket: Dictionary, current_uid: String) -> Array[Dictionary]:
 		arr[i]["rank"] = i + 1
 	return arr
 
-func _get_local_snapshot(game_id: String, max_entries: int) -> Dictionary:
+func _get_snapshot(game_id: String, max_entries: int) -> Dictionary:
 	var uid := get_uid()
-	var bucket: Dictionary = _cache.get(game_id, {})
+	var is_cloud := is_firebase_configured() and bool(_cloud_synced.get(game_id, false)) and not (_cloud_cache.get(game_id, {}) as Dictionary).is_empty()
+	var bucket: Dictionary = _active_bucket(game_id)
 	var ranked := _rank_bucket(bucket, uid)
 	var my_entry: Variant = null
 	var my_rank: int = -1
@@ -226,8 +328,8 @@ func _get_local_snapshot(game_id: String, max_entries: int) -> Dictionary:
 		"my_entry": my_entry,
 		"my_rank": my_rank,
 		"total_players": ranked.size(),
-		"source": "cloud" if is_firebase_configured() else "local",
-		"offline": not is_firebase_configured(),
+		"source": "cloud" if is_cloud else "local",
+		"offline": not is_cloud,
 	}
 
 func _build_flip_slices(ranked_after: Array[Dictionary], uid: String, _pname: String, prev_rank: int, prev_best: int, new_rank: int, total_players: int) -> Dictionary:
@@ -288,10 +390,9 @@ func _build_flip_slices(ranked_after: Array[Dictionary], uid: String, _pname: St
 	}
 
 func _sync_completion_cloud_async(game_id: String, pname: String, best_time_ms: int, runs_completed: int) -> void:
-	# Non-blocking Firestore REST commit using REQUEST_TIME server timestamp transform
 	if _id_token.is_empty():
 		var auth_http := HTTPRequest.new()
-		auth_http.timeout = 4.0
+		auth_http.timeout = 6.0
 		add_child(auth_http)
 		var url := "https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=%s" % _api_key
 		auth_http.request_completed.connect(func(_r: int, code: int, _h: PackedStringArray, body: PackedByteArray) -> void:
@@ -305,17 +406,18 @@ func _sync_completion_cloud_async(game_id: String, pname: String, best_time_ms: 
 					if not remote_uid.is_empty():
 						_local_uid = remote_uid
 						_save_cache()
-					_commit_score_rest(game_id, pname, best_time_ms, runs_completed)
+					_save_auth()
+					_commit_score_rest(game_id, pname, best_time_ms, runs_completed, true)
 		)
 		auth_http.request(url, ["Content-Type: application/json"], HTTPClient.METHOD_POST, JSON.stringify({"returnSecureToken": true}))
 	else:
-		_commit_score_rest(game_id, pname, best_time_ms, runs_completed)
+		_commit_score_rest(game_id, pname, best_time_ms, runs_completed, true)
 
-func _commit_score_rest(game_id: String, pname: String, best_time_ms: int, runs_completed: int) -> void:
+func _commit_score_rest(game_id: String, pname: String, best_time_ms: int, runs_completed: int, allow_refresh: bool) -> void:
 	if _id_token.is_empty() or _local_uid.is_empty():
 		return
 	var http := HTTPRequest.new()
-	http.timeout = 4.0
+	http.timeout = 6.0
 	add_child(http)
 	var doc_path := "projects/%s/databases/(default)/documents/leaderboards/%s/entries/%s" % [_project_id, game_id, _local_uid]
 	var url := "https://firestore.googleapis.com/v1/projects/%s/databases/(default)/documents:commit" % _project_id
@@ -338,11 +440,32 @@ func _commit_score_rest(game_id: String, pname: String, best_time_ms: int, runs_
 			},
 		],
 	}
-	http.request_completed.connect(func(_r: int, _code: int, _h: PackedStringArray, _b: PackedByteArray) -> void:
+	http.request_completed.connect(func(_r: int, code: int, _h: PackedStringArray, _b: PackedByteArray) -> void:
 		http.queue_free()
+		if code == 200:
+			refresh_leaderboard_cloud(game_id)
+		elif (code == 401 or code == 403) and allow_refresh and not _refresh_token.is_empty():
+			_refresh_id_token_and_retry(game_id, pname, best_time_ms, runs_completed)
 	)
 	var headers := ["Content-Type: application/json", "Authorization: Bearer " + _id_token]
 	http.request(url, headers, HTTPClient.METHOD_POST, JSON.stringify(payload))
+
+func _refresh_id_token_and_retry(game_id: String, pname: String, best_time_ms: int, runs_completed: int) -> void:
+	var http := HTTPRequest.new()
+	http.timeout = 6.0
+	add_child(http)
+	var url := "https://securetoken.googleapis.com/v1/token?key=%s" % _api_key
+	http.request_completed.connect(func(_r: int, code: int, _h: PackedStringArray, body: PackedByteArray) -> void:
+		http.queue_free()
+		if code == 200:
+			var json: Variant = JSON.parse_string(body.get_string_from_utf8())
+			if typeof(json) == TYPE_DICTIONARY:
+				_id_token = str(json.get("id_token", ""))
+				_refresh_token = str(json.get("refresh_token", _refresh_token))
+				_save_auth()
+				_commit_score_rest(game_id, pname, best_time_ms, runs_completed, false)
+	)
+	http.request(url, ["Content-Type: application/json"], HTTPClient.METHOD_POST, JSON.stringify({"grant_type": "refresh_token", "refresh_token": _refresh_token}))
 
 func _load_config() -> void:
 	if not FileAccess.file_exists(CONFIG_PATH):
@@ -351,6 +474,27 @@ func _load_config() -> void:
 	if cfg.load(CONFIG_PATH) == OK:
 		_api_key = str(cfg.get_value("firebase", "api_key", "")).strip_edges()
 		_project_id = str(cfg.get_value("firebase", "project_id", "")).strip_edges()
+
+func _load_auth() -> void:
+	if not FileAccess.file_exists(AUTH_PATH):
+		return
+	var f := FileAccess.open(AUTH_PATH, FileAccess.READ)
+	if f == null:
+		return
+	var parsed: Variant = JSON.parse_string(f.get_as_text())
+	if typeof(parsed) != TYPE_DICTIONARY:
+		return
+	var d: Dictionary = parsed
+	_id_token = str(d.get("id_token", ""))
+	_refresh_token = str(d.get("refresh_token", ""))
+	var saved_uid := str(d.get("uid", ""))
+	if not saved_uid.is_empty():
+		_local_uid = saved_uid
+
+func _save_auth() -> void:
+	var f := FileAccess.open(AUTH_PATH, FileAccess.WRITE)
+	if f != null:
+		f.store_string(JSON.stringify({"uid": _local_uid, "id_token": _id_token, "refresh_token": _refresh_token}, "\t"))
 
 func _load_cache() -> void:
 	if not FileAccess.file_exists(CACHE_PATH):
@@ -362,7 +506,8 @@ func _load_cache() -> void:
 	if typeof(parsed) != TYPE_DICTIONARY:
 		return
 	var d: Dictionary = parsed
-	_local_uid = str(d.get("uid", ""))
+	if _local_uid.is_empty():
+		_local_uid = str(d.get("uid", ""))
 	if typeof(d.get("entries")) == TYPE_DICTIONARY:
 		_cache = d["entries"]
 

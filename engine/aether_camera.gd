@@ -33,6 +33,8 @@ func get_render_pos(alpha: float = 1.0) -> Vector2:
 	return Vector2(lerpf(prev_x, x, alpha), lerpf(prev_y, y, alpha))
 
 func add_shake(amount: float) -> void:
+	if not SettingsStore.screen_shake:
+		return
 	shake_trauma = minf(24.0, maxf(shake_trauma, amount))
 
 func follow(target_x: float, target_y: float, aim_x: float, aim_y: float, look_ahead: float, dt: float, damping: float = 8.0) -> void:

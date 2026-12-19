@@ -68,6 +68,11 @@ var show_fps_counter: bool = true
 var aim_assist: bool = true
 var haptics_enabled: bool = true
 var graphics_quality: String = "auto" # auto | low | balanced | high
+var parallax_motion: String = "full" # full | reduced | static
+var effects_level: String = "full" # full | reduced | minimal
+var screen_shake: bool = true
+var ui_animations: String = "full" # full | reduced | off
+var target_fps: String = "auto" # auto | 30 | 60
 var mobile_control_style: String = "joystick" # joystick | dpad
 var touch_controls_mode: String = "auto" # auto | on | off
 var ui_scale_mode: String = "auto" # auto | 100 | 120 | 135
@@ -84,6 +89,13 @@ var touch_shoot_held: bool = false
 func _ready() -> void:
 	_load_settings()
 	call_deferred("apply_ui_scale")
+	apply_target_fps()
+
+func apply_target_fps() -> void:
+	match target_fps:
+		"30": Engine.max_fps = 30
+		"60": Engine.max_fps = 60
+		_: Engine.max_fps = 0
 
 func should_show_touch_controls() -> bool:
 	if touch_controls_mode == "on":
@@ -132,36 +144,51 @@ func get_effective_tier() -> String:
 	return graphics_quality
 
 func get_parallax_layer_count() -> int:
+	if parallax_motion == "static":
+		return 0
 	var tier := get_effective_tier()
-	if tier == "low":
-		return 1
-	elif tier == "balanced":
-		return 2
-	return 3
+	var base := 1 if tier == "low" else (2 if tier == "balanced" else 3)
+	if parallax_motion == "reduced":
+		return mini(base, 1)
+	return base
+
+func get_parallax_factor() -> float:
+	if parallax_motion == "static":
+		return 0.0
+	if parallax_motion == "reduced":
+		return 0.45
+	return 1.0
 
 func get_max_particles() -> int:
 	var tier := get_effective_tier()
-	if tier == "low":
-		return 55
-	elif tier == "balanced":
-		return 140
-	return 260
+	var base := 55 if tier == "low" else (140 if tier == "balanced" else 260)
+	if effects_level == "minimal":
+		return mini(base, 28)
+	elif effects_level == "reduced":
+		return int(roundf(float(base) * 0.6))
+	return base
 
 func get_particle_scale() -> float:
 	var tier := get_effective_tier()
-	if tier == "low":
-		return 0.45
-	elif tier == "balanced":
-		return 0.75
-	return 1.0
+	var base := 0.45 if tier == "low" else (0.75 if tier == "balanced" else 1.0)
+	if effects_level == "minimal":
+		return minf(base, 0.30)
+	elif effects_level == "reduced":
+		return base * 0.65
+	return base
 
 func allow_ambient_vectors() -> bool:
+	if ui_animations == "off" or effects_level == "minimal":
+		return false
 	var tier := get_effective_tier()
 	if tier == "low":
 		return false
 	if tier == "balanced":
 		return not is_mobile_platform()
 	return true
+
+func allow_ui_animations() -> bool:
+	return ui_animations != "off"
 
 func get_minimap_interval() -> int:
 	var tier := get_effective_tier()
@@ -229,6 +256,41 @@ func set_graphics_quality(mode: String) -> void:
 	if graphics_quality == mode:
 		return
 	graphics_quality = mode
+	_save_settings()
+
+func set_parallax_motion(mode: String) -> void:
+	var norm := mode if ["full", "reduced", "static"].has(mode) else "full"
+	if parallax_motion == norm:
+		return
+	parallax_motion = norm
+	_save_settings()
+
+func set_effects_level(mode: String) -> void:
+	var norm := mode if ["full", "reduced", "minimal"].has(mode) else "full"
+	if effects_level == norm:
+		return
+	effects_level = norm
+	_save_settings()
+
+func set_screen_shake(val: bool) -> void:
+	if screen_shake == val:
+		return
+	screen_shake = val
+	_save_settings()
+
+func set_ui_animations(mode: String) -> void:
+	var norm := mode if ["full", "reduced", "off"].has(mode) else "full"
+	if ui_animations == norm:
+		return
+	ui_animations = norm
+	_save_settings()
+
+func set_target_fps(mode: String) -> void:
+	var norm := mode if ["auto", "30", "60"].has(mode) else "auto"
+	if target_fps == norm:
+		return
+	target_fps = norm
+	apply_target_fps()
 	_save_settings()
 
 func set_mobile_control_style(style: String) -> void:
@@ -398,6 +460,15 @@ func _load_settings() -> void:
 	haptics_enabled = bool(d.get("haptics_enabled", true))
 	var q: String = str(d.get("graphics_quality", "auto"))
 	graphics_quality = q if ["auto", "low", "balanced", "high"].has(q) else "auto"
+	var pm: String = str(d.get("parallax_motion", "full"))
+	parallax_motion = pm if ["full", "reduced", "static"].has(pm) else "full"
+	var el: String = str(d.get("effects_level", "full"))
+	effects_level = el if ["full", "reduced", "minimal"].has(el) else "full"
+	screen_shake = bool(d.get("screen_shake", true))
+	var ua: String = str(d.get("ui_animations", "full"))
+	ui_animations = ua if ["full", "reduced", "off"].has(ua) else "full"
+	var tf: String = str(d.get("target_fps", "auto"))
+	target_fps = tf if ["auto", "30", "60"].has(tf) else "auto"
 	var mcs: String = str(d.get("mobile_control_style", "joystick"))
 	mobile_control_style = "dpad" if mcs == "dpad" else "joystick"
 	var tcm: String = str(d.get("touch_controls_mode", "auto"))
@@ -418,6 +489,11 @@ func _save_settings() -> void:
 		"aim_assist": aim_assist,
 		"haptics_enabled": haptics_enabled,
 		"graphics_quality": graphics_quality,
+		"parallax_motion": parallax_motion,
+		"effects_level": effects_level,
+		"screen_shake": screen_shake,
+		"ui_animations": ui_animations,
+		"target_fps": target_fps,
 		"mobile_control_style": mobile_control_style,
 		"touch_controls_mode": touch_controls_mode,
 		"ui_scale_mode": ui_scale_mode,

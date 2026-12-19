@@ -17,6 +17,7 @@ var _fps_accum: float = 0.0
 var _fps_frames: int = 0
 
 @onready var _ui_layer: CanvasLayer = %UILayer
+@onready var _controls_bar: HBoxContainer = get_node_or_null("UILayer/ControlsBar") as HBoxContainer
 @onready var _shell_settings_btn: Button = %ShellSettingsButton
 @onready var _pause_btn: Button = %PauseButton
 @onready var _menu_btn: Button = %MenuButton
@@ -54,6 +55,11 @@ func _mount_touch_controls() -> void:
 
 func _wire_shell_ui() -> void:
 	var accent: Color = _meta.get("accent_color", AetherTheme.GOLD)
+	# Settings and Menu live inside the Pause modal — keep only a clean Pause button during active gameplay
+	_shell_settings_btn.visible = false
+	_menu_btn.visible = false
+	if _controls_bar != null:
+		_controls_bar.visible = false
 	_shell_settings_btn.pressed.connect(_open_settings)
 	_pause_btn.pressed.connect(func() -> void: _set_paused(not _paused))
 	_menu_btn.pressed.connect(func() -> void: exit_to_menu.emit())
@@ -173,10 +179,12 @@ func _sync_fps_visibility() -> void:
 		_fps_badge.visible = SettingsStore.show_fps_counter
 
 func _process(delta: float) -> void:
+	var playing := false
+	if not _paused and _active_overlay == null and _realm_node != null and _realm_node.has_method("is_gameplay_active"):
+		playing = bool(_realm_node.call("is_gameplay_active"))
+	if _controls_bar != null and _controls_bar.visible != playing:
+		_controls_bar.visible = playing
 	if _touch_controls != null:
-		var playing := false
-		if not _paused and _active_overlay == null and _realm_node != null and _realm_node.has_method("is_gameplay_active"):
-			playing = bool(_realm_node.call("is_gameplay_active"))
 		var want_vis := SettingsStore.should_show_touch_controls() and playing
 		if _touch_controls.visible != want_vis:
 			if not want_vis:

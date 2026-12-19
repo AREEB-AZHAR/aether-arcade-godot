@@ -279,6 +279,8 @@ class ScreenPulse:
 	var max_life: float = 0.22
 
 	func trigger(col: Color, alpha: float = 0.32, duration: float = 0.22) -> void:
+		if not SettingsStore.screen_shake:
+			return
 		color = col
 		peak_alpha = clampf(alpha, 0.02, 0.85)
 		max_life = maxf(0.02, duration)

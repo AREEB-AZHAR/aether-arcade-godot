@@ -72,8 +72,11 @@ func _input(event: InputEvent) -> void:
 func _process(delta: float) -> void:
 	if not is_visible_in_tree():
 		return
-	_t += delta
-	if SettingsStore.is_mobile_platform():
+	if not SettingsStore.allow_ui_animations():
+		return
+	var anim_spd := 0.45 if SettingsStore.ui_animations == "reduced" else 1.0
+	_t += delta * anim_spd
+	if SettingsStore.is_mobile_platform() or SettingsStore.ui_animations == "reduced":
 		_draw_accum += delta
 		if _draw_accum < 0.033:
 			return
@@ -100,8 +103,9 @@ func _draw() -> void:
 		gy += 64.0
 
 	var mobile := SettingsStore.is_mobile_platform()
-	var px := 0.0 if mobile else (_pointer.x - 0.5) * 32.0
-	var py := 0.0 if mobile else (_pointer.y - 0.5) * 24.0
+	var pfac := SettingsStore.get_parallax_factor()
+	var px := 0.0 if mobile else (_pointer.x - 0.5) * 32.0 * pfac
+	var py := 0.0 if mobile else (_pointer.y - 0.5) * 24.0 * pfac
 
 	# Central Arcane Astrolabe Watermark
 	var center := Vector2(w * 0.5 - px * 0.25, h * 0.5 - py * 0.25)

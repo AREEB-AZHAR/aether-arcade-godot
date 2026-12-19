@@ -81,12 +81,37 @@ func _rebuild_content() -> void:
 	s_name.add_child(nvb)
 	_card_vb.add_child(s_name)
 
-	_add_chip_section("Graphics Quality", "Adjust visual detail for smooth gameplay", [
+	_add_chip_section("Graphics Quality", "Overall rendering preset for smooth gameplay", [
 		["auto", "Auto"], ["low", "Performance"], ["balanced", "Balanced"], ["high", "High"],
 	], SettingsStore.graphics_quality, func(val: String) -> void:
 		SettingsStore.set_graphics_quality(val)
 		_rebuild_content()
 	)
+	_add_chip_section("Background Parallax Motion", "Control layered sky & world background parallax", [
+		["full", "Full"], ["reduced", "Reduced"], ["static", "Static"],
+	], SettingsStore.parallax_motion, func(val: String) -> void:
+		SettingsStore.set_parallax_motion(val)
+		_rebuild_content()
+	)
+	_add_chip_section("Particle & Combat Effects", "Scale spell bursts, rings & combat particles", [
+		["full", "Full"], ["reduced", "Reduced"], ["minimal", "Minimal"],
+	], SettingsStore.effects_level, func(val: String) -> void:
+		SettingsStore.set_effects_level(val)
+		_rebuild_content()
+	)
+	_add_chip_section("Ambient & UI Animations", "Control rotating gears, motes & background motion", [
+		["full", "Full"], ["reduced", "Reduced"], ["off", "Off"],
+	], SettingsStore.ui_animations, func(val: String) -> void:
+		SettingsStore.set_ui_animations(val)
+		_rebuild_content()
+	)
+	_add_chip_section("Target Frame Rate", "Cap FPS on mobile to save battery & reduce heat", [
+		["auto", "Auto"], ["30", "30 FPS"], ["60", "60 FPS"],
+	], SettingsStore.target_fps, func(val: String) -> void:
+		SettingsStore.set_target_fps(val)
+		_rebuild_content()
+	)
+	_add_toggle("Screen Shake & Hit Flash", "Camera trauma shake and damage/crit screen flashes", SettingsStore.screen_shake, func(v: bool) -> void: SettingsStore.set_screen_shake(v))
 	_add_chip_section("UI Scale", "Increase text & button size for phones", [
 		["auto", "Auto"], ["100", "100%"], ["120", "120%"], ["135", "135%"],
 	], SettingsStore.ui_scale_mode, func(val: String) -> void:

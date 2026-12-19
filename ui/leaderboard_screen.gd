@@ -29,10 +29,19 @@ func _ready() -> void:
 	_settings_btn.pressed.connect(func() -> void: open_settings.emit())
 	_home_btn.pressed.connect(func() -> void: back_home.emit())
 	_edit_btn.pressed.connect(func() -> void: open_settings.emit())
-	_refresh_btn.pressed.connect(_refresh)
+	_refresh_btn.pressed.connect(func() -> void:
+		LeaderboardService.refresh_leaderboard_cloud(active_game)
+		_refresh()
+	)
+	LeaderboardService.leaderboard_updated.connect(_on_leaderboard_updated)
 	get_viewport().size_changed.connect(_fit_to_viewport)
 	_fit_to_viewport()
+	LeaderboardService.refresh_leaderboard_cloud(active_game)
 	_refresh()
+
+func _on_leaderboard_updated(gid: String) -> void:
+	if gid == active_game and is_inside_tree():
+		_refresh()
 
 func _fit_to_viewport() -> void:
 	var vp := get_viewport().get_visible_rect().size
@@ -52,6 +61,7 @@ func _refresh() -> void:
 		var gc: String = gid
 		btn.pressed.connect(func() -> void:
 			active_game = gc
+			LeaderboardService.refresh_leaderboard_cloud(active_game)
 			_refresh()
 		)
 		_tabs_row.add_child(btn)
@@ -74,7 +84,7 @@ func _refresh() -> void:
 
 	_table_title.text = "%s — TOP 50" % str(meta.get("title", "")).to_upper()
 	_table_title.add_theme_color_override("font_color", accent)
-	_source_badge.text = "Global Cloud Standings" if str(snap["source"]) == "cloud" else "Showing local standings"
+	_source_badge.text = "Global Cloud Standings • Live" if str(snap["source"]) == "cloud" else "Local Standings (Syncing...)" if LeaderboardService.is_firebase_configured() else "Showing local standings"
 
 	for c in _rows_box.get_children():
 		c.queue_free()
