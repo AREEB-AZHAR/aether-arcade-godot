@@ -1,0 +1,293 @@
+[gd_scene format=3 uid="uid://cei6dxj5bys6e"]
+
+[ext_resource type="Script" uid="uid://cnndig0wupdjh" path="res://ui/game_shell.gd" id="1_3nqis"]
+[ext_resource type="FontFile" uid="uid://b705rysa77tdg" path="res://assets/fonts/Inter-800.ttf" id="2_ycror"]
+[ext_resource type="FontFile" uid="uid://coftueq4ix62a" path="res://assets/fonts/Cinzel-900.ttf" id="3_m7g4n"]
+[ext_resource type="FontFile" uid="uid://cwaxrjtbowp33" path="res://assets/fonts/Inter-600.ttf" id="4_x10gq"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_exbar"]
+content_margin_left = 14.0
+content_margin_top = 7.0
+content_margin_right = 14.0
+content_margin_bottom = 7.0
+bg_color = Color(0.0627, 0.0863, 0.1647, 0.9)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.5804, 0.6392, 0.7216, 0.3)
+corner_radius_top_left = 10
+corner_radius_top_right = 10
+corner_radius_bottom_right = 10
+corner_radius_bottom_left = 10
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_y2igf"]
+content_margin_left = 14.0
+content_margin_top = 7.0
+content_margin_right = 14.0
+content_margin_bottom = 7.0
+bg_color = Color(0.0627, 0.0863, 0.1647, 0.9)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.5804, 0.6392, 0.7216, 0.3)
+corner_radius_top_left = 10
+corner_radius_top_right = 10
+corner_radius_bottom_right = 10
+corner_radius_bottom_left = 10
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_oc0w2"]
+content_margin_left = 14.0
+content_margin_top = 7.0
+content_margin_right = 14.0
+content_margin_bottom = 7.0
+bg_color = Color(0.0627, 0.0863, 0.1647, 0.9)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.5804, 0.6392, 0.7216, 0.3)
+corner_radius_top_left = 10
+corner_radius_top_right = 10
+corner_radius_bottom_right = 10
+corner_radius_bottom_left = 10
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_kalyy"]
+content_margin_left = 8.0
+content_margin_top = 3.0
+content_margin_right = 8.0
+content_margin_bottom = 3.0
+bg_color = Color(0.0235, 0.0392, 0.0784, 0.84)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.2196, 0.7412, 0.9725, 0.42)
+corner_radius_top_left = 8
+corner_radius_top_right = 8
+corner_radius_bottom_right = 8
+corner_radius_bottom_left = 8
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_lbrso"]
+content_margin_left = 14.0
+content_margin_top = 7.0
+content_margin_right = 14.0
+content_margin_bottom = 7.0
+bg_color = Color(0.9608, 0.6196, 0.0431, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.9961, 0.9412, 0.5412, 0.78)
+corner_radius_top_left = 10
+corner_radius_top_right = 10
+corner_radius_bottom_right = 10
+corner_radius_bottom_left = 10
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_0ve0m"]
+content_margin_left = 14.0
+content_margin_top = 7.0
+content_margin_right = 14.0
+content_margin_bottom = 7.0
+bg_color = Color(0.0627, 0.0863, 0.1647, 0.9)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.5804, 0.6392, 0.7216, 0.3)
+corner_radius_top_left = 10
+corner_radius_top_right = 10
+corner_radius_bottom_right = 10
+corner_radius_bottom_left = 10
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_l33qe"]
+content_margin_left = 14.0
+content_margin_top = 7.0
+content_margin_right = 14.0
+content_margin_bottom = 7.0
+bg_color = Color(0.0627, 0.0863, 0.1647, 0.9)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.5804, 0.6392, 0.7216, 0.3)
+corner_radius_top_left = 10
+corner_radius_top_right = 10
+corner_radius_bottom_right = 10
+corner_radius_bottom_left = 10
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_6rjro"]
+content_margin_left = 14.0
+content_margin_top = 7.0
+content_margin_right = 14.0
+content_margin_bottom = 7.0
+bg_color = Color(0.8824, 0.1137, 0.2824, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.9961, 0.8039, 0.8275, 0.5)
+corner_radius_top_left = 10
+corner_radius_top_right = 10
+corner_radius_bottom_right = 10
+corner_radius_bottom_left = 10
+
+[node name="GameShell" type="Node" unique_id=1512153545]
+script = ExtResource("1_3nqis")
+
+[node name="UILayer" type="CanvasLayer" parent="." unique_id=1091932172]
+unique_name_in_owner = true
+layer = 30
+
+[node name="ControlsBar" type="HBoxContainer" parent="UILayer" unique_id=1510379492]
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_top = 10.0
+offset_right = -12.0
+grow_horizontal = 0
+theme_override_constants/separation = 8
+
+[node name="ShellSettingsButton" type="Button" parent="UILayer/ControlsBar" unique_id=854804702]
+unique_name_in_owner = true
+layout_mode = 2
+focus_mode = 0
+mouse_default_cursor_shape = 2
+theme_override_fonts/font = ExtResource("2_ycror")
+theme_override_font_sizes/font_size = 11
+theme_override_styles/normal = SubResource("StyleBoxFlat_exbar")
+text = "⚙"
+
+[node name="PauseButton" type="Button" parent="UILayer/ControlsBar" unique_id=547996179]
+unique_name_in_owner = true
+layout_mode = 2
+focus_mode = 0
+mouse_default_cursor_shape = 2
+theme_override_fonts/font = ExtResource("2_ycror")
+theme_override_font_sizes/font_size = 11
+theme_override_styles/normal = SubResource("StyleBoxFlat_y2igf")
+text = "⏸ Pause"
+
+[node name="MenuButton" type="Button" parent="UILayer/ControlsBar" unique_id=106180625]
+unique_name_in_owner = true
+layout_mode = 2
+focus_mode = 0
+mouse_default_cursor_shape = 2
+theme_override_fonts/font = ExtResource("2_ycror")
+theme_override_font_sizes/font_size = 11
+theme_override_styles/normal = SubResource("StyleBoxFlat_oc0w2")
+text = "✕ Menu"
+
+[node name="FpsBadge" type="PanelContainer" parent="UILayer" unique_id=1981606191]
+unique_name_in_owner = true
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_right = -10.0
+offset_bottom = -8.0
+grow_horizontal = 0
+grow_vertical = 0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_kalyy")
+
+[node name="FpsLabel" type="Label" parent="UILayer/FpsBadge" unique_id=161210236]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.4314, 0.9059, 0.7176, 1)
+theme_override_fonts/font = ExtResource("2_ycror")
+theme_override_font_sizes/font_size = 11
+text = "60 FPS"
+
+[node name="PauseModal" type="ColorRect" parent="UILayer" unique_id=1578636478]
+unique_name_in_owner = true
+visible = false
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+color = Color(0.0196, 0.0314, 0.0667, 0.86)
+
+[node name="PauseCenter" type="CenterContainer" parent="UILayer/PauseModal" unique_id=323315032]
+layout_mode = 0
+anchor_right = 1.0
+anchor_bottom = 1.0
+
+[node name="PauseCard" type="PanelContainer" parent="UILayer/PauseModal/PauseCenter" unique_id=1428774191]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(520, 0)
+layout_mode = 2
+
+[node name="PauseVBox" type="VBoxContainer" parent="UILayer/PauseModal/PauseCenter/PauseCard" unique_id=1100413390]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="PauseTitle" type="Label" parent="UILayer/PauseModal/PauseCenter/PauseCard/PauseVBox" unique_id=1834771855]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_fonts/font = ExtResource("3_m7g4n")
+theme_override_font_sizes/font_size = 26
+text = "GAME PAUSED"
+horizontal_alignment = 1
+
+[node name="PauseSubtitle" type="Label" parent="UILayer/PauseModal/PauseCenter/PauseCard/PauseVBox" unique_id=1169987577]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_fonts/font = ExtResource("4_x10gq")
+theme_override_font_sizes/font_size = 12
+text = "Realm — Hero (Role)"
+horizontal_alignment = 1
+
+[node name="ControlsGrid" type="GridContainer" parent="UILayer/PauseModal/PauseCenter/PauseCard/PauseVBox" unique_id=1809975376]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/h_separation = 10
+theme_override_constants/v_separation = 8
+columns = 2
+
+[node name="ButtonsRow" type="HBoxContainer" parent="UILayer/PauseModal/PauseCenter/PauseCard/PauseVBox" unique_id=1766182162]
+layout_mode = 2
+theme_override_constants/separation = 8
+alignment = 1
+
+[node name="ResumeButton" type="Button" parent="UILayer/PauseModal/PauseCenter/PauseCard/PauseVBox/ButtonsRow" unique_id=433036606]
+unique_name_in_owner = true
+layout_mode = 2
+focus_mode = 0
+mouse_default_cursor_shape = 2
+theme_override_colors/font_color = Color(0.0353, 0.0314, 0.0588, 1)
+theme_override_fonts/font = ExtResource("2_ycror")
+theme_override_font_sizes/font_size = 11
+theme_override_styles/normal = SubResource("StyleBoxFlat_lbrso")
+text = "▶ Resume"
+
+[node name="PauseSettingsButton" type="Button" parent="UILayer/PauseModal/PauseCenter/PauseCard/PauseVBox/ButtonsRow" unique_id=676117404]
+unique_name_in_owner = true
+layout_mode = 2
+focus_mode = 0
+mouse_default_cursor_shape = 2
+theme_override_fonts/font = ExtResource("2_ycror")
+theme_override_font_sizes/font_size = 11
+theme_override_styles/normal = SubResource("StyleBoxFlat_0ve0m")
+text = "⚙ Settings"
+
+[node name="RestartButton" type="Button" parent="UILayer/PauseModal/PauseCenter/PauseCard/PauseVBox/ButtonsRow" unique_id=2064103952]
+unique_name_in_owner = true
+layout_mode = 2
+focus_mode = 0
+mouse_default_cursor_shape = 2
+theme_override_fonts/font = ExtResource("2_ycror")
+theme_override_font_sizes/font_size = 11
+theme_override_styles/normal = SubResource("StyleBoxFlat_l33qe")
+text = "↻ Restart"
+
+[node name="ExitButton" type="Button" parent="UILayer/PauseModal/PauseCenter/PauseCard/PauseVBox/ButtonsRow" unique_id=2092365089]
+unique_name_in_owner = true
+layout_mode = 2
+focus_mode = 0
+mouse_default_cursor_shape = 2
+theme_override_fonts/font = ExtResource("2_ycror")
+theme_override_font_sizes/font_size = 11
+theme_override_styles/normal = SubResource("StyleBoxFlat_6rjro")
+text = "← Exit"

@@ -1,0 +1,168 @@
+# Aether Arcade — Godot 4.8 Edition (`v1.6.3`)
+
+A **1:1 visual, mechanical, and UI recreation** of **Aether Arcade** built in **Godot 4.8 (`GL Compatibility`)**, featuring three distinct playable pixel-art fantasy realms, editable `.tscn` Hub & HUD scene trees with `%UniqueName` bindings, custom Android launcher & adaptive app icons, and signed APK export support.
+
+---
+
+## Screenshots
+
+| Home Screen | Realm Selection |
+| :---: | :---: |
+| ![Home Screen](docs/screenshots/home-screen.png) | ![Realm Selection](docs/screenshots/menu-screen.png) |
+
+| Settings & Keybinds | Two-Phase Victory |
+| :---: | :---: |
+| ![Settings Modal](docs/screenshots/settings-modal.png) | ![Victory Overlay](docs/screenshots/victory-overlay.png) |
+
+| Runeslinger: Shattered Isles | Aether-Clock Citadel | Chrono-Siege: The Last Bastion |
+| :---: | :---: | :---: |
+| ![Runeslinger](docs/screenshots/game-runeslinger.png) | ![Aether-Clock Citadel](docs/screenshots/game-aether-clock.png) | ![Chrono-Siege](docs/screenshots/game-chrono-siege.png) |
+
+---
+
+## What's Inside
+
+### Hub & Shell (All Editable `.tscn` Scenes)
+- **Home Screen (`ui/home_screen.tscn`)**: Minimalist cosmic clockwork hub with animated rotating brass gears, brand emblem, live Game ID pill, Play / Leaderboard / Settings actions, and first-launch **Choose Your Game ID** modal.
+- **Realm Selection (`ui/menu_screen.tscn`)**: Compact horizontal cards with live animated `CardArtwork` previews, genre filter chips, and persistent play/win badges.
+- **Realm Leaderboards (`ui/leaderboard_screen.tscn`)**: Local standings cached in `user://leaderboard_cache.json` with optional Cloud Firestore REST sync (via gitignored `res://firebase_config.cfg`).
+- **Settings & Controls (`ui/settings_modal.tscn`)**: Game ID editor, graphics quality tiers (`Auto` / `Performance` / `Balanced` / `High`), mobile Joystick/D-Pad preference, 4 gameplay toggles, and per-realm rebindable keybinds with conflict swap. Pinned close header and clean non-overlapping scrollbar padding.
+- **Loading Screen (`ui/loading_screen.tscn`)**: 900ms Ken Burns zoom transition with stage text and progress bar.
+- **In-Game Shell (`ui/game_shell.tscn`)**: Top-right Settings / Pause / Menu controls bar, live bottom-right FPS & frame-time badge, Pause modal (`Esc`), and Two-Phase Victory flow.
+- **Victory Overlay (`ui/victory_overlay.tscn`)**: Phase 1 slow-motion `victory-conquered.png` banner → Phase 2 summary card with elapsed time, rank progression, standings slice, and Play Again / Full Leaderboard / Back to Menu actions.
+
+### The Three Realms
+1. **Runeslinger: Shattered Isles (`games/runeslinger/runeslinger.tscn`)** — *Action RPG*
+   - 8 sky-islands, 13 light-bridges, ringed planet parallax, obelisks, 19 enemies including Boss phase shifts.
+   - **36 spell combinations**: 4 Elemental Cores × 3 Forms × 3 Catalysts with mid-fight **25% Chrono-Forge slow-motion** (`1`, `2`, `3`).
+   - Elemental affinity & 3 reactions: Thermal Shatter, Overload chain lightning, and Superconduct.
+2. **Aether-Clock Citadel (`games/aether-clock/aether_clock.tscn`)** — *Metroidvania*
+   - 5 gothic cathedral wings (Grand Nave, The Foundry, The Belfry, Sunken Crypt, Astral Observatory), 43 platforms, smelter pit hazard, rose windows, brass gears, stained glass, and 8 Aether Urns.
+   - **120-second collapsing time loop** with persistent Seals (`DASH+`, `WALL-CLING`, `PHASE`, `APEX`).
+3. **Chrono-Siege: The Last Bastion (`games/chrono-siege/chrono_siege.tscn`)** — *Tactical Action*
+   - Inverted-T highland fortress valley with 23 walls, 22 corner towers, 3 circular outposts, 12 braziers, 9 banners, 9 explosive barrels, 6 crates, 36 trees with overhead canopies, and 13 enemies including shielded Bulwark Knights & the Siege Golem.
+   - **Single-Bolt Tether Crossbow** (`LOADED` / `FLYING` / `PINNED` / `RECALLING`), `1.5×` backstab yank crits with live `⚡ YANK CRIT!` badge, Outpost Blueprints (Lightning Tether / Detonator Yank), Spike Traps, and rim compass chevrons.
+
+### Android APK & Custom App Icon
+- Custom full-bleed 1024×1024 cosmic clockwork astrolabe icon generated and packaged into:
+  - `assets/art/app_icon_1024.png` (master high-res PNG)
+  - `assets/art/icon_512.png` (Godot project icon & boot splash)
+  - `assets/art/icon_android_192.png` (Android legacy launcher icon)
+  - `assets/art/icon_adaptive_fg_432.png` & `assets/art/icon_adaptive_bg_432.png` (Android adaptive foreground/background)
+- Configured in `export_presets.cfg` (`com.aetherarcade.godot`, `arm64-v8a`, Sensor Landscape, Immersive Mode, Internet & Vibrate permissions).
+
+---
+
+## Controls
+
+| Realm | Movement | Primary | Secondary / Ability | Dash / Special |
+| :--- | :--- | :--- | :--- | :--- |
+| **Runeslinger** | `WASD` | Left-Click (Cast Spell) | `1` / `2` / `3` (Forge Runes + 25% Slow-Mo) | `Space` (Aether Dash) |
+| **Aether-Clock Citadel** | `A` / `D`, `W`/`Space` (Jump), `S` (Drop) | Left-Click (Flintlock) | Right-Click / `E` (Rapier) | `Shift` (Dash), `R` (Rewind Loop) |
+| **Chrono-Siege** | `WASD` | Left-Click (Fire / Yank Bolt) | Right-Click / `E` (Recall Bolt) | `Space` (Ranger Roll), `Q` (Spike Trap) |
+
+Press **`Esc`** during any realm to open the Pause modal. All keybinds can be customized inside **Settings & Controls**.
+
+---
+
+## Getting Started (Desktop)
+
+### Prerequisites
+- **Godot 4.8** (`GL Compatibility` renderer) — standard or Steam edition.
+- No external npm/pip dependencies required; all fonts (`Cinzel`, `Inter`) and pixel-art assets are bundled inside `assets/`.
+
+### Clone & Run Locally
+1. Clone this repository:
+   ```bash
+   git clone <your-repo-url>
+   cd new-game-project
+   ```
+2. Open **Godot 4.8** → **Import** → select `project.godot`.
+3. Press **F5** (or Run Project) to launch `res://main.tscn`.
+
+> **Note:** If you previously opened `res://main.gd` in Godot's Script Editor, discard/close any unsaved tab for it; `res://main.tscn` uses `res://main_router.gd` to instantiate all editable `.tscn` screens cleanly.
+
+### Optional: Cloud Firestore Leaderboard Sync
+By default, leaderboards persist locally in `user://leaderboard_cache.json`. To enable optional cloud sync, create a **gitignored** `res://firebase_config.cfg` file in the project root:
+```ini
+[firebase]
+project_id = "your-firebase-project-id"
+api_key = "your-web-api-key"
+```
+Never commit `firebase_config.cfg` to Git.
+
+---
+
+## Building the Android APK
+
+### Prerequisites
+- **Godot 4.8 Export Templates** (`4.8.stable`) installed via **Editor → Manage Export Templates**.
+- **Java JDK 21** (or 17) — configure in **Editor → Editor Settings → Export → Android → Java SDK Path**.
+- **Android SDK** (`cmdline-tools/latest`, `build-tools`, `platforms`, `platform-tools`, `ndk`) — configure in **Android SDK Path**.
+- **Debug Keystore** (e.g. `~/.android/debug.keystore`, password `android`).
+
+### Build from Godot Editor
+1. Open **Project → Export…**
+2. Select the **Android** preset (already configured in `export_presets.cfg`).
+3. Click **Export Project…** → save to `builds/aether-arcade-v1.6.3.apk`.
+
+### Build from Command Line (Windows PowerShell)
+```powershell
+$env:JAVA_HOME = "C:\Program Files\Java\jdk-21.0.11"
+$env:ANDROID_HOME = "$env:LOCALAPPDATA\Android\Sdk"
+$godot = "D:\SteamLibrary\steamapps\common\Godot Engine\godot.windows.opt.tools.64.exe"
+& $godot --headless --path "." --export-debug "Android" "builds/aether-arcade-v1.6.3.apk"
+```
+
+---
+
+## Project Architecture
+
+```text
+new-game-project/
+├── main.tscn / main_router.gd       # Root scene router instantiating .tscn screens
+├── project.godot                    # 1280×720, Nearest filter, GL Compatibility, custom icon
+├── export_presets.cfg               # Android arm64-v8a export preset & adaptive icons
+├── autoloads/
+│   ├── game_registry.gd             # Realm metadata & HEROIC_PRESETS ID generator
+│   ├── settings_store.gd            # user://settings.json, keybinds, quality tiers
+│   ├── save_store.gd                # user://save.json plays/wins/best times
+│   ├── sprite_atlas.gd              # Fonts, atlases, pre-baked hero/enemy tint variants
+│   └── leaderboard_service.gd       # Local cache + optional Firestore REST sync
+├── theme/
+│   └── aether_theme.gd              # StyleBoxFlat / Control styling helper factory
+├── engine/
+│   ├── aether_camera.gd             # Follow camera, shake, screen/world projection
+│   ├── aether_physics.gd            # Segment/rect LOS, circle-wall & platformer solver
+│   ├── combat_utils.gd              # Target acquisition, aim assist, lock reticles
+│   ├── combat_juice.gd              # Ghost trails, magnetic orbs, combo tracker, hit pulse
+│   ├── particle_system.gd           # Burst sparks, shockwave rings, floating text
+│   ├── world_art_renderer.gd        # Parallax skies, gears, citadel/valley backdrops
+│   └── sprite_renderer.gd           # Characters, enemies, telegraphs, dashed shapes
+├── ui/                              # Editable .tscn screens + %UniqueName scripts
+│   ├── home_screen.{tscn,gd}
+│   ├── menu_screen.{tscn,gd}
+│   ├── leaderboard_screen.{tscn,gd}
+│   ├── loading_screen.{tscn,gd}
+│   ├── settings_modal.{tscn,gd}
+│   ├── victory_overlay.{tscn,gd}
+│   ├── game_shell.{tscn,gd}
+│   ├── hub_background.gd
+│   └── card_artwork.gd
+├── games/                           # Editable .tscn HUDs & Intro Modals + realm logic
+│   ├── runeslinger/runeslinger.{tscn,gd}
+│   ├── aether-clock/aether_clock.{tscn,gd}
+│   └── chrono-siege/chrono_siege.{tscn,gd}
+├── assets/
+│   ├── art/                         # Sprites, tile atlases, loading art, custom app icons
+│   └── fonts/                       # Cinzel (700, 900) & Inter (400, 600, 700, 800, 900)
+└── docs/screenshots/                # Verified in-game & hub captures
+```
+
+---
+
+## Credits & Version
+- **Version:** `v1.6.3`
+- **Engine:** Godot 4.8 (`GL Compatibility`)
+- **Typography:** Cinzel & Inter (Google Fonts)
+- **Editor Integration:** Godot MCP Toolkit v1.1.2

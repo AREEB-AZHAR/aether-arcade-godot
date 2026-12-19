@@ -1,0 +1,16 @@
+# Godot 4.x generated cache
+.godot/
+*.translation
+
+# Local secrets / cloud leaderboard config (never commit API keys)
+firebase_config.cfg
+
+# Built binaries
+builds/
+*.apk
+*.aab
+*.idsig
+
+# OS files
+.DS_Store
+Thumbs.db

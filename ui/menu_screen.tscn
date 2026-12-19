@@ -1,0 +1,253 @@
+[gd_scene format=3 uid="uid://dhgjja0ikclt3"]
+
+[ext_resource type="Script" uid="uid://lffcbu6by72y" path="res://ui/menu_screen.gd" id="1_pcnu0"]
+[ext_resource type="FontFile" uid="uid://coftueq4ix62a" path="res://assets/fonts/Cinzel-900.ttf" id="2_sndoj"]
+[ext_resource type="FontFile" uid="uid://c1ke2nhdbnpkt" path="res://assets/fonts/Inter-400.ttf" id="3_pejyc"]
+[ext_resource type="Texture2D" uid="uid://cu27qj7j7x3ub" path="res://assets/art/icon.svg" id="4_moxb4"]
+[ext_resource type="FontFile" uid="uid://dkhetxj37cw2k" path="res://assets/fonts/Inter-700.ttf" id="5_0xd4j"]
+[ext_resource type="FontFile" uid="uid://b705rysa77tdg" path="res://assets/fonts/Inter-800.ttf" id="6_puchr"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_i1xwa"]
+content_margin_left = 6.0
+content_margin_top = 6.0
+content_margin_right = 6.0
+content_margin_bottom = 6.0
+bg_color = Color(0.0824, 0.0706, 0.1569, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.9843, 0.749, 0.1412, 0.55)
+corner_radius_top_left = 11
+corner_radius_top_right = 11
+corner_radius_bottom_right = 11
+corner_radius_bottom_left = 11
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_xb80l"]
+content_margin_left = 14.0
+content_margin_top = 7.0
+content_margin_right = 14.0
+content_margin_bottom = 7.0
+bg_color = Color(0.0627, 0.0863, 0.1647, 0.9)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.5804, 0.6392, 0.7216, 0.3)
+corner_radius_top_left = 10
+corner_radius_top_right = 10
+corner_radius_bottom_right = 10
+corner_radius_bottom_left = 10
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_5iamg"]
+content_margin_left = 14.0
+content_margin_top = 7.0
+content_margin_right = 14.0
+content_margin_bottom = 7.0
+bg_color = Color(0.0627, 0.0863, 0.1647, 0.9)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.5804, 0.6392, 0.7216, 0.3)
+corner_radius_top_left = 10
+corner_radius_top_right = 10
+corner_radius_bottom_right = 10
+corner_radius_bottom_left = 10
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_gxfg0"]
+content_margin_left = 14.0
+content_margin_top = 7.0
+content_margin_right = 14.0
+content_margin_bottom = 7.0
+bg_color = Color(0.0627, 0.0863, 0.1647, 0.9)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.5804, 0.6392, 0.7216, 0.3)
+corner_radius_top_left = 10
+corner_radius_top_right = 10
+corner_radius_bottom_right = 10
+corner_radius_bottom_left = 10
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_oevfg"]
+content_margin_left = 10.0
+content_margin_top = 4.0
+content_margin_right = 10.0
+content_margin_bottom = 4.0
+bg_color = Color(0.0392, 0.0549, 0.1098, 0.76)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.5804, 0.6392, 0.7216, 0.24)
+corner_radius_top_left = 999
+corner_radius_top_right = 999
+corner_radius_bottom_right = 999
+corner_radius_bottom_left = 999
+
+[node name="MenuScreen" type="Control" unique_id=1312272731]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+script = ExtResource("1_pcnu0")
+
+[node name="ContentCenter" type="CenterContainer" parent="." unique_id=771637421]
+layout_mode = 0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_top = 60.0
+mouse_filter = 2
+
+[node name="MainCol" type="VBoxContainer" parent="ContentCenter" unique_id=1424717868]
+custom_minimum_size = Vector2(860, 0)
+layout_mode = 2
+theme_override_constants/separation = 20
+
+[node name="Header" type="HBoxContainer" parent="ContentCenter/MainCol" unique_id=1932263168]
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="HeaderLeft" type="VBoxContainer" parent="ContentCenter/MainCol/Header" unique_id=88162328]
+layout_mode = 2
+theme_override_constants/separation = 2
+
+[node name="TitleLabel" type="Label" parent="ContentCenter/MainCol/Header/HeaderLeft" unique_id=1766179808]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.9961, 0.9529, 0.7804, 1)
+theme_override_fonts/font = ExtResource("2_sndoj")
+theme_override_font_sizes/font_size = 28
+text = "SELECT YOUR REALM"
+
+[node name="SubLabel" type="Label" parent="ContentCenter/MainCol/Header/HeaderLeft" unique_id=4405251]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.5804, 0.6392, 0.7216, 1)
+theme_override_fonts/font = ExtResource("3_pejyc")
+theme_override_font_sizes/font_size = 12
+text = "Choose an adventure to begin your run."
+
+[node name="HeaderSpacer" type="Control" parent="ContentCenter/MainCol/Header" unique_id=597493681]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="ChipsRow" type="HBoxContainer" parent="ContentCenter/MainCol/Header" unique_id=154296529]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 4
+theme_override_constants/separation = 6
+
+[node name="GridWrap" type="CenterContainer" parent="ContentCenter/MainCol" unique_id=672330875]
+layout_mode = 2
+
+[node name="CardsGrid" type="HBoxContainer" parent="ContentCenter/MainCol/GridWrap" unique_id=936201865]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="TopBar" type="HBoxContainer" parent="." unique_id=1373152877]
+layout_mode = 0
+anchor_right = 1.0
+offset_left = 36.0
+offset_top = 18.0
+offset_right = -36.0
+offset_bottom = 66.0
+
+[node name="Brand" type="HBoxContainer" parent="TopBar" unique_id=1715669344]
+unique_name_in_owner = true
+layout_mode = 2
+mouse_default_cursor_shape = 2
+theme_override_constants/separation = 12
+
+[node name="Emblem" type="PanelContainer" parent="TopBar/Brand" unique_id=1405060427]
+custom_minimum_size = Vector2(38, 38)
+layout_mode = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_i1xwa")
+
+[node name="IconRect" type="TextureRect" parent="TopBar/Brand/Emblem" unique_id=1054253472]
+custom_minimum_size = Vector2(24, 24)
+layout_mode = 2
+texture = ExtResource("4_moxb4")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="BrandText" type="VBoxContainer" parent="TopBar/Brand" unique_id=239242919]
+layout_mode = 2
+theme_override_constants/separation = 1
+alignment = 1
+
+[node name="BrandTitle" type="Label" parent="TopBar/Brand/BrandText" unique_id=1177107410]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.9961, 0.9529, 0.7804, 1)
+theme_override_fonts/font = ExtResource("2_sndoj")
+theme_override_font_sizes/font_size = 18
+text = "AETHER ARCADE"
+
+[node name="BrandSub" type="Label" parent="TopBar/Brand/BrandText" unique_id=1430299405]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.2196, 0.7412, 0.9725, 1)
+theme_override_fonts/font = ExtResource("5_0xd4j")
+theme_override_font_sizes/font_size = 10
+text = "REALM SELECTION"
+
+[node name="Spacer" type="Control" parent="TopBar" unique_id=429284796]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="Actions" type="HBoxContainer" parent="TopBar" unique_id=1433389488]
+layout_mode = 2
+size_flags_vertical = 4
+theme_override_constants/separation = 10
+
+[node name="LeaderboardButton" type="Button" parent="TopBar/Actions" unique_id=1174462118]
+unique_name_in_owner = true
+layout_mode = 2
+focus_mode = 0
+mouse_default_cursor_shape = 2
+theme_override_colors/font_color = Color(0.9451, 0.9608, 0.9765, 1)
+theme_override_fonts/font = ExtResource("6_puchr")
+theme_override_font_sizes/font_size = 11
+theme_override_styles/normal = SubResource("StyleBoxFlat_xb80l")
+text = "🏆 Leaderboard"
+
+[node name="SettingsButton" type="Button" parent="TopBar/Actions" unique_id=1623192282]
+unique_name_in_owner = true
+layout_mode = 2
+focus_mode = 0
+mouse_default_cursor_shape = 2
+theme_override_colors/font_color = Color(0.9451, 0.9608, 0.9765, 1)
+theme_override_fonts/font = ExtResource("6_puchr")
+theme_override_font_sizes/font_size = 11
+theme_override_styles/normal = SubResource("StyleBoxFlat_5iamg")
+text = "⚙ Settings"
+
+[node name="HomeButton" type="Button" parent="TopBar/Actions" unique_id=300502020]
+unique_name_in_owner = true
+layout_mode = 2
+focus_mode = 0
+mouse_default_cursor_shape = 2
+theme_override_colors/font_color = Color(0.9451, 0.9608, 0.9765, 1)
+theme_override_fonts/font = ExtResource("6_puchr")
+theme_override_font_sizes/font_size = 11
+theme_override_styles/normal = SubResource("StyleBoxFlat_gxfg0")
+text = "← Home"
+
+[node name="VersionBadge" type="PanelContainer" parent="." unique_id=115014270]
+layout_mode = 0
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_right = -14.0
+offset_bottom = -10.0
+grow_horizontal = 0
+grow_vertical = 0
+theme_override_styles/panel = SubResource("StyleBoxFlat_oevfg")
+
+[node name="VersionLabel" type="Label" parent="VersionBadge" unique_id=1985414827]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.5804, 0.6392, 0.7216, 1)
+theme_override_fonts/font = ExtResource("6_puchr")
+theme_override_font_sizes/font_size = 11
+text = "v1.6.3"

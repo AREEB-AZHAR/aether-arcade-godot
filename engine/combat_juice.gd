@@ -1,0 +1,311 @@
+class_name CombatJuice
+extends RefCounted
+## Shared combat feel toolkit matching src/engine/CombatJuice.ts 1:1:
+## GhostTrail, MagneticOrbPool, ComboTracker, ScreenPulse, Urn/Crate pixel props, haptics.
+
+const ORB_PALETTES := {
+	"hp": {"outer": Color("#fb7185"), "core": Color("#ffe4e6"), "outline": Color("#881337"), "glow": Color(251.0/255.0, 113.0/255.0, 133.0/255.0, 0.24)},
+	"mana": {"outer": Color("#38bdf8"), "core": Color("#e0f2fe"), "outline": Color("#0c4a6e"), "glow": Color(56.0/255.0, 189.0/255.0, 248.0/255.0, 0.24)},
+	"shell": {"outer": Color("#fbbf24"), "core": Color("#fef9c3"), "outline": Color("#78350f"), "glow": Color(251.0/255.0, 191.0/255.0, 36.0/255.0, 0.24)},
+	"trap": {"outer": Color("#34d399"), "core": Color("#d1fae5"), "outline": Color("#064e3b"), "glow": Color(52.0/255.0, 211.0/255.0, 153.0/255.0, 0.24)},
+}
+
+static func trigger_haptic(kind: String) -> void:
+	if not SettingsStore.haptics_enabled:
+		return
+	var ms := 10
+	match kind:
+		"light": ms = 8
+		"hit": ms = 14
+		"crit": ms = 24
+		"dash": ms = 12
+		"damage": ms = 28
+	if OS.has_feature("mobile"):
+		Input.vibrate_handheld(ms)
+
+static func draw_pixel_urn(ci: CanvasItem, x: float, y: float, hit_flash: bool, now_sec: float) -> void:
+	var px := roundf(x)
+	var py := roundf(y)
+	ci.draw_rect(Rect2(px - 10, py + 9, 20, 5), Color(3.0/255.0, 6.0/255.0, 14.0/255.0, 0.48))
+	if hit_flash:
+		ci.draw_rect(Rect2(px - 8, py - 14, 16, 4), Color.WHITE)
+		ci.draw_rect(Rect2(px - 6, py - 10, 12, 4), Color.WHITE)
+		ci.draw_rect(Rect2(px - 10, py - 6, 20, 14), Color.WHITE)
+		ci.draw_rect(Rect2(px - 8, py + 8, 16, 4), Color.WHITE)
+		return
+	ci.draw_rect(Rect2(px - 8, py - 15, 16, 5), Color("#090b12"))
+	ci.draw_rect(Rect2(px - 6, py - 10, 12, 4), Color("#090b12"))
+	ci.draw_rect(Rect2(px - 11, py - 6, 22, 15), Color("#090b12"))
+	ci.draw_rect(Rect2(px - 8, py + 9, 16, 4), Color("#090b12"))
+	ci.draw_rect(Rect2(px - 6, py - 13, 12, 3), Color("#d97706"))
+	ci.draw_rect(Rect2(px - 5, py - 13, 6, 1), Color("#fde68a"))
+	ci.draw_rect(Rect2(px - 9, py - 5, 18, 13), Color("#1e3a8a"))
+	ci.draw_rect(Rect2(px - 7, py - 5, 10, 11), Color("#2563eb"))
+	ci.draw_rect(Rect2(px - 6, py - 4, 3, 7), Color("#60a5fa"))
+	ci.draw_rect(Rect2(px - 4, py - 10, 8, 5), Color("#1d4ed8"))
+	ci.draw_rect(Rect2(px - 6, py + 8, 12, 3), Color("#b45309"))
+	ci.draw_rect(Rect2(px - 9, py - 2, 18, 2), Color("#fbbf24"))
+	ci.draw_rect(Rect2(px - 2, py + 2, 4, 4), Color("#7dd3fc") if sin(now_sec * 5.0 + x * 0.1) > 0.0 else Color("#38bdf8"))
+	ci.draw_rect(Rect2(px - 1, py + 3, 2, 2), Color("#e0f2fe"))
+
+static func draw_pixel_crate(ci: CanvasItem, x: float, y: float, hit_flash: bool) -> void:
+	var px := roundf(x)
+	var py := roundf(y)
+	ci.draw_rect(Rect2(px - 13, py + 10, 26, 5), Color(3.0/255.0, 6.0/255.0, 14.0/255.0, 0.48))
+	if hit_flash:
+		ci.draw_rect(Rect2(px - 12, py - 12, 24, 24), Color.WHITE)
+		return
+	ci.draw_rect(Rect2(px - 13, py - 13, 26, 26), Color("#090b12"))
+	ci.draw_rect(Rect2(px - 11, py - 11, 22, 22), Color("#92400e"))
+	ci.draw_rect(Rect2(px - 11, py - 11, 22, 3), Color("#d97706"))
+	ci.draw_rect(Rect2(px - 11, py - 11, 3, 22), Color("#d97706"))
+	ci.draw_rect(Rect2(px - 8, py - 8, 16, 16), Color("#78350f"))
+	ci.draw_rect(Rect2(px - 8, py - 3, 16, 2), Color("#451a03"))
+	ci.draw_rect(Rect2(px - 8, py + 2, 16, 2), Color("#451a03"))
+	for off in [-7, -4, -1, 2, 4]:
+		ci.draw_rect(Rect2(px + off, py + off, 4, 4), Color("#b45309"))
+	ci.draw_rect(Rect2(px - 10, py - 10, 2, 2), Color("#cbd5e1"))
+	ci.draw_rect(Rect2(px + 8, py - 10, 2, 2), Color("#cbd5e1"))
+	ci.draw_rect(Rect2(px - 10, py + 8, 2, 2), Color("#cbd5e1"))
+	ci.draw_rect(Rect2(px + 8, py + 8, 2, 2), Color("#cbd5e1"))
+
+
+class GhostTrail:
+	extends RefCounted
+	const CAP: int = 18
+	var slots: Array[Dictionary] = []
+	var cursor: int = 0
+
+	func _init() -> void:
+		for _i in range(CAP):
+			slots.append({"active": false})
+
+	func spawn(hero: String, x: float, y: float, size: float, frame: int, flip_x: bool, variant: String = "ghost_cyan", duration: float = 0.22) -> void:
+		slots[cursor] = {
+			"active": true, "hero": hero, "x": x, "y": y, "size": size,
+			"frame": frame, "flip_x": flip_x, "variant": variant,
+			"life": duration, "max_life": maxf(0.01, duration),
+		}
+		cursor = (cursor + 1) % CAP
+
+	func update(dt: float) -> void:
+		for s in slots:
+			if not s["active"]:
+				continue
+			s["life"] = float(s["life"]) - dt
+			if float(s["life"]) <= 0.0:
+				s["active"] = false
+
+	func render(ci: CanvasItem) -> void:
+		for off in range(CAP):
+			var idx := (cursor + off) % CAP
+			var s := slots[idx]
+			if not s["active"]:
+				continue
+			var alpha := (float(s["life"]) / float(s["max_life"])) * 0.56
+			if alpha <= 0.01:
+				continue
+			SpriteAtlas.draw_hero(ci, str(s["hero"]), Vector2(float(s["x"]), float(s["y"])), float(s["size"]), int(s["frame"]), bool(s["flip_x"]), Vector2.ONE, alpha, str(s["variant"]))
+
+	func clear() -> void:
+		for s in slots:
+			s["active"] = false
+		cursor = 0
+
+
+class MagneticOrbPool:
+	extends RefCounted
+	const CAP: int = 32
+	var slots: Array[Dictionary] = []
+	var cursor: int = 0
+
+	func _init() -> void:
+		for _i in range(CAP):
+			slots.append({"active": false})
+
+	func spawn(x: float, y: float, kind: String, value: int) -> void:
+		var idx := -1
+		for i in range(CAP):
+			var c := (cursor + i) % CAP
+			if not slots[c]["active"]:
+				idx = c
+				cursor = (c + 1) % CAP
+				break
+		if idx < 0:
+			idx = cursor
+			cursor = (cursor + 1) % CAP
+		var angle := randf() * TAU
+		var spd := 75.0 + randf() * 65.0
+		slots[idx] = {
+			"active": true, "x": x, "y": y,
+			"vx": cos(angle) * spd, "vy": sin(angle) * spd - 22.0,
+			"kind": kind, "value": value,
+			"life": 12.0, "max_life": 12.0, "age": 0.0, "phase": randf() * TAU,
+		}
+
+	func update(dt: float, px: float, py: float, magnet_r: float, pickup_r: float, on_collect: Callable) -> void:
+		var mag_sq := magnet_r * magnet_r
+		var pick_sq := pickup_r * pickup_r
+		var damp := pow(0.06, dt)
+		for s in slots:
+			if not s["active"]:
+				continue
+			s["age"] = float(s["age"]) + dt
+			s["life"] = float(s["life"]) - dt
+			if float(s["life"]) <= 0.0:
+				s["active"] = false
+				continue
+			var dx := px - float(s["x"])
+			var dy := py - float(s["y"])
+			var d_sq := dx * dx + dy * dy
+			if d_sq <= pick_sq:
+				s["active"] = false
+				on_collect.call(str(s["kind"]), int(s["value"]))
+				continue
+			if float(s["age"]) > 0.12 and d_sq <= mag_sq and d_sq > 0.0001:
+				var dist := sqrt(d_sq)
+				var closeness := 1.0 - dist / maxf(1.0, magnet_r)
+				var pull_spd := 380.0 + closeness * 640.0
+				var blend := minf(1.0, dt * 14.0)
+				s["vx"] = lerpf(float(s["vx"]), (dx / dist) * pull_spd, blend)
+				s["vy"] = lerpf(float(s["vy"]), (dy / dist) * pull_spd, blend)
+			else:
+				s["vx"] = float(s["vx"]) * damp
+				s["vy"] = float(s["vy"]) * damp
+			s["x"] = float(s["x"]) + float(s["vx"]) * dt
+			s["y"] = float(s["y"]) + float(s["vy"]) * dt
+
+	func render(ci: CanvasItem, now_sec: float, bounds: Rect2) -> void:
+		for s in slots:
+			if not s["active"]:
+				continue
+			var sx := float(s["x"])
+			var sy := float(s["y"])
+			if bounds.size.x > 0.0 and not bounds.has_point(Vector2(sx, sy)):
+				continue
+			if float(s["life"]) < 2.0 and int(floorf(now_sec * 14.0)) % 2 == 0:
+				continue
+			var pal: Dictionary = ORB_PALETTES.get(str(s["kind"]), ORB_PALETTES["hp"])
+			var bob := sin(now_sec * 6.5 + float(s["phase"])) * 2.5
+			var rx := roundf(sx)
+			var ry := roundf(sy + bob)
+			ci.draw_rect(Rect2(rx - 9, ry - 9, 18, 18), pal["glow"])
+			ci.draw_rect(Rect2(rx - 6, ry - 4, 12, 8), pal["outline"])
+			ci.draw_rect(Rect2(rx - 4, ry - 6, 8, 12), pal["outline"])
+			ci.draw_rect(Rect2(rx - 4, ry - 3, 8, 6), pal["outer"])
+			ci.draw_rect(Rect2(rx - 3, ry - 4, 6, 8), pal["outer"])
+			ci.draw_rect(Rect2(rx - 2, ry - 2, 4, 4), pal["core"])
+			ci.draw_rect(Rect2(rx - 2, ry - 2, 2, 2), Color.WHITE)
+
+	func clear() -> void:
+		for s in slots:
+			s["active"] = false
+		cursor = 0
+
+
+class ComboTracker:
+	extends RefCounted
+	const DECAY_WINDOW: float = 4.5
+	var count: int = 0
+	var timer: float = 0.0
+	var best_combo: int = 0
+	var pop_timer: float = 0.0
+
+	func register_kill() -> int:
+		count += 1
+		if count > best_combo:
+			best_combo = count
+		timer = DECAY_WINDOW
+		pop_timer = 0.24
+		return count
+
+	func update(dt: float) -> void:
+		if pop_timer > 0.0:
+			pop_timer = maxf(0.0, pop_timer - dt)
+		if count <= 0:
+			return
+		timer -= dt
+		if timer <= 0.0:
+			count = 0
+			timer = 0.0
+
+	func reset() -> void:
+		count = 0
+		timer = 0.0
+		best_combo = 0
+		pop_timer = 0.0
+
+	func get_damage_mult() -> float:
+		return 1.0 + minf(0.25, maxf(0.0, float(count - 1)) * 0.05)
+
+	func get_speed_mult() -> float:
+		return 1.0 + minf(0.12, maxf(0.0, float(count - 1)) * 0.025)
+
+	func render_hud(ci: CanvasItem, view_size: Vector2, now_sec: float, y_offset: float = 0.0) -> void:
+		if count < 2 or timer <= 0.0:
+			return
+		var accent := Color("#fb7185") if count >= 7 else (Color("#fbbf24") if count >= 4 else Color("#38bdf8"))
+		var ratio := clampf(timer / DECAY_WINDOW, 0.0, 1.0)
+		var pop_scale := (1.0 + sin((pop_timer / 0.24) * PI) * 0.16) if pop_timer > 0.0 else 1.0
+		var pulse := 0.92 + sin(now_sec * 10.0) * 0.08
+		var badge_w := 152.0
+		var badge_h := 38.0
+		var cx := roundf(view_size.x * 0.5)
+		var cy := (74.0 if view_size.y <= 520.0 else 88.0) + y_offset
+		var dmg_pct := int(roundf((get_damage_mult() - 1.0) * 100.0))
+
+		ci.draw_set_transform(Vector2(cx, cy), 0.0, Vector2(pop_scale, pop_scale))
+		var sb := AetherTheme.box(Color(9.0/255.0, 13.0/255.0, 26.0/255.0, 0.88), accent, 2, 10, 0, 0)
+		ci.draw_style_box(sb, Rect2(-badge_w * 0.5, -badge_h * 0.5, badge_w, badge_h))
+		ci.draw_string(SpriteAtlas.font_inter_black, Vector2(-badge_w * 0.5 + 11.0, 2.0), "%dx COMBO" % count, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, accent)
+		ci.draw_string(SpriteAtlas.font_inter_extrabold, Vector2(0.0, 1.0), "+%d%% DMG" % dmg_pct, HORIZONTAL_ALIGNMENT_RIGHT, int(badge_w * 0.5 - 11.0), 10, Color(248.0/255.0, 250.0/255.0, 252.0/255.0, pulse))
+		var track_x := -badge_w * 0.5 + 10.0
+		var track_y := badge_h * 0.5 - 9.0
+		var track_w := badge_w - 20.0
+		ci.draw_rect(Rect2(track_x, track_y, track_w, 4.0), Color(30.0/255.0, 41.0/255.0, 59.0/255.0, 0.95))
+		ci.draw_rect(Rect2(track_x, track_y, roundf(track_w * ratio), 4.0), accent)
+		ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+class ScreenPulse:
+	extends RefCounted
+	var color: Color = Color("#fb7185")
+	var peak_alpha: float = 0.32
+	var life: float = 0.0
+	var max_life: float = 0.22
+
+	func trigger(col: Color, alpha: float = 0.32, duration: float = 0.22) -> void:
+		color = col
+		peak_alpha = clampf(alpha, 0.02, 0.85)
+		max_life = maxf(0.02, duration)
+		life = max_life
+
+	func update(dt: float) -> void:
+		if life > 0.0:
+			life = maxf(0.0, life - dt)
+
+	func render(ci: CanvasItem, view_size: Vector2) -> void:
+		if life <= 0.0:
+			return
+		var a := (life / max_life) * peak_alpha
+		if a <= 0.005:
+			return
+		var vw := view_size.x
+		var vh := view_size.y
+		var outer_t := maxf(12.0, roundf(minf(vw, vh) * 0.032))
+		var inner_t := maxf(8.0, roundf(outer_t * 0.65))
+		var c1 := Color(color.r, color.g, color.b, a)
+		var c2 := Color(color.r, color.g, color.b, a * 0.42)
+		ci.draw_rect(Rect2(0, 0, vw, outer_t), c1)
+		ci.draw_rect(Rect2(0, vh - outer_t, vw, outer_t), c1)
+		ci.draw_rect(Rect2(0, outer_t, outer_t, maxf(0.0, vh - outer_t * 2.0)), c1)
+		ci.draw_rect(Rect2(vw - outer_t, outer_t, outer_t, maxf(0.0, vh - outer_t * 2.0)), c1)
+		var iw := maxf(0.0, vw - outer_t * 2.0)
+		var ih := maxf(0.0, vh - (outer_t + inner_t) * 2.0)
+		ci.draw_rect(Rect2(outer_t, outer_t, iw, inner_t), c2)
+		ci.draw_rect(Rect2(outer_t, vh - outer_t - inner_t, iw, inner_t), c2)
+		ci.draw_rect(Rect2(outer_t, outer_t + inner_t, inner_t, ih), c2)
+		ci.draw_rect(Rect2(vw - outer_t - inner_t, outer_t + inner_t, inner_t, ih), c2)
+
+	func clear() -> void:
+		life = 0.0

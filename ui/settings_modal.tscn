@@ -1,0 +1,106 @@
+[gd_scene format=3 uid="uid://djwhefv8isnjb"]
+
+[ext_resource type="Script" uid="uid://b6i3xroc2dn4r" path="res://ui/settings_modal.gd" id="1_e4d1e"]
+[ext_resource type="FontFile" uid="uid://coftueq4ix62a" path="res://assets/fonts/Cinzel-900.ttf" id="2_mbcfo"]
+[ext_resource type="FontFile" uid="uid://b705rysa77tdg" path="res://assets/fonts/Inter-800.ttf" id="3_2vv3g"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_rthi6"]
+content_margin_left = 26.0
+content_margin_top = 22.0
+content_margin_right = 26.0
+content_margin_bottom = 22.0
+bg_color = Color(0.051, 0.0706, 0.1412, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.9843, 0.749, 0.1412, 0.42)
+corner_radius_top_left = 22
+corner_radius_top_right = 22
+corner_radius_bottom_right = 22
+corner_radius_bottom_left = 22
+shadow_color = Color(0, 0, 0, 0.85)
+shadow_size = 32
+shadow_offset = Vector2(0, 6)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_ho3gm"]
+content_margin_left = 14.0
+content_margin_top = 7.0
+content_margin_right = 14.0
+content_margin_bottom = 7.0
+bg_color = Color(0.0627, 0.0863, 0.1647, 0.9)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.5804, 0.6392, 0.7216, 0.3)
+corner_radius_top_left = 10
+corner_radius_top_right = 10
+corner_radius_bottom_right = 10
+corner_radius_bottom_left = 10
+
+[node name="SettingsModal" type="Control" unique_id=567766287]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+script = ExtResource("1_e4d1e")
+
+[node name="Backdrop" type="ColorRect" parent="." unique_id=1641777547]
+layout_mode = 0
+anchor_right = 1.0
+anchor_bottom = 1.0
+color = Color(0.0196, 0.0314, 0.0667, 0.88)
+
+[node name="ModalCenter" type="CenterContainer" parent="." unique_id=1974418164]
+layout_mode = 0
+anchor_right = 1.0
+anchor_bottom = 1.0
+
+[node name="ModalCard" type="PanelContainer" parent="ModalCenter" unique_id=1081994136]
+custom_minimum_size = Vector2(640, 0)
+layout_mode = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_rthi6")
+
+[node name="CardRoot" type="VBoxContainer" parent="ModalCenter/ModalCard" unique_id=271906236]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Header" type="HBoxContainer" parent="ModalCenter/ModalCard/CardRoot" unique_id=17434660]
+layout_mode = 2
+
+[node name="TitleLabel" type="Label" parent="ModalCenter/ModalCard/CardRoot/Header" unique_id=16085439]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.9843, 0.749, 0.1412, 1)
+theme_override_fonts/font = ExtResource("2_mbcfo")
+theme_override_font_sizes/font_size = 22
+text = "SETTINGS & CONTROLS"
+
+[node name="Spacer" type="Control" parent="ModalCenter/ModalCard/CardRoot/Header" unique_id=43720740]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="CloseButton" type="Button" parent="ModalCenter/ModalCard/CardRoot/Header" unique_id=252951929]
+unique_name_in_owner = true
+layout_mode = 2
+focus_mode = 0
+mouse_default_cursor_shape = 2
+theme_override_fonts/font = ExtResource("3_2vv3g")
+theme_override_font_sizes/font_size = 11
+theme_override_styles/normal = SubResource("StyleBoxFlat_ho3gm")
+text = "✕ CLOSE"
+
+[node name="Scroll" type="ScrollContainer" parent="ModalCenter/ModalCard/CardRoot" unique_id=1143365995]
+custom_minimum_size = Vector2(588, 500)
+layout_mode = 2
+horizontal_scroll_mode = 0
+
+[node name="ScrollMargin" type="MarginContainer" parent="ModalCenter/ModalCard/CardRoot/Scroll" unique_id=820919999]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/margin_right = 14
+
+[node name="ContentVBox" type="VBoxContainer" parent="ModalCenter/ModalCard/CardRoot/Scroll/ScrollMargin" unique_id=1315467687]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3

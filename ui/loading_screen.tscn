@@ -1,0 +1,166 @@
+[gd_scene format=3 uid="uid://do2nealdcqxue"]
+
+[ext_resource type="Script" uid="uid://cl732jhca0j5p" path="res://ui/loading_screen.gd" id="1_gyf4x"]
+[ext_resource type="FontFile" uid="uid://b705rysa77tdg" path="res://assets/fonts/Inter-800.ttf" id="2_o3r17"]
+[ext_resource type="FontFile" uid="uid://coftueq4ix62a" path="res://assets/fonts/Cinzel-900.ttf" id="3_w0ar3"]
+[ext_resource type="FontFile" uid="uid://dkhetxj37cw2k" path="res://assets/fonts/Inter-700.ttf" id="4_j3af1"]
+[ext_resource type="FontFile" uid="uid://c1ke2nhdbnpkt" path="res://assets/fonts/Inter-400.ttf" id="5_yb3ym"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_mbia5"]
+content_margin_left = 14.0
+content_margin_top = 4.0
+content_margin_right = 14.0
+content_margin_bottom = 4.0
+bg_color = Color(0.0275, 0.0392, 0.0784, 0.8)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.2196, 0.7412, 0.9725, 1)
+corner_radius_top_left = 999
+corner_radius_top_right = 999
+corner_radius_bottom_right = 999
+corner_radius_bottom_left = 999
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_7mpar"]
+bg_color = Color(0.0588, 0.0902, 0.1647, 0.9)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(1, 1, 1, 0.12)
+corner_radius_top_left = 999
+corner_radius_top_right = 999
+corner_radius_bottom_right = 999
+corner_radius_bottom_left = 999
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_etjca"]
+bg_color = Color(0.2196, 0.7412, 0.9725, 1)
+corner_radius_top_left = 999
+corner_radius_top_right = 999
+corner_radius_bottom_right = 999
+corner_radius_bottom_left = 999
+
+[node name="LoadingScreen" type="Control" unique_id=39807991]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+script = ExtResource("1_gyf4x")
+
+[node name="BaseBg" type="ColorRect" parent="." unique_id=819827498]
+layout_mode = 0
+anchor_right = 1.0
+anchor_bottom = 1.0
+color = Color(0.0235, 0.0353, 0.0706, 1)
+
+[node name="BgTex" type="TextureRect" parent="." unique_id=1910066706]
+unique_name_in_owner = true
+modulate = Color(0.68, 0.68, 0.72, 1)
+layout_mode = 0
+anchor_right = 1.0
+anchor_bottom = 1.0
+pivot_offset = Vector2(640, 360)
+expand_mode = 1
+stretch_mode = 6
+
+[node name="Vignette" type="ColorRect" parent="." unique_id=1357699515]
+layout_mode = 0
+anchor_right = 1.0
+anchor_bottom = 1.0
+color = Color(0.0235, 0.0353, 0.0706, 0.64)
+
+[node name="Pad" type="MarginContainer" parent="." unique_id=1956144759]
+layout_mode = 0
+anchor_right = 1.0
+anchor_bottom = 1.0
+theme_override_constants/margin_left = 48
+theme_override_constants/margin_right = 48
+theme_override_constants/margin_bottom = 56
+
+[node name="ForegroundVBox" type="VBoxContainer" parent="Pad" unique_id=158554659]
+layout_mode = 2
+theme_override_constants/separation = 10
+alignment = 2
+
+[node name="GenreWrap" type="CenterContainer" parent="Pad/ForegroundVBox" unique_id=913562962]
+layout_mode = 2
+
+[node name="GenrePill" type="PanelContainer" parent="Pad/ForegroundVBox/GenreWrap" unique_id=2061579997]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_mbia5")
+
+[node name="GenreLabel" type="Label" parent="Pad/ForegroundVBox/GenreWrap/GenrePill" unique_id=2017655301]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.2196, 0.7412, 0.9725, 1)
+theme_override_fonts/font = ExtResource("2_o3r17")
+theme_override_font_sizes/font_size = 10
+text = "ACTION RPG"
+
+[node name="TitleLabel" type="Label" parent="Pad/ForegroundVBox" unique_id=1921403653]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.9961, 0.9529, 0.7804, 1)
+theme_override_fonts/font = ExtResource("3_w0ar3")
+theme_override_font_sizes/font_size = 40
+text = "REALM TITLE"
+horizontal_alignment = 1
+
+[node name="HeroLabel" type="Label" parent="Pad/ForegroundVBox" unique_id=531572619]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_fonts/font = ExtResource("4_j3af1")
+theme_override_font_sizes/font_size = 13
+text = "HERO • ROLE"
+horizontal_alignment = 1
+
+[node name="ProgWrap" type="CenterContainer" parent="Pad/ForegroundVBox" unique_id=1715686203]
+layout_mode = 2
+
+[node name="ProgCol" type="VBoxContainer" parent="Pad/ForegroundVBox/ProgWrap" unique_id=806787041]
+custom_minimum_size = Vector2(620, 0)
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="ProgRow" type="HBoxContainer" parent="Pad/ForegroundVBox/ProgWrap/ProgCol" unique_id=1468803029]
+layout_mode = 2
+
+[node name="StageLabel" type="Label" parent="Pad/ForegroundVBox/ProgWrap/ProgCol/ProgRow" unique_id=1147819855]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.7961, 0.8353, 0.8824, 1)
+theme_override_fonts/font = ExtResource("2_o3r17")
+theme_override_font_sizes/font_size = 11
+text = "CHARTING THE REALM..."
+
+[node name="Spacer" type="Control" parent="Pad/ForegroundVBox/ProgWrap/ProgCol/ProgRow" unique_id=1257204681]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="PctLabel" type="Label" parent="Pad/ForegroundVBox/ProgWrap/ProgCol/ProgRow" unique_id=859426676]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.7961, 0.8353, 0.8824, 1)
+theme_override_fonts/font = ExtResource("2_o3r17")
+theme_override_font_sizes/font_size = 11
+text = "0%"
+
+[node name="LoadBar" type="ProgressBar" parent="Pad/ForegroundVBox/ProgWrap/ProgCol" unique_id=550562342]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(620, 9)
+layout_mode = 2
+theme_override_styles/background = SubResource("StyleBoxFlat_7mpar")
+theme_override_styles/fill = SubResource("StyleBoxFlat_etjca")
+show_percentage = false
+
+[node name="TipLabel" type="Label" parent="Pad/ForegroundVBox" unique_id=644630254]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.7961, 0.8353, 0.8824, 1)
+theme_override_fonts/font = ExtResource("5_yb3ym")
+theme_override_font_sizes/font_size = 12
+text = "Tip text"
+horizontal_alignment = 1
+autowrap_mode = 3

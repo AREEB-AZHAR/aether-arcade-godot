@@ -1,0 +1,496 @@
+[gd_scene format=3 uid="uid://bct1xp2jx63f8"]
+
+[ext_resource type="Script" uid="uid://btuydppgqo6yk" path="res://games/chrono-siege/chrono_siege.gd" id="1_s2iyy"]
+[ext_resource type="FontFile" uid="uid://b705rysa77tdg" path="res://assets/fonts/Inter-800.ttf" id="2_ilemf"]
+[ext_resource type="FontFile" uid="uid://d4g3h2yisp5ye" path="res://assets/fonts/Inter-900.ttf" id="3_87hmd"]
+[ext_resource type="FontFile" uid="uid://coftueq4ix62a" path="res://assets/fonts/Cinzel-900.ttf" id="4_66arb"]
+[ext_resource type="FontFile" uid="uid://cwaxrjtbowp33" path="res://assets/fonts/Inter-600.ttf" id="5_8fmba"]
+[ext_resource type="FontFile" uid="uid://c1ke2nhdbnpkt" path="res://assets/fonts/Inter-400.ttf" id="6_h1q4r"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_ef2x1"]
+content_margin_left = 13.0
+content_margin_top = 9.0
+content_margin_right = 13.0
+content_margin_bottom = 9.0
+bg_color = Color(0.0392, 0.0588, 0.1098, 0.92)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.2039, 0.8275, 0.6, 0.38)
+corner_radius_top_left = 14
+corner_radius_top_right = 14
+corner_radius_bottom_right = 14
+corner_radius_bottom_left = 14
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_tij3p"]
+bg_color = Color(0.0588, 0.0902, 0.1647, 0.95)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(1, 1, 1, 0.08)
+corner_radius_top_left = 999
+corner_radius_top_right = 999
+corner_radius_bottom_right = 999
+corner_radius_bottom_left = 999
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_vtdhj"]
+bg_color = Color(0.8627, 0.149, 0.149, 1)
+corner_radius_top_left = 999
+corner_radius_top_right = 999
+corner_radius_bottom_right = 999
+corner_radius_bottom_left = 999
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_asmhm"]
+bg_color = Color(0.0588, 0.0902, 0.1647, 0.95)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(1, 1, 1, 0.08)
+corner_radius_top_left = 999
+corner_radius_top_right = 999
+corner_radius_bottom_right = 999
+corner_radius_bottom_left = 999
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_88twp"]
+bg_color = Color(0.0627, 0.7255, 0.5059, 1)
+corner_radius_top_left = 999
+corner_radius_top_right = 999
+corner_radius_bottom_right = 999
+corner_radius_bottom_left = 999
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_bkmbb"]
+content_margin_left = 10.0
+content_margin_top = 3.0
+content_margin_right = 10.0
+content_margin_bottom = 3.0
+bg_color = Color(0.0235, 0.0941, 0.0706, 0.8)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.2039, 0.8275, 0.6, 1)
+corner_radius_top_left = 999
+corner_radius_top_right = 999
+corner_radius_bottom_right = 999
+corner_radius_bottom_left = 999
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_a4qjp"]
+content_margin_left = 18.0
+content_margin_top = 8.0
+content_margin_right = 18.0
+content_margin_bottom = 8.0
+bg_color = Color(0.0392, 0.0588, 0.1098, 0.92)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.2039, 0.8275, 0.6, 0.35)
+corner_radius_top_left = 14
+corner_radius_top_right = 14
+corner_radius_bottom_right = 14
+corner_radius_bottom_left = 14
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_amllo"]
+content_margin_left = 9.0
+content_margin_top = 2.0
+content_margin_right = 9.0
+content_margin_bottom = 2.0
+bg_color = Color(0.1176, 0.1608, 0.2314, 0.75)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(1, 1, 1, 0.1)
+corner_radius_top_left = 999
+corner_radius_top_right = 999
+corner_radius_bottom_right = 999
+corner_radius_bottom_left = 999
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_m0nkv"]
+content_margin_left = 9.0
+content_margin_top = 2.0
+content_margin_right = 9.0
+content_margin_bottom = 2.0
+bg_color = Color(0.1176, 0.1608, 0.2314, 0.75)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(1, 1, 1, 0.1)
+corner_radius_top_left = 999
+corner_radius_top_right = 999
+corner_radius_bottom_right = 999
+corner_radius_bottom_left = 999
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_f85b0"]
+content_margin_left = 9.0
+content_margin_top = 2.0
+content_margin_right = 9.0
+content_margin_bottom = 2.0
+bg_color = Color(0.1176, 0.1608, 0.2314, 0.75)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(1, 1, 1, 0.1)
+corner_radius_top_left = 999
+corner_radius_top_right = 999
+corner_radius_bottom_right = 999
+corner_radius_bottom_left = 999
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_u17w4"]
+content_margin_left = 16.0
+content_margin_top = 6.0
+content_margin_right = 16.0
+content_margin_bottom = 6.0
+bg_color = Color(0.0392, 0.0588, 0.1098, 0.92)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.2039, 0.8275, 0.6, 0.32)
+corner_radius_top_left = 999
+corner_radius_top_right = 999
+corner_radius_bottom_right = 999
+corner_radius_bottom_left = 999
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_jpqww"]
+content_margin_left = 2.0
+content_margin_top = 2.0
+content_margin_right = 2.0
+content_margin_bottom = 2.0
+bg_color = Color(0.0431, 0.0784, 0.0588, 0.88)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.2039, 0.8275, 0.6, 0.45)
+corner_radius_top_left = 999
+corner_radius_top_right = 999
+corner_radius_bottom_right = 999
+corner_radius_bottom_left = 999
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_klq2l"]
+content_margin_left = 28.0
+content_margin_top = 24.0
+content_margin_right = 28.0
+content_margin_bottom = 24.0
+bg_color = Color(0.051, 0.0706, 0.1412, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.2039, 0.8275, 0.6, 1)
+corner_radius_top_left = 22
+corner_radius_top_right = 22
+corner_radius_bottom_right = 22
+corner_radius_bottom_left = 22
+shadow_color = Color(0, 0, 0, 0.85)
+shadow_size = 32
+shadow_offset = Vector2(0, 6)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_qsxry"]
+content_margin_left = 22.0
+content_margin_top = 11.0
+content_margin_right = 22.0
+content_margin_bottom = 11.0
+bg_color = Color(0.9608, 0.6196, 0.0431, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.9961, 0.9412, 0.5412, 0.78)
+corner_radius_top_left = 14
+corner_radius_top_right = 14
+corner_radius_bottom_right = 14
+corner_radius_bottom_left = 14
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_lr8wc"]
+content_margin_left = 22.0
+content_margin_top = 11.0
+content_margin_right = 22.0
+content_margin_bottom = 11.0
+bg_color = Color(0.0627, 0.0863, 0.1647, 0.9)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.5804, 0.6392, 0.7216, 0.3)
+corner_radius_top_left = 14
+corner_radius_top_right = 14
+corner_radius_bottom_right = 14
+corner_radius_bottom_left = 14
+
+[node name="ChronoSiege" type="Node2D" unique_id=262421931]
+script = ExtResource("1_s2iyy")
+
+[node name="HUDLayer" type="CanvasLayer" parent="." unique_id=1018983625]
+unique_name_in_owner = true
+layer = 10
+
+[node name="VitalsPanel" type="PanelContainer" parent="HUDLayer" unique_id=1509315987]
+offset_left = 12.0
+offset_top = 10.0
+theme_override_styles/panel = SubResource("StyleBoxFlat_ef2x1")
+
+[node name="VitalsVBox" type="VBoxContainer" parent="HUDLayer/VitalsPanel" unique_id=1606603343]
+custom_minimum_size = Vector2(190, 0)
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="HpRow" type="HBoxContainer" parent="HUDLayer/VitalsPanel/VitalsVBox" unique_id=832121315]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="HpLbl" type="Label" parent="HUDLayer/VitalsPanel/VitalsVBox/HpRow" unique_id=1474465437]
+custom_minimum_size = Vector2(46, 0)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.9882, 0.6471, 0.6471, 1)
+theme_override_fonts/font = ExtResource("2_ilemf")
+theme_override_font_sizes/font_size = 10
+text = "VITAL"
+
+[node name="HpBar" type="ProgressBar" parent="HUDLayer/VitalsPanel/VitalsVBox/HpRow" unique_id=183619170]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(120, 9)
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+theme_override_styles/background = SubResource("StyleBoxFlat_tij3p")
+theme_override_styles/fill = SubResource("StyleBoxFlat_vtdhj")
+value = 100.0
+show_percentage = false
+
+[node name="DashRow" type="HBoxContainer" parent="HUDLayer/VitalsPanel/VitalsVBox" unique_id=574763309]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="DashLbl" type="Label" parent="HUDLayer/VitalsPanel/VitalsVBox/DashRow" unique_id=1280237243]
+custom_minimum_size = Vector2(46, 0)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.4314, 0.9059, 0.7176, 1)
+theme_override_fonts/font = ExtResource("2_ilemf")
+theme_override_font_sizes/font_size = 10
+text = "ROLL"
+
+[node name="DashBar" type="ProgressBar" parent="HUDLayer/VitalsPanel/VitalsVBox/DashRow" unique_id=540157261]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(120, 9)
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+theme_override_styles/background = SubResource("StyleBoxFlat_asmhm")
+theme_override_styles/fill = SubResource("StyleBoxFlat_88twp")
+value = 100.0
+show_percentage = false
+
+[node name="BoltPillPanel" type="PanelContainer" parent="HUDLayer/VitalsPanel/VitalsVBox" unique_id=1987758488]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_bkmbb")
+
+[node name="BoltPillLabel" type="Label" parent="HUDLayer/VitalsPanel/VitalsVBox/BoltPillPanel" unique_id=637300481]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.6549, 0.9529, 0.8157, 1)
+theme_override_fonts/font = ExtResource("3_87hmd")
+theme_override_font_sizes/font_size = 10
+text = "🏹 TETHER-BOLT LOADED"
+horizontal_alignment = 1
+
+[node name="ObjCenter" type="CenterContainer" parent="HUDLayer" unique_id=1251855431]
+anchors_preset = 10
+anchor_right = 1.0
+offset_top = 10.0
+offset_bottom = 76.0
+mouse_filter = 2
+
+[node name="ObjPanel" type="PanelContainer" parent="HUDLayer/ObjCenter" unique_id=368112647]
+layout_mode = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_a4qjp")
+
+[node name="ObjVBox" type="VBoxContainer" parent="HUDLayer/ObjCenter/ObjPanel" unique_id=820823619]
+layout_mode = 2
+theme_override_constants/separation = 5
+
+[node name="ObjTitle" type="Label" parent="HUDLayer/ObjCenter/ObjPanel/ObjVBox" unique_id=413036167]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.4314, 0.9059, 0.7176, 1)
+theme_override_fonts/font = ExtResource("4_66arb")
+theme_override_font_sizes/font_size = 13
+text = "LIBERATE 3 VALLEY OUTPOSTS"
+horizontal_alignment = 1
+
+[node name="OpTagsRow" type="HBoxContainer" parent="HUDLayer/ObjCenter/ObjPanel/ObjVBox" unique_id=20252386]
+layout_mode = 2
+theme_override_constants/separation = 6
+alignment = 1
+
+[node name="OpTag0" type="PanelContainer" parent="HUDLayer/ObjCenter/ObjPanel/ObjVBox/OpTagsRow" unique_id=1073770267]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_amllo")
+
+[node name="OpTagLbl0" type="Label" parent="HUDLayer/ObjCenter/ObjPanel/ObjVBox/OpTagsRow/OpTag0" unique_id=1587747609]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_fonts/font = ExtResource("3_87hmd")
+theme_override_font_sizes/font_size = 9
+text = "WEST WATCH"
+
+[node name="OpTag1" type="PanelContainer" parent="HUDLayer/ObjCenter/ObjPanel/ObjVBox/OpTagsRow" unique_id=2098126645]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_m0nkv")
+
+[node name="OpTagLbl1" type="Label" parent="HUDLayer/ObjCenter/ObjPanel/ObjVBox/OpTagsRow/OpTag1" unique_id=1009350404]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_fonts/font = ExtResource("3_87hmd")
+theme_override_font_sizes/font_size = 9
+text = "EAST MILL"
+
+[node name="OpTag2" type="PanelContainer" parent="HUDLayer/ObjCenter/ObjPanel/ObjVBox/OpTagsRow" unique_id=684769320]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_f85b0")
+
+[node name="OpTagLbl2" type="Label" parent="HUDLayer/ObjCenter/ObjPanel/ObjVBox/OpTagsRow/OpTag2" unique_id=299560265]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_fonts/font = ExtResource("3_87hmd")
+theme_override_font_sizes/font_size = 9
+text = "NORTH KEEP"
+
+[node name="LegendLabel" type="Label" parent="HUDLayer" unique_id=90024560]
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_top = 56.0
+offset_right = -14.0
+grow_horizontal = 0
+theme_override_colors/font_color = Color(0.7961, 0.8353, 0.8824, 1)
+theme_override_fonts/font = ExtResource("5_8fmba")
+theme_override_font_sizes/font_size = 11
+text = "WASD Move  |  SPACE Ranger Roll
+L-Click Fire / Yank  |  R-Click / E Recall  |  Q Trap"
+horizontal_alignment = 2
+
+[node name="BottomCenter" type="CenterContainer" parent="HUDLayer" unique_id=1360320731]
+anchors_preset = 12
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_top = -52.0
+offset_bottom = -14.0
+mouse_filter = 2
+
+[node name="BlueprintsBar" type="PanelContainer" parent="HUDLayer/BottomCenter" unique_id=316716411]
+layout_mode = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_u17w4")
+
+[node name="BlueprintsRow" type="HBoxContainer" parent="HUDLayer/BottomCenter/BlueprintsBar" unique_id=1440190682]
+layout_mode = 2
+theme_override_constants/separation = 14
+
+[node name="UpgLightLabel" type="Label" parent="HUDLayer/BottomCenter/BlueprintsBar/BlueprintsRow" unique_id=52974432]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_fonts/font = ExtResource("2_ilemf")
+theme_override_font_sizes/font_size = 11
+text = "⚡ LIGHTNING (West Watch)"
+
+[node name="UpgDetLabel" type="Label" parent="HUDLayer/BottomCenter/BlueprintsBar/BlueprintsRow" unique_id=1900937260]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_fonts/font = ExtResource("2_ilemf")
+theme_override_font_sizes/font_size = 11
+text = "💥 DETONATOR (East Mill)"
+
+[node name="TrapLabel" type="Label" parent="HUDLayer/BottomCenter/BlueprintsBar/BlueprintsRow" unique_id=371265695]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.4314, 0.9059, 0.7176, 1)
+theme_override_fonts/font = ExtResource("2_ilemf")
+theme_override_font_sizes/font_size = 11
+text = "🪤 TRAPS: 2"
+
+[node name="RadarCard" type="PanelContainer" parent="HUDLayer" unique_id=1902772855]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(96, 96)
+anchors_preset = 2
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 16.0
+offset_bottom = -14.0
+grow_vertical = 0
+theme_override_styles/panel = SubResource("StyleBoxFlat_jpqww")
+
+[node name="IntroModal" type="ColorRect" parent="HUDLayer" unique_id=316126627]
+unique_name_in_owner = true
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+color = Color(0.0196, 0.0314, 0.0667, 0.84)
+
+[node name="ModalCenter" type="CenterContainer" parent="HUDLayer/IntroModal" unique_id=1841475855]
+layout_mode = 0
+anchor_right = 1.0
+anchor_bottom = 1.0
+
+[node name="ModalCard" type="PanelContainer" parent="HUDLayer/IntroModal/ModalCenter" unique_id=421848909]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(520, 0)
+layout_mode = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_klq2l")
+
+[node name="ModalVBox" type="VBoxContainer" parent="HUDLayer/IntroModal/ModalCenter/ModalCard" unique_id=1271471678]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="ModalTitle" type="Label" parent="HUDLayer/IntroModal/ModalCenter/ModalCard/ModalVBox" unique_id=969955711]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.2039, 0.8275, 0.6, 1)
+theme_override_fonts/font = ExtResource("4_66arb")
+theme_override_font_sizes/font_size = 23
+text = "CHRONO-SIEGE: THE LAST BASTION"
+horizontal_alignment = 1
+
+[node name="ModalSub" type="Label" parent="HUDLayer/IntroModal/ModalCenter/ModalCard/ModalVBox" unique_id=1885663202]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_fonts/font = ExtResource("6_h1q4r")
+theme_override_font_sizes/font_size = 12
+text = "Liberate 3 valley outposts and defeat the Siege Golem. Pin your Tether-Bolt behind shielded Bulwark Knights and yank for 1.5x backstab crits!"
+horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="ModalButtonsRow" type="HBoxContainer" parent="HUDLayer/IntroModal/ModalCenter/ModalCard/ModalVBox" unique_id=2027908315]
+layout_mode = 2
+theme_override_constants/separation = 10
+alignment = 1
+
+[node name="ModalCtaButton" type="Button" parent="HUDLayer/IntroModal/ModalCenter/ModalCard/ModalVBox/ModalButtonsRow" unique_id=1857264490]
+unique_name_in_owner = true
+layout_mode = 2
+focus_mode = 0
+mouse_default_cursor_shape = 2
+theme_override_colors/font_color = Color(0.0353, 0.0314, 0.0588, 1)
+theme_override_fonts/font = ExtResource("2_ilemf")
+theme_override_font_sizes/font_size = 13
+theme_override_styles/normal = SubResource("StyleBoxFlat_qsxry")
+text = "ENTER THE SIEGE VALLEY"
+
+[node name="ModalMenuButton" type="Button" parent="HUDLayer/IntroModal/ModalCenter/ModalCard/ModalVBox/ModalButtonsRow" unique_id=1510709251]
+unique_name_in_owner = true
+layout_mode = 2
+focus_mode = 0
+mouse_default_cursor_shape = 2
+theme_override_fonts/font = ExtResource("2_ilemf")
+theme_override_font_sizes/font_size = 13
+theme_override_styles/normal = SubResource("StyleBoxFlat_lr8wc")
+text = "← Menu"

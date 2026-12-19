@@ -1,0 +1,604 @@
+[gd_scene format=3 uid="uid://d4butdiohi1u0"]
+
+[ext_resource type="Script" uid="uid://8yawdajxmpam" path="res://ui/home_screen.gd" id="1_sy4p0"]
+[ext_resource type="FontFile" uid="uid://b705rysa77tdg" path="res://assets/fonts/Inter-800.ttf" id="2_4erek"]
+[ext_resource type="FontFile" uid="uid://coftueq4ix62a" path="res://assets/fonts/Cinzel-900.ttf" id="3_euwpp"]
+[ext_resource type="Texture2D" uid="uid://cu27qj7j7x3ub" path="res://assets/art/icon.svg" id="4_dwwfq"]
+[ext_resource type="FontFile" uid="uid://dkhetxj37cw2k" path="res://assets/fonts/Inter-700.ttf" id="5_bmu87"]
+[ext_resource type="FontFile" uid="uid://c1ke2nhdbnpkt" path="res://assets/fonts/Inter-400.ttf" id="6_7n2h1"]
+[ext_resource type="FontFile" uid="uid://cwaxrjtbowp33" path="res://assets/fonts/Inter-600.ttf" id="7_qdgd0"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_clxg4"]
+content_margin_left = 16.0
+content_margin_top = 6.0
+content_margin_right = 16.0
+content_margin_bottom = 6.0
+bg_color = Color(0.9843, 0.749, 0.1412, 0.12)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.9843, 0.749, 0.1412, 0.42)
+corner_radius_top_left = 999
+corner_radius_top_right = 999
+corner_radius_bottom_right = 999
+corner_radius_bottom_left = 999
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_x645w"]
+content_margin_left = 28.0
+content_margin_top = 14.0
+content_margin_right = 28.0
+content_margin_bottom = 14.0
+bg_color = Color(0.9608, 0.6196, 0.0431, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.9961, 0.9412, 0.5412, 0.78)
+corner_radius_top_left = 16
+corner_radius_top_right = 16
+corner_radius_bottom_right = 16
+corner_radius_bottom_left = 16
+shadow_color = Color(0.9608, 0.6196, 0.0431, 0.34)
+shadow_size = 16
+shadow_offset = Vector2(0, 6)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_wiqkm"]
+content_margin_left = 28.0
+content_margin_top = 14.0
+content_margin_right = 28.0
+content_margin_bottom = 14.0
+bg_color = Color(0.851, 0.4667, 0.0235, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.9922, 0.902, 0.5412, 1)
+corner_radius_top_left = 16
+corner_radius_top_right = 16
+corner_radius_bottom_right = 16
+corner_radius_bottom_left = 16
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_pd0ij"]
+content_margin_left = 28.0
+content_margin_top = 14.0
+content_margin_right = 28.0
+content_margin_bottom = 14.0
+bg_color = Color(0.9843, 0.749, 0.1412, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.9961, 0.9412, 0.5412, 1)
+corner_radius_top_left = 16
+corner_radius_top_right = 16
+corner_radius_bottom_right = 16
+corner_radius_bottom_left = 16
+shadow_color = Color(0.9608, 0.6196, 0.0431, 0.5)
+shadow_size = 20
+shadow_offset = Vector2(0, 6)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_q4lfu"]
+content_margin_left = 28.0
+content_margin_top = 14.0
+content_margin_right = 28.0
+content_margin_bottom = 14.0
+bg_color = Color(0.0627, 0.0863, 0.1647, 0.9)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.5804, 0.6392, 0.7216, 0.3)
+corner_radius_top_left = 16
+corner_radius_top_right = 16
+corner_radius_bottom_right = 16
+corner_radius_bottom_left = 16
+shadow_color = Color(0, 0, 0, 0.35)
+shadow_size = 10
+shadow_offset = Vector2(0, 6)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_phdw3"]
+content_margin_left = 28.0
+content_margin_top = 14.0
+content_margin_right = 28.0
+content_margin_bottom = 14.0
+bg_color = Color(0.1098, 0.149, 0.2667, 0.92)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.9843, 0.749, 0.1412, 0.55)
+corner_radius_top_left = 16
+corner_radius_top_right = 16
+corner_radius_bottom_right = 16
+corner_radius_bottom_left = 16
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_60pxk"]
+content_margin_left = 28.0
+content_margin_top = 14.0
+content_margin_right = 28.0
+content_margin_bottom = 14.0
+bg_color = Color(0.0627, 0.0863, 0.1647, 0.9)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.5804, 0.6392, 0.7216, 0.3)
+corner_radius_top_left = 16
+corner_radius_top_right = 16
+corner_radius_bottom_right = 16
+corner_radius_bottom_left = 16
+shadow_color = Color(0, 0, 0, 0.35)
+shadow_size = 10
+shadow_offset = Vector2(0, 6)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_f77xh"]
+content_margin_left = 28.0
+content_margin_top = 14.0
+content_margin_right = 28.0
+content_margin_bottom = 14.0
+bg_color = Color(0.1098, 0.149, 0.2667, 0.92)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.9843, 0.749, 0.1412, 0.55)
+corner_radius_top_left = 16
+corner_radius_top_right = 16
+corner_radius_bottom_right = 16
+corner_radius_bottom_left = 16
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_1lsp0"]
+content_margin_left = 6.0
+content_margin_top = 6.0
+content_margin_right = 6.0
+content_margin_bottom = 6.0
+bg_color = Color(0.0824, 0.0706, 0.1569, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.9843, 0.749, 0.1412, 0.55)
+corner_radius_top_left = 11
+corner_radius_top_right = 11
+corner_radius_bottom_right = 11
+corner_radius_bottom_left = 11
+shadow_color = Color(0.9608, 0.6196, 0.0431, 0.28)
+shadow_size = 12
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_32b25"]
+content_margin_left = 13.0
+content_margin_top = 6.0
+content_margin_right = 13.0
+content_margin_bottom = 6.0
+bg_color = Color(0.0588, 0.0902, 0.1647, 0.86)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.9843, 0.749, 0.1412, 0.36)
+corner_radius_top_left = 999
+corner_radius_top_right = 999
+corner_radius_bottom_right = 999
+corner_radius_bottom_left = 999
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_fj8ar"]
+content_margin_left = 10.0
+content_margin_top = 4.0
+content_margin_right = 10.0
+content_margin_bottom = 4.0
+bg_color = Color(0.0392, 0.0549, 0.1098, 0.76)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.5804, 0.6392, 0.7216, 0.24)
+corner_radius_top_left = 999
+corner_radius_top_right = 999
+corner_radius_bottom_right = 999
+corner_radius_bottom_left = 999
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_ivh2d"]
+content_margin_left = 28.0
+content_margin_top = 26.0
+content_margin_right = 28.0
+content_margin_bottom = 26.0
+bg_color = Color(0.051, 0.0706, 0.1412, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.9843, 0.749, 0.1412, 0.42)
+corner_radius_top_left = 22
+corner_radius_top_right = 22
+corner_radius_bottom_right = 22
+corner_radius_bottom_left = 22
+shadow_color = Color(0, 0, 0, 0.8)
+shadow_size = 30
+shadow_offset = Vector2(0, 6)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_djufs"]
+content_margin_left = 14.0
+content_margin_top = 5.0
+content_margin_right = 14.0
+content_margin_bottom = 5.0
+bg_color = Color(0.9843, 0.749, 0.1412, 0.12)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.9843, 0.749, 0.1412, 0.42)
+corner_radius_top_left = 999
+corner_radius_top_right = 999
+corner_radius_bottom_right = 999
+corner_radius_bottom_left = 999
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_ngtaj"]
+content_margin_left = 12.0
+content_margin_top = 8.0
+content_margin_right = 12.0
+content_margin_bottom = 8.0
+bg_color = Color(0.0314, 0.0471, 0.0941, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.5804, 0.6392, 0.7216, 0.3)
+corner_radius_top_left = 10
+corner_radius_top_right = 10
+corner_radius_bottom_right = 10
+corner_radius_bottom_left = 10
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_m3mii"]
+content_margin_left = 12.0
+content_margin_top = 8.0
+content_margin_right = 12.0
+content_margin_bottom = 8.0
+bg_color = Color(0.0314, 0.0471, 0.0941, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.9843, 0.749, 0.1412, 1)
+corner_radius_top_left = 10
+corner_radius_top_right = 10
+corner_radius_bottom_right = 10
+corner_radius_bottom_left = 10
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_gjw03"]
+content_margin_left = 14.0
+content_margin_top = 7.0
+content_margin_right = 14.0
+content_margin_bottom = 7.0
+bg_color = Color(0.0627, 0.0863, 0.1647, 0.9)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.5804, 0.6392, 0.7216, 0.3)
+corner_radius_top_left = 10
+corner_radius_top_right = 10
+corner_radius_bottom_right = 10
+corner_radius_bottom_left = 10
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_my74w"]
+content_margin_left = 28.0
+content_margin_top = 14.0
+content_margin_right = 28.0
+content_margin_bottom = 14.0
+bg_color = Color(0.9608, 0.6196, 0.0431, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.9961, 0.9412, 0.5412, 0.78)
+corner_radius_top_left = 16
+corner_radius_top_right = 16
+corner_radius_bottom_right = 16
+corner_radius_bottom_left = 16
+shadow_color = Color(0.9608, 0.6196, 0.0431, 0.34)
+shadow_size = 16
+shadow_offset = Vector2(0, 6)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_gwnoa"]
+content_margin_left = 28.0
+content_margin_top = 14.0
+content_margin_right = 28.0
+content_margin_bottom = 14.0
+bg_color = Color(0.9843, 0.749, 0.1412, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.9961, 0.9412, 0.5412, 1)
+corner_radius_top_left = 16
+corner_radius_top_right = 16
+corner_radius_bottom_right = 16
+corner_radius_bottom_left = 16
+
+[node name="HomeScreen" type="Control" unique_id=2056110317]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+script = ExtResource("1_sy4p0")
+
+[node name="CenterHero" type="CenterContainer" parent="." unique_id=1274346726]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+
+[node name="Hero" type="VBoxContainer" parent="CenterHero" unique_id=1635887960]
+layout_mode = 2
+theme_override_constants/separation = 18
+alignment = 1
+
+[node name="KickerWrap" type="CenterContainer" parent="CenterHero/Hero" unique_id=377956300]
+layout_mode = 2
+
+[node name="Kicker" type="PanelContainer" parent="CenterHero/Hero/KickerWrap" unique_id=93362262]
+layout_mode = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_clxg4")
+
+[node name="KickerLabel" type="Label" parent="CenterHero/Hero/KickerWrap/Kicker" unique_id=1814708650]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.9922, 0.902, 0.5412, 1)
+theme_override_fonts/font = ExtResource("2_4erek")
+theme_override_font_sizes/font_size = 11
+text = "✦  AETHER ARCADE"
+
+[node name="TitleLabel" type="Label" parent="CenterHero/Hero" unique_id=1340572992]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.9843, 0.749, 0.1412, 1)
+theme_override_colors/font_shadow_color = Color(0.9608, 0.6196, 0.0431, 0.25)
+theme_override_constants/line_spacing = -4
+theme_override_constants/shadow_offset_y = 6
+theme_override_fonts/font = ExtResource("3_euwpp")
+theme_override_font_sizes/font_size = 62
+text = "THREE REALMS.
+ONE LEGEND."
+horizontal_alignment = 1
+
+[node name="ButtonStackWrap" type="CenterContainer" parent="CenterHero/Hero" unique_id=488576198]
+layout_mode = 2
+
+[node name="ButtonStack" type="VBoxContainer" parent="CenterHero/Hero/ButtonStackWrap" unique_id=1644670956]
+custom_minimum_size = Vector2(300, 0)
+layout_mode = 2
+theme_override_constants/separation = 13
+
+[node name="PlayButton" type="Button" parent="CenterHero/Hero/ButtonStackWrap/ButtonStack" unique_id=1691208564]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(300, 52)
+layout_mode = 2
+focus_mode = 0
+mouse_default_cursor_shape = 2
+theme_override_colors/font_color = Color(0.0353, 0.0314, 0.0588, 1)
+theme_override_colors/font_hover_color = Color(0.0353, 0.0314, 0.0588, 1)
+theme_override_fonts/font = ExtResource("2_4erek")
+theme_override_font_sizes/font_size = 14
+theme_override_styles/normal = SubResource("StyleBoxFlat_x645w")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_wiqkm")
+theme_override_styles/hover = SubResource("StyleBoxFlat_pd0ij")
+text = "▶   PLAY"
+
+[node name="LeaderboardButton" type="Button" parent="CenterHero/Hero/ButtonStackWrap/ButtonStack" unique_id=737608566]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(300, 52)
+layout_mode = 2
+focus_mode = 0
+mouse_default_cursor_shape = 2
+theme_override_colors/font_color = Color(0.9451, 0.9608, 0.9765, 1)
+theme_override_fonts/font = ExtResource("2_4erek")
+theme_override_font_sizes/font_size = 14
+theme_override_styles/normal = SubResource("StyleBoxFlat_q4lfu")
+theme_override_styles/hover = SubResource("StyleBoxFlat_phdw3")
+text = "🏆   LEADERBOARD"
+
+[node name="SettingsButton" type="Button" parent="CenterHero/Hero/ButtonStackWrap/ButtonStack" unique_id=1757623113]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(300, 52)
+layout_mode = 2
+focus_mode = 0
+mouse_default_cursor_shape = 2
+theme_override_colors/font_color = Color(0.9451, 0.9608, 0.9765, 1)
+theme_override_fonts/font = ExtResource("2_4erek")
+theme_override_font_sizes/font_size = 14
+theme_override_styles/normal = SubResource("StyleBoxFlat_60pxk")
+theme_override_styles/hover = SubResource("StyleBoxFlat_f77xh")
+text = "⚙   SETTINGS"
+
+[node name="TopBar" type="HBoxContainer" parent="." unique_id=1479300721]
+layout_mode = 1
+anchors_preset = 10
+anchor_right = 1.0
+offset_left = 36.0
+offset_top = 18.0
+offset_right = -36.0
+offset_bottom = 66.0
+
+[node name="Brand" type="HBoxContainer" parent="TopBar" unique_id=1259813975]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Emblem" type="PanelContainer" parent="TopBar/Brand" unique_id=57967600]
+custom_minimum_size = Vector2(38, 38)
+layout_mode = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_1lsp0")
+
+[node name="IconRect" type="TextureRect" parent="TopBar/Brand/Emblem" unique_id=635001197]
+custom_minimum_size = Vector2(24, 24)
+layout_mode = 2
+texture = ExtResource("4_dwwfq")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="BrandText" type="VBoxContainer" parent="TopBar/Brand" unique_id=679632648]
+layout_mode = 2
+theme_override_constants/separation = 1
+alignment = 1
+
+[node name="BrandTitle" type="Label" parent="TopBar/Brand/BrandText" unique_id=159990035]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.9961, 0.9529, 0.7804, 1)
+theme_override_fonts/font = ExtResource("3_euwpp")
+theme_override_font_sizes/font_size = 18
+text = "AETHER ARCADE"
+
+[node name="BrandSub" type="Label" parent="TopBar/Brand/BrandText" unique_id=1220874254]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.2196, 0.7412, 0.9725, 1)
+theme_override_fonts/font = ExtResource("5_bmu87")
+theme_override_font_sizes/font_size = 10
+text = "CHRONICLES OF THE SHATTERED REALMS"
+
+[node name="Spacer" type="Control" parent="TopBar" unique_id=1868858931]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="PlayerPill" type="PanelContainer" parent="TopBar" unique_id=84124026]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 4
+theme_override_styles/panel = SubResource("StyleBoxFlat_32b25")
+
+[node name="PillRow" type="HBoxContainer" parent="TopBar/PlayerPill" unique_id=1862949]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="OnlineDot" type="ColorRect" parent="TopBar/PlayerPill/PillRow" unique_id=726567113]
+custom_minimum_size = Vector2(7, 7)
+layout_mode = 2
+size_flags_vertical = 4
+color = Color(0.204, 0.827, 0.6, 1)
+
+[node name="PlayerPillLabel" type="Label" parent="TopBar/PlayerPill/PillRow" unique_id=108844538]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.9961, 0.9529, 0.7804, 1)
+theme_override_fonts/font = ExtResource("5_bmu87")
+theme_override_font_sizes/font_size = 12
+text = "Wanderer"
+
+[node name="VersionBadge" type="PanelContainer" parent="." unique_id=1943590632]
+layout_mode = 1
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_right = -14.0
+offset_bottom = -10.0
+grow_horizontal = 0
+grow_vertical = 0
+theme_override_styles/panel = SubResource("StyleBoxFlat_fj8ar")
+
+[node name="VersionLabel" type="Label" parent="VersionBadge" unique_id=464729849]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.5804, 0.6392, 0.7216, 1)
+theme_override_fonts/font = ExtResource("2_4erek")
+theme_override_font_sizes/font_size = 11
+text = "v1.6.3"
+
+[node name="NameModal" type="ColorRect" parent="." unique_id=1082809592]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+color = Color(0.02, 0.031, 0.067, 0.88)
+
+[node name="ModalCenter" type="CenterContainer" parent="NameModal" unique_id=559105747]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+
+[node name="ModalCard" type="PanelContainer" parent="NameModal/ModalCenter" unique_id=1926385107]
+custom_minimum_size = Vector2(460, 0)
+layout_mode = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_ivh2d")
+
+[node name="ModalVBox" type="VBoxContainer" parent="NameModal/ModalCenter/ModalCard" unique_id=2037705945]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="ModalKickerWrap" type="CenterContainer" parent="NameModal/ModalCenter/ModalCard/ModalVBox" unique_id=1003912051]
+layout_mode = 2
+
+[node name="ModalKicker" type="PanelContainer" parent="NameModal/ModalCenter/ModalCard/ModalVBox/ModalKickerWrap" unique_id=825438498]
+layout_mode = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_djufs")
+
+[node name="ModalKickerLabel" type="Label" parent="NameModal/ModalCenter/ModalCard/ModalVBox/ModalKickerWrap/ModalKicker" unique_id=901778250]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.9922, 0.902, 0.5412, 1)
+theme_override_fonts/font = ExtResource("2_4erek")
+theme_override_font_sizes/font_size = 10
+text = "✦  WELCOME TO AETHER ARCADE"
+
+[node name="ModalTitle" type="Label" parent="NameModal/ModalCenter/ModalCard/ModalVBox" unique_id=2133333684]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.9843, 0.749, 0.1412, 1)
+theme_override_fonts/font = ExtResource("3_euwpp")
+theme_override_font_sizes/font_size = 24
+text = "CHOOSE YOUR GAME ID"
+horizontal_alignment = 1
+
+[node name="ModalSub" type="Label" parent="NameModal/ModalCenter/ModalCard/ModalVBox" unique_id=1545685257]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.7961, 0.8353, 0.8824, 1)
+theme_override_fonts/font = ExtResource("6_7n2h1")
+theme_override_font_sizes/font_size = 13
+text = "Your Game ID appears on the Realm Leaderboards when you conquer a realm. You can change it anytime in Settings."
+horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="InputRow" type="HBoxContainer" parent="NameModal/ModalCenter/ModalCard/ModalVBox" unique_id=297349579]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="NameInput" type="LineEdit" parent="NameModal/ModalCenter/ModalCard/ModalVBox/InputRow" unique_id=1343430221]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 42)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_fonts/font = ExtResource("5_bmu87")
+theme_override_styles/normal = SubResource("StyleBoxFlat_ngtaj")
+theme_override_styles/focus = SubResource("StyleBoxFlat_m3mii")
+placeholder_text = "Enter Game ID (2–20 chars)"
+max_length = 20
+
+[node name="RandomButton" type="Button" parent="NameModal/ModalCenter/ModalCard/ModalVBox/InputRow" unique_id=1097199469]
+unique_name_in_owner = true
+layout_mode = 2
+focus_mode = 0
+mouse_default_cursor_shape = 2
+theme_override_fonts/font = ExtResource("2_4erek")
+theme_override_font_sizes/font_size = 11
+theme_override_styles/normal = SubResource("StyleBoxFlat_gjw03")
+text = "🎲 Random"
+
+[node name="ErrorLabel" type="Label" parent="NameModal/ModalCenter/ModalCard/ModalVBox" unique_id=1456384721]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.9843, 0.4431, 0.5216, 1)
+theme_override_fonts/font = ExtResource("7_qdgd0")
+theme_override_font_sizes/font_size = 12
+horizontal_alignment = 1
+
+[node name="SaveButton" type="Button" parent="NameModal/ModalCenter/ModalCard/ModalVBox" unique_id=470499752]
+unique_name_in_owner = true
+layout_mode = 2
+focus_mode = 0
+mouse_default_cursor_shape = 2
+theme_override_colors/font_color = Color(0.0353, 0.0314, 0.0588, 1)
+theme_override_fonts/font = ExtResource("2_4erek")
+theme_override_font_sizes/font_size = 14
+theme_override_styles/normal = SubResource("StyleBoxFlat_my74w")
+theme_override_styles/hover = SubResource("StyleBoxFlat_gwnoa")
+text = "SAVE & CONTINUE"

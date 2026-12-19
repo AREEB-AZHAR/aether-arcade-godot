@@ -1,0 +1,497 @@
+[gd_scene format=3 uid="uid://0leh1r1tbnbo"]
+
+[ext_resource type="Script" uid="uid://bqnjck5fhs20x" path="res://games/aether-clock/aether_clock.gd" id="1_8ccve"]
+[ext_resource type="FontFile" uid="uid://b705rysa77tdg" path="res://assets/fonts/Inter-800.ttf" id="2_3jq2n"]
+[ext_resource type="FontFile" uid="uid://coftueq4ix62a" path="res://assets/fonts/Cinzel-900.ttf" id="3_s8nji"]
+[ext_resource type="FontFile" uid="uid://d4g3h2yisp5ye" path="res://assets/fonts/Inter-900.ttf" id="4_toild"]
+[ext_resource type="FontFile" uid="uid://cwaxrjtbowp33" path="res://assets/fonts/Inter-600.ttf" id="5_v4s1o"]
+[ext_resource type="FontFile" uid="uid://c1ke2nhdbnpkt" path="res://assets/fonts/Inter-400.ttf" id="6_ie4me"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_24rxh"]
+content_margin_left = 13.0
+content_margin_top = 9.0
+content_margin_right = 13.0
+content_margin_bottom = 9.0
+bg_color = Color(0.0392, 0.0588, 0.1098, 0.92)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.851, 0.4667, 0.0235, 0.4)
+corner_radius_top_left = 14
+corner_radius_top_right = 14
+corner_radius_bottom_right = 14
+corner_radius_bottom_left = 14
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_v87mw"]
+bg_color = Color(0.0588, 0.0902, 0.1647, 0.95)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(1, 1, 1, 0.08)
+corner_radius_top_left = 999
+corner_radius_top_right = 999
+corner_radius_bottom_right = 999
+corner_radius_bottom_left = 999
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_sad3u"]
+bg_color = Color(0.8627, 0.149, 0.149, 1)
+corner_radius_top_left = 999
+corner_radius_top_right = 999
+corner_radius_bottom_right = 999
+corner_radius_bottom_left = 999
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_sto6y"]
+bg_color = Color(0.0588, 0.0902, 0.1647, 0.95)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(1, 1, 1, 0.08)
+corner_radius_top_left = 999
+corner_radius_top_right = 999
+corner_radius_bottom_right = 999
+corner_radius_bottom_left = 999
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_uaf2l"]
+bg_color = Color(0.9608, 0.6196, 0.0431, 1)
+corner_radius_top_left = 999
+corner_radius_top_right = 999
+corner_radius_bottom_right = 999
+corner_radius_bottom_left = 999
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_7qykv"]
+content_margin_left = 18.0
+content_margin_top = 8.0
+content_margin_right = 18.0
+content_margin_bottom = 8.0
+bg_color = Color(0.0392, 0.0588, 0.1098, 0.92)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.9608, 0.6196, 0.0431, 0.42)
+corner_radius_top_left = 14
+corner_radius_top_right = 14
+corner_radius_bottom_right = 14
+corner_radius_bottom_left = 14
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_4x34l"]
+content_margin_left = 8.0
+content_margin_top = 2.0
+content_margin_right = 8.0
+content_margin_bottom = 2.0
+bg_color = Color(0.1176, 0.1608, 0.2314, 0.72)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(1, 1, 1, 0.12)
+corner_radius_top_left = 999
+corner_radius_top_right = 999
+corner_radius_bottom_right = 999
+corner_radius_bottom_left = 999
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_e45co"]
+content_margin_left = 8.0
+content_margin_top = 2.0
+content_margin_right = 8.0
+content_margin_bottom = 2.0
+bg_color = Color(0.1176, 0.1608, 0.2314, 0.72)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(1, 1, 1, 0.12)
+corner_radius_top_left = 999
+corner_radius_top_right = 999
+corner_radius_bottom_right = 999
+corner_radius_bottom_left = 999
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_fn6li"]
+content_margin_left = 8.0
+content_margin_top = 2.0
+content_margin_right = 8.0
+content_margin_bottom = 2.0
+bg_color = Color(0.1176, 0.1608, 0.2314, 0.72)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(1, 1, 1, 0.12)
+corner_radius_top_left = 999
+corner_radius_top_right = 999
+corner_radius_bottom_right = 999
+corner_radius_bottom_left = 999
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_27b0c"]
+content_margin_left = 8.0
+content_margin_top = 2.0
+content_margin_right = 8.0
+content_margin_bottom = 2.0
+bg_color = Color(0.1176, 0.1608, 0.2314, 0.72)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(1, 1, 1, 0.12)
+corner_radius_top_left = 999
+corner_radius_top_right = 999
+corner_radius_bottom_right = 999
+corner_radius_bottom_left = 999
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_4o5tc"]
+content_margin_left = 14.0
+content_margin_top = 4.0
+content_margin_right = 14.0
+content_margin_bottom = 4.0
+bg_color = Color(0.0627, 0.0549, 0.1098, 0.82)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.9608, 0.6196, 0.0431, 0.34)
+corner_radius_top_left = 999
+corner_radius_top_right = 999
+corner_radius_bottom_right = 999
+corner_radius_bottom_left = 999
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_4dl42"]
+content_margin_left = 8.0
+content_margin_top = 6.0
+content_margin_right = 8.0
+content_margin_bottom = 6.0
+bg_color = Color(0.0392, 0.0588, 0.1098, 0.92)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.9608, 0.6196, 0.0431, 0.42)
+corner_radius_top_left = 12
+corner_radius_top_right = 12
+corner_radius_bottom_right = 12
+corner_radius_bottom_left = 12
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_37k6o"]
+content_margin_left = 28.0
+content_margin_top = 24.0
+content_margin_right = 28.0
+content_margin_bottom = 24.0
+bg_color = Color(0.051, 0.0706, 0.1412, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.9843, 0.749, 0.1412, 1)
+corner_radius_top_left = 22
+corner_radius_top_right = 22
+corner_radius_bottom_right = 22
+corner_radius_bottom_left = 22
+shadow_color = Color(0, 0, 0, 0.85)
+shadow_size = 32
+shadow_offset = Vector2(0, 6)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_pebws"]
+content_margin_left = 22.0
+content_margin_top = 11.0
+content_margin_right = 22.0
+content_margin_bottom = 11.0
+bg_color = Color(0.9608, 0.6196, 0.0431, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.9961, 0.9412, 0.5412, 0.78)
+corner_radius_top_left = 14
+corner_radius_top_right = 14
+corner_radius_bottom_right = 14
+corner_radius_bottom_left = 14
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_yxs6x"]
+content_margin_left = 22.0
+content_margin_top = 11.0
+content_margin_right = 22.0
+content_margin_bottom = 11.0
+bg_color = Color(0.0627, 0.0863, 0.1647, 0.9)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.5804, 0.6392, 0.7216, 0.3)
+corner_radius_top_left = 14
+corner_radius_top_right = 14
+corner_radius_bottom_right = 14
+corner_radius_bottom_left = 14
+
+[node name="AetherClock" type="Node2D" unique_id=1642863566]
+script = ExtResource("1_8ccve")
+
+[node name="HUDLayer" type="CanvasLayer" parent="." unique_id=1002366751]
+unique_name_in_owner = true
+layer = 10
+
+[node name="VitalsPanel" type="PanelContainer" parent="HUDLayer" unique_id=761289294]
+offset_left = 12.0
+offset_top = 10.0
+theme_override_styles/panel = SubResource("StyleBoxFlat_24rxh")
+
+[node name="VitalsVBox" type="VBoxContainer" parent="HUDLayer/VitalsPanel" unique_id=1670902171]
+custom_minimum_size = Vector2(176, 0)
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="HpRow" type="HBoxContainer" parent="HUDLayer/VitalsPanel/VitalsVBox" unique_id=836021937]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="HpLbl" type="Label" parent="HUDLayer/VitalsPanel/VitalsVBox/HpRow" unique_id=1863684449]
+custom_minimum_size = Vector2(46, 0)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.9882, 0.6471, 0.6471, 1)
+theme_override_fonts/font = ExtResource("2_3jq2n")
+theme_override_font_sizes/font_size = 10
+text = "VITAL"
+
+[node name="HpBar" type="ProgressBar" parent="HUDLayer/VitalsPanel/VitalsVBox/HpRow" unique_id=18848518]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(120, 9)
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+theme_override_styles/background = SubResource("StyleBoxFlat_v87mw")
+theme_override_styles/fill = SubResource("StyleBoxFlat_sad3u")
+value = 100.0
+show_percentage = false
+
+[node name="ShellRow" type="HBoxContainer" parent="HUDLayer/VitalsPanel/VitalsVBox" unique_id=960994891]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="ShellLbl" type="Label" parent="HUDLayer/VitalsPanel/VitalsVBox/ShellRow" unique_id=2102803147]
+custom_minimum_size = Vector2(46, 0)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.9922, 0.8784, 0.2784, 1)
+theme_override_fonts/font = ExtResource("2_3jq2n")
+theme_override_font_sizes/font_size = 10
+text = "SHELLS"
+
+[node name="ShellBar" type="ProgressBar" parent="HUDLayer/VitalsPanel/VitalsVBox/ShellRow" unique_id=604724789]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(120, 9)
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+theme_override_styles/background = SubResource("StyleBoxFlat_sto6y")
+theme_override_styles/fill = SubResource("StyleBoxFlat_uaf2l")
+value = 100.0
+show_percentage = false
+
+[node name="TopCenter" type="VBoxContainer" parent="HUDLayer" unique_id=1469322094]
+anchors_preset = 10
+anchor_right = 1.0
+offset_top = 10.0
+offset_bottom = 140.0
+mouse_filter = 2
+theme_override_constants/separation = 6
+
+[node name="ClockWrap" type="CenterContainer" parent="HUDLayer/TopCenter" unique_id=753897295]
+layout_mode = 2
+mouse_filter = 2
+
+[node name="ClockPanel" type="PanelContainer" parent="HUDLayer/TopCenter/ClockWrap" unique_id=2142270466]
+layout_mode = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_7qykv")
+
+[node name="ClockVBox" type="VBoxContainer" parent="HUDLayer/TopCenter/ClockWrap/ClockPanel" unique_id=1707752096]
+layout_mode = 2
+theme_override_constants/separation = 3
+
+[node name="LoopLabel" type="Label" parent="HUDLayer/TopCenter/ClockWrap/ClockPanel/ClockVBox" unique_id=1279091077]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.9843, 0.749, 0.1412, 1)
+theme_override_fonts/font = ExtResource("2_3jq2n")
+theme_override_font_sizes/font_size = 10
+text = "TIME LOOP #1 • SEALS PERSIST"
+horizontal_alignment = 1
+
+[node name="TimerLabel" type="Label" parent="HUDLayer/TopCenter/ClockWrap/ClockPanel/ClockVBox" unique_id=1212251353]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.9961, 0.9529, 0.7804, 1)
+theme_override_fonts/font = ExtResource("3_s8nji")
+theme_override_font_sizes/font_size = 24
+text = "120.0s"
+horizontal_alignment = 1
+
+[node name="SealRow" type="HBoxContainer" parent="HUDLayer/TopCenter/ClockWrap/ClockPanel/ClockVBox" unique_id=303943756]
+layout_mode = 2
+theme_override_constants/separation = 6
+alignment = 1
+
+[node name="SealDash" type="PanelContainer" parent="HUDLayer/TopCenter/ClockWrap/ClockPanel/ClockVBox/SealRow" unique_id=2110343541]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_4x34l")
+
+[node name="SealDashLbl" type="Label" parent="HUDLayer/TopCenter/ClockWrap/ClockPanel/ClockVBox/SealRow/SealDash" unique_id=742318550]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_fonts/font = ExtResource("4_toild")
+theme_override_font_sizes/font_size = 9
+text = "DASH+"
+
+[node name="SealWall" type="PanelContainer" parent="HUDLayer/TopCenter/ClockWrap/ClockPanel/ClockVBox/SealRow" unique_id=803962477]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_e45co")
+
+[node name="SealWallLbl" type="Label" parent="HUDLayer/TopCenter/ClockWrap/ClockPanel/ClockVBox/SealRow/SealWall" unique_id=1699080340]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_fonts/font = ExtResource("4_toild")
+theme_override_font_sizes/font_size = 9
+text = "WALL-CLING"
+
+[node name="SealPhase" type="PanelContainer" parent="HUDLayer/TopCenter/ClockWrap/ClockPanel/ClockVBox/SealRow" unique_id=721365814]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_fn6li")
+
+[node name="SealPhaseLbl" type="Label" parent="HUDLayer/TopCenter/ClockWrap/ClockPanel/ClockVBox/SealRow/SealPhase" unique_id=1329958041]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_fonts/font = ExtResource("4_toild")
+theme_override_font_sizes/font_size = 9
+text = "PHASE"
+
+[node name="SealKronos" type="PanelContainer" parent="HUDLayer/TopCenter/ClockWrap/ClockPanel/ClockVBox/SealRow" unique_id=568786896]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_27b0c")
+
+[node name="SealKronosLbl" type="Label" parent="HUDLayer/TopCenter/ClockWrap/ClockPanel/ClockVBox/SealRow/SealKronos" unique_id=127439853]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_fonts/font = ExtResource("4_toild")
+theme_override_font_sizes/font_size = 9
+text = "APEX"
+
+[node name="WingWrap" type="CenterContainer" parent="HUDLayer/TopCenter" unique_id=1133225916]
+layout_mode = 2
+mouse_filter = 2
+
+[node name="WingPanel" type="PanelContainer" parent="HUDLayer/TopCenter/WingWrap" unique_id=381621917]
+layout_mode = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_4o5tc")
+
+[node name="WingLabel" type="Label" parent="HUDLayer/TopCenter/WingWrap/WingPanel" unique_id=425930137]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.9922, 0.902, 0.5412, 1)
+theme_override_fonts/font = ExtResource("3_s8nji")
+theme_override_font_sizes/font_size = 12
+text = "GRAND NAVE — CENTRAL SANCTUM"
+
+[node name="LegendLabel" type="Label" parent="HUDLayer" unique_id=920869368]
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_top = 56.0
+offset_right = -14.0
+grow_horizontal = 0
+theme_override_colors/font_color = Color(0.7961, 0.8353, 0.8824, 1)
+theme_override_fonts/font = ExtResource("5_v4s1o")
+theme_override_font_sizes/font_size = 11
+text = "A D Run  |  W/Space Jump  |  S Drop
+L-Click Flintlock  |  R-Click/E Rapier  |  Shift Dash  |  R Rewind"
+horizontal_alignment = 2
+
+[node name="MinimapCard" type="PanelContainer" parent="HUDLayer" unique_id=96448647]
+anchors_preset = 2
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 14.0
+offset_bottom = -14.0
+grow_vertical = 0
+theme_override_styles/panel = SubResource("StyleBoxFlat_4dl42")
+
+[node name="MinimapVBox" type="VBoxContainer" parent="HUDLayer/MinimapCard" unique_id=369380080]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 3
+
+[node name="MinimapTitle" type="Label" parent="HUDLayer/MinimapCard/MinimapVBox" unique_id=1980836059]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.9843, 0.749, 0.1412, 1)
+theme_override_fonts/font = ExtResource("4_toild")
+theme_override_font_sizes/font_size = 9
+text = "CITADEL MAP"
+horizontal_alignment = 1
+
+[node name="IntroModal" type="ColorRect" parent="HUDLayer" unique_id=2044076663]
+unique_name_in_owner = true
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+color = Color(0.0196, 0.0314, 0.0667, 0.84)
+
+[node name="ModalCenter" type="CenterContainer" parent="HUDLayer/IntroModal" unique_id=1631078186]
+layout_mode = 0
+anchor_right = 1.0
+anchor_bottom = 1.0
+
+[node name="ModalCard" type="PanelContainer" parent="HUDLayer/IntroModal/ModalCenter" unique_id=578880634]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(520, 0)
+layout_mode = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_37k6o")
+
+[node name="ModalVBox" type="VBoxContainer" parent="HUDLayer/IntroModal/ModalCenter/ModalCard" unique_id=772561489]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="ModalTitle" type="Label" parent="HUDLayer/IntroModal/ModalCenter/ModalCard/ModalVBox" unique_id=800620906]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.9843, 0.749, 0.1412, 1)
+theme_override_fonts/font = ExtResource("3_s8nji")
+theme_override_font_sizes/font_size = 24
+text = "AETHER-CLOCK CITADEL"
+horizontal_alignment = 1
+
+[node name="ModalSub" type="Label" parent="HUDLayer/IntroModal/ModalCenter/ModalCard/ModalVBox" unique_id=2021755566]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_fonts/font = ExtResource("6_ie4me")
+theme_override_font_sizes/font_size = 12
+text = "Explore 5 gothic cathedral wings and claim the Apex Chrono-Seal before the 120s clock collapses. Seals persist across loops!"
+horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="ModalButtonsRow" type="HBoxContainer" parent="HUDLayer/IntroModal/ModalCenter/ModalCard/ModalVBox" unique_id=928110429]
+layout_mode = 2
+theme_override_constants/separation = 10
+alignment = 1
+
+[node name="ModalCtaButton" type="Button" parent="HUDLayer/IntroModal/ModalCenter/ModalCard/ModalVBox/ModalButtonsRow" unique_id=1982481596]
+unique_name_in_owner = true
+layout_mode = 2
+focus_mode = 0
+mouse_default_cursor_shape = 2
+theme_override_colors/font_color = Color(0.0353, 0.0314, 0.0588, 1)
+theme_override_fonts/font = ExtResource("2_3jq2n")
+theme_override_font_sizes/font_size = 13
+theme_override_styles/normal = SubResource("StyleBoxFlat_pebws")
+text = "IGNITE THE AETHER-CLOCK"
+
+[node name="ModalMenuButton" type="Button" parent="HUDLayer/IntroModal/ModalCenter/ModalCard/ModalVBox/ModalButtonsRow" unique_id=199952007]
+unique_name_in_owner = true
+layout_mode = 2
+focus_mode = 0
+mouse_default_cursor_shape = 2
+theme_override_fonts/font = ExtResource("2_3jq2n")
+theme_override_font_sizes/font_size = 13
+theme_override_styles/normal = SubResource("StyleBoxFlat_yxs6x")
+text = "← Menu"
