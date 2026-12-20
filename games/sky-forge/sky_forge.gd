@@ -1,0 +1,767 @@
+extends Node2D
+## Sky-Forge: Aether Dreadnought — 4th Realm (Arcade Steampunk Airship Boss-Rush).
+## Custom pixel-art sprites (hero_skyship, enemy_skydrone, boss_dreadnought),
+## 360-degree cloud-sea free-flight, Graze-to-Charge Aether Nova, 3 Escort Frigates + Dreadnought Boss.
+
+signal victory_triggered(elapsed_ms: int, subtitle: String)
+signal portal_entered(elapsed_ms: int)
+signal exit_requested
+
+const ARENA_W: float = 2200.0
+const ARENA_H: float = 1480.0
+const HALF_W: float = ARENA_W * 0.5
+const HALF_H: float = ARENA_H * 0.5
+const MAX_BULLET_RANGE: float = 760.0
+
+var gauntlet_mode: bool = false
+var auto_start: bool = false
+
+var _cam := AetherCamera.new(720.0)
+var _fx := ParticleSystem.new()
+var _orbs := CombatJuice.MagneticOrbPool.new()
+var _combo := CombatJuice.ComboTracker.new()
+var _pulse := CombatJuice.ScreenPulse.new()
+
+var _tex_hero: Texture2D
+var _tex_drone: Texture2D
+var _tex_boss: Texture2D
+
+var _player: Dictionary = {}
+var _enemies: Array[Dictionary] = []
+var _bullets: Array[Dictionary] = []
+var _enemy_orbs: Array[Dictionary] = []
+var _clouds: Array[Dictionary] = []
+
+var _started: bool = false
+var _over: bool = false
+var _shell_paused: bool = false
+var _victory_slow_mo: bool = false
+var _slow_mo_timer: float = 0.0
+var _slow_mo_scale: float = 1.0
+var _hitstop_timer: float = 0.0
+var _run_elapsed: float = 0.0
+var _now_sec: float = 0.0
+var _last_wall_msec: int = 0
+var _mouse_firing: bool = false
+var _frigates_destroyed: int = 0
+var _boss_exposed: bool = false
+
+var _bg_canvas: _BgDraw
+var _world_node: Node2D
+var _world_draw: _WorldDraw
+var _hud_layer: CanvasLayer
+var _overlay_draw: _OverlayDraw
+var _modal_root: ColorRect
+var _hp_bar: ProgressBar
+var _nova_bar: ProgressBar
+var _boost_bar: ProgressBar
+var _obj_lbl: Label
+var _boss_hp_wrap: PanelContainer
+var _boss_hp_bar: ProgressBar
+var _hud_last_state: int = -1
+
+func _ready() -> void:
+	_tex_hero = load("res://assets/sprites/hero_skyship.png") as Texture2D
+	_tex_drone = load("res://assets/sprites/enemy_skydrone.png") as Texture2D
+	_tex_boss = load("res://assets/sprites/boss_dreadnought.png") as Texture2D
+	_seed_clouds()
+	_setup_layers()
+	_build_hud()
+	_seed_world()
+	if auto_start:
+		restart_run()
+	else:
+		_show_intro_modal()
+
+func _seed_clouds() -> void:
+	_clouds.clear()
+	for i in range(28):
+		_clouds.append({
+			"x": randf_range(-HALF_W - 200.0, HALF_W + 200.0),
+			"y": randf_range(-HALF_H - 200.0, HALF_H + 200.0),
+			"w": randf_range(120.0, 280.0),
+			"h": randf_range(44.0, 96.0),
+			"depth": 0.25 + float(i % 3) * 0.22,
+			"spd": randf_range(10.0, 26.0),
+			"alpha": randf_range(0.08, 0.20),
+		})
+
+func _setup_layers() -> void:
+	var bg_layer := CanvasLayer.new()
+	bg_layer.layer = -5
+	add_child(bg_layer)
+	_bg_canvas = _BgDraw.new(self)
+	bg_layer.add_child(_bg_canvas)
+	AetherTheme.fill_parent(_bg_canvas)
+
+	_world_node = Node2D.new()
+	add_child(_world_node)
+	_world_draw = _WorldDraw.new(self)
+	_world_draw.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_world_node.add_child(_world_draw)
+
+	_hud_layer = CanvasLayer.new()
+	_hud_layer.layer = 10
+	add_child(_hud_layer)
+	_overlay_draw = _OverlayDraw.new(self)
+	_hud_layer.add_child(_overlay_draw)
+	AetherTheme.fill_parent(_overlay_draw)
+
+func _seed_world() -> void:
+	_bullets.clear(); _enemy_orbs.clear(); _enemies.clear()
+	_fx.clear(); _orbs.clear(); _combo.reset(); _pulse.clear()
+	_over = false; _victory_slow_mo = false
+	_slow_mo_timer = 0.0; _hitstop_timer = 0.0
+	_run_elapsed = 0.0; _last_wall_msec = 0
+	_frigates_destroyed = 0; _boss_exposed = false; _hud_last_state = -1
+
+	_player = {
+		"x": -620.0, "y": 0.0, "prev_x": -620.0, "prev_y": 0.0,
+		"vx": 0.0, "vy": 0.0, "angle": 0.0, "aim_x": 1.0, "aim_y": 0.0,
+		"hp": 100.0, "max_hp": 100.0,
+		"nova": 35.0, "max_nova": 100.0,
+		"fire_cd": 0.0, "boost_timer": 0.0, "boost_cd": 0.0,
+		"invuln": 0.0, "hit_flash": 0.0,
+	}
+	_cam.snap_to(-620.0, 0.0)
+
+	# 3 Escort Sky-Frigates + Drone Wings
+	var frig_pos := [Vector2(-120.0, -420.0), Vector2(-80.0, 420.0), Vector2(420.0, -340.0)]
+	for i in range(frig_pos.size()):
+		var fp: Vector2 = frig_pos[i]
+		_enemies.append({
+			"type": "frigate", "x": fp.x, "y": fp.y, "vx": 0.0, "vy": 0.0,
+			"hp": 220.0, "max_hp": 220.0, "r": 34.0, "angle": PI,
+			"fire_cd": 0.9 + float(i) * 0.3, "detect_range": 660.0, "alerted": false,
+			"hit_flash": 0.0, "phase_t": float(i) * 1.4,
+		})
+		for d in range(2):
+			var off := Vector2(cos(float(d) * PI + 0.6) * 85.0, sin(float(d) * PI + 0.6) * 85.0)
+			_enemies.append({
+				"type": "drone", "x": fp.x + off.x, "y": fp.y + off.y, "vx": 0.0, "vy": 0.0,
+				"hp": 72.0, "max_hp": 72.0, "r": 22.0, "angle": PI,
+				"fire_cd": 1.1 + float(d) * 0.45, "detect_range": 560.0, "alerted": false,
+				"hit_flash": 0.0, "phase_t": float(i * 2 + d),
+			})
+
+	# The Aether Dreadnought Boss (East Sky-Dock)
+	_enemies.append({
+		"type": "boss", "x": 660.0, "y": 0.0, "vx": 0.0, "vy": 0.0,
+		"hp": 960.0, "max_hp": 960.0, "r": 64.0, "angle": PI,
+		"fire_cd": 1.2, "volley_idx": 0, "detect_range": 860.0, "alerted": false,
+		"hit_flash": 0.0, "phase_t": 0.0,
+	})
+	_update_hud()
+
+func restart_run() -> void:
+	if _modal_root != null:
+		_modal_root.visible = false
+	_seed_world()
+	_started = true
+
+func set_shell_paused(p: bool) -> void:
+	_shell_paused = p
+	if p:
+		_mouse_firing = false
+
+func is_gameplay_active() -> bool:
+	return _started and not _over and not _shell_paused
+
+func handle_touch_action(action_name: String, pressed: bool) -> void:
+	if not is_gameplay_active():
+		return
+	match action_name:
+		"shoot":
+			_mouse_firing = pressed
+			if pressed:
+				_apply_touch_auto_aim()
+		"boost":
+			if pressed:
+				_trigger_boost()
+		"nova":
+			if pressed:
+				_trigger_nova()
+
+func _apply_touch_auto_aim() -> void:
+	if SettingsStore.touch_aiming:
+		_player["aim_x"] = SettingsStore.touch_aim.x
+		_player["aim_y"] = SettingsStore.touch_aim.y
+		return
+	if not SettingsStore.aim_assist:
+		return
+	var vs := get_viewport().get_visible_rect().size
+	var eb := _cam.get_visible_bounds(vs, 40.0)
+	var cands: Array[Dictionary] = []
+	for e in _enemies:
+		if eb.has_point(Vector2(float(e["x"]), float(e["y"]))):
+			cands.append(e)
+	var res := CombatUtils.find_nearest_target(float(_player["x"]), float(_player["y"]), cands, 580.0)
+	if not res.is_empty():
+		var dv: Vector2 = res["aim"]
+		_player["aim_x"] = dv.x; _player["aim_y"] = dv.y
+
+func _trigger_boost() -> void:
+	if float(_player["boost_cd"]) > 0.0:
+		return
+	var mv := SettingsStore.get_move_vector("sky-forge")
+	var dir := mv.normalized() if mv.length() > 0.15 else Vector2(float(_player["aim_x"]), float(_player["aim_y"])).normalized()
+	_player["vx"] = dir.x * 740.0
+	_player["vy"] = dir.y * 740.0
+	_player["boost_timer"] = 0.20
+	_player["boost_cd"] = 0.95
+	_player["invuln"] = maxf(float(_player["invuln"]), 0.28)
+	_cam.add_shake(5.5)
+	_fx.spawn_ring(float(_player["x"]), float(_player["y"]), 56.0, Color("#38bdf8"), 0.24, 3.0)
+	_fx.spawn_burst(float(_player["x"]), float(_player["y"]), Color("#7dd3fc"), 14, 210.0)
+	CombatJuice.trigger_haptic("dash")
+
+func _trigger_nova() -> void:
+	if float(_player["nova"]) < 100.0:
+		_fx.spawn_text(float(_player["x"]), float(_player["y"]) - 34.0, "NOVA %d%%" % int(floorf(float(_player["nova"]))), Color("#c084fc"), 0.9)
+		return
+	_player["nova"] = 0.0
+	var px := float(_player["x"]); var py := float(_player["y"])
+	# Vaporize enemy plasma orbs within 340px
+	var cleared := 0
+	var i := _enemy_orbs.size() - 1
+	while i >= 0:
+		var o := _enemy_orbs[i]
+		if Vector2(float(o["x"]) - px, float(o["y"]) - py).length() <= 340.0:
+			_fx.spawn_burst(float(o["x"]), float(o["y"]), Color("#fde68a"), 5, 110.0)
+			_enemy_orbs.remove_at(i)
+			cleared += 1
+		i -= 1
+	# Fire 10-way piercing Solar Volley
+	var base_a := atan2(float(_player["aim_y"]), float(_player["aim_x"]))
+	for k in range(10):
+		var a := base_a + float(k) * (TAU / 10.0)
+		_bullets.append({
+			"x": px + cos(a) * 24.0, "y": py + sin(a) * 24.0,
+			"sx": px, "sy": py, "vx": cos(a) * 860.0, "vy": sin(a) * 860.0,
+			"dmg": 52.0, "pierce": true, "col": Color("#fde047"), "r": 7.5, "life": 0.95,
+		})
+	_cam.add_shake(14.0)
+	_pulse.trigger(Color("#f43f5e"), 0.34, 0.28)
+	_fx.spawn_ring(px, py, 340.0, Color("#f43f5e"), 0.42, 5.5)
+	_fx.spawn_ring(px, py, 200.0, Color("#fde047"), 0.34, 4.0)
+	_fx.spawn_text(px, py - 42.0, "AETHER NOVA! (%d CLEARED)" % cleared if cleared > 0 else "AETHER NOVA!", Color("#fde047"), 1.25)
+	CombatJuice.trigger_haptic("crit")
+
+func _input(event: InputEvent) -> void:
+	if not is_gameplay_active():
+		return
+	if event is InputEventMouseButton:
+		if SettingsStore.should_show_touch_controls():
+			return
+		var mb := event as InputEventMouseButton
+		if mb.button_index == MOUSE_BUTTON_LEFT:
+			_mouse_firing = mb.pressed
+		elif mb.button_index == MOUSE_BUTTON_RIGHT and mb.pressed:
+			_trigger_nova()
+	elif event is InputEventKey and event.pressed and not event.echo:
+		var ks := SettingsStore.keycode_to_key_string((event as InputEventKey).keycode)
+		if ks == SettingsStore.get_keybind("sky-forge", "boost") or (event as InputEventKey).keycode == KEY_SPACE:
+			_trigger_boost()
+		elif ks == SettingsStore.get_keybind("sky-forge", "nova"):
+			_trigger_nova()
+
+func _process(_delta: float) -> void:
+	var now_ms := Time.get_ticks_msec()
+	if _last_wall_msec == 0:
+		_last_wall_msec = now_ms
+	var wall_dt := clampf(float(now_ms - _last_wall_msec) / 1000.0, 0.0, 0.5)
+	_last_wall_msec = now_ms
+	_now_sec += wall_dt
+	if _shell_paused:
+		return
+	if _started and not _over and not _victory_slow_mo:
+		_run_elapsed += wall_dt
+	_bg_canvas.queue_redraw()
+	_world_draw.queue_redraw()
+	_overlay_draw.queue_redraw()
+
+func _physics_process(raw_dt: float) -> void:
+	if _shell_paused or not _started:
+		return
+	if _hitstop_timer > 0.0:
+		_hitstop_timer = maxf(0.0, _hitstop_timer - raw_dt)
+		return
+	var ts := 1.0
+	if _slow_mo_timer > 0.0:
+		_slow_mo_timer = maxf(0.0, _slow_mo_timer - raw_dt)
+		ts = _slow_mo_scale
+	_step(raw_dt * ts)
+
+func _step(dt: float) -> void:
+	var vs := get_viewport().get_visible_rect().size
+	var tight := _cam.get_visible_bounds(vs, 48.0)
+
+	_player["prev_x"] = float(_player["x"]); _player["prev_y"] = float(_player["y"])
+	_player["fire_cd"] = maxf(0.0, float(_player["fire_cd"]) - dt)
+	_player["boost_cd"] = maxf(0.0, float(_player["boost_cd"]) - dt)
+	_player["invuln"] = maxf(0.0, float(_player["invuln"]) - dt)
+	_player["hit_flash"] = maxf(0.0, float(_player["hit_flash"]) - dt)
+	_player["nova"] = minf(100.0, float(_player["nova"]) + dt * 4.5)
+
+	# Aim
+	if SettingsStore.touch_aiming:
+		_player["aim_x"] = SettingsStore.touch_aim.x; _player["aim_y"] = SettingsStore.touch_aim.y
+	elif SettingsStore.should_show_touch_controls():
+		if _mouse_firing or SettingsStore.touch_shoot_held:
+			_apply_touch_auto_aim()
+	else:
+		var mw := _cam.screen_to_world(get_viewport().get_mouse_position(), vs)
+		var av := Vector2(mw.x - float(_player["x"]), mw.y - float(_player["y"]))
+		if av.length() > 4.0:
+			var an := av.normalized()
+			_player["aim_x"] = an.x; _player["aim_y"] = an.y
+	_player["angle"] = atan2(float(_player["aim_y"]), float(_player["aim_x"]))
+
+	# Flight physics
+	var mv := SettingsStore.get_move_vector("sky-forge")
+	if float(_player["boost_timer"]) > 0.0:
+		_player["boost_timer"] = float(_player["boost_timer"]) - dt
+	else:
+		var spd := 330.0 * _combo.get_speed_mult()
+		_player["vx"] = lerpf(float(_player["vx"]), mv.x * spd, minf(1.0, dt * 10.0))
+		_player["vy"] = lerpf(float(_player["vy"]), mv.y * spd, minf(1.0, dt * 10.0))
+	_player["x"] = clampf(float(_player["x"]) + float(_player["vx"]) * dt, -HALF_W + 48.0, HALF_W - 48.0)
+	_player["y"] = clampf(float(_player["y"]) + float(_player["vy"]) * dt, -HALF_H + 48.0, HALF_H - 48.0)
+
+	# Twin Aether Autocannons
+	if (_mouse_firing or SettingsStore.touch_shoot_held) and float(_player["fire_cd"]) <= 0.0 and not _over:
+		_player["fire_cd"] = 0.135
+		var a := float(_player["angle"])
+		var fwd := Vector2(cos(a), sin(a))
+		var side := Vector2(-fwd.y, fwd.x)
+		var px := float(_player["x"]); var py := float(_player["y"])
+		for sgn: float in [-1.0, 1.0]:
+			var bx := px + fwd.x * 22.0 + side.x * sgn * 11.0
+			var by := py + fwd.y * 22.0 + side.y * sgn * 11.0
+			_bullets.append({
+				"x": bx, "y": by, "sx": bx, "sy": by,
+				"vx": fwd.x * 920.0, "vy": fwd.y * 920.0,
+				"dmg": roundf(18.0 * _combo.get_damage_mult()), "pierce": false,
+				"col": Color("#38bdf8"), "r": 4.8, "life": 0.85,
+			})
+		_fx.spawn_directional_sparks(px + fwd.x * 24.0, py + fwd.y * 24.0, a, 0.45, Color("#7dd3fc"), 3, 140.0)
+
+	_update_bullets(dt, tight)
+	_update_enemy_orbs(dt)
+	_update_enemies(dt)
+	_combo.update(dt)
+	_pulse.update(dt)
+	_fx.update(dt)
+	_orbs.update(dt, float(_player["x"]), float(_player["y"]), 165.0, 30.0, func(k: String, v: int) -> void:
+		if k == "hp":
+			_player["hp"] = minf(100.0, float(_player["hp"]) + float(v))
+			_fx.spawn_text(float(_player["x"]), float(_player["y"]) - 24.0, "+%d HULL" % v, Color("#fb7185"), 0.9)
+		elif k == "mana":
+			_player["nova"] = minf(100.0, float(_player["nova"]) + float(v))
+	)
+	_cam.follow(float(_player["x"]), float(_player["y"]), float(_player["aim_x"]), float(_player["aim_y"]), 64.0, dt, 7.5)
+	_update_hud()
+
+func _update_bullets(dt: float, tight: Rect2) -> void:
+	var i := _bullets.size() - 1
+	while i >= 0:
+		var b := _bullets[i]
+		b["life"] = float(b["life"]) - dt
+		if float(b["life"]) <= 0.0:
+			_bullets.remove_at(i); i -= 1; continue
+		var nx := float(b["x"]) + float(b["vx"]) * dt
+		var ny := float(b["y"]) + float(b["vy"]) * dt
+		b["x"] = nx; b["y"] = ny
+		if Vector2(nx - float(b["sx"]), ny - float(b["sy"])).length() > MAX_BULLET_RANGE or not tight.has_point(Vector2(nx, ny)):
+			_bullets.remove_at(i); i -= 1; continue
+		var hit := false
+		for e in _enemies.duplicate():
+			var er := float(e["r"]) + float(b["r"])
+			if Vector2(nx - float(e["x"]), ny - float(e["y"])).length_squared() <= er * er:
+				if str(e["type"]) == "boss" and not _boss_exposed:
+					_fx.spawn_burst(nx, ny, Color("#c084fc"), 5, 110.0)
+					_fx.spawn_text(nx, ny - 18.0, "SHIELDED — DESTROY FRIGATES!", Color("#c084fc"), 0.85)
+				else:
+					_damage_enemy(e, float(b["dmg"]))
+				if not bool(b["pierce"]):
+					hit = true; break
+		if hit:
+			_bullets.remove_at(i)
+		i -= 1
+
+func _update_enemy_orbs(dt: float) -> void:
+	var px := float(_player["x"]); var py := float(_player["y"])
+	var i := _enemy_orbs.size() - 1
+	while i >= 0:
+		var o := _enemy_orbs[i]
+		o["life"] = float(o["life"]) - dt
+		if float(o["life"]) <= 0.0:
+			_enemy_orbs.remove_at(i); i -= 1; continue
+		o["x"] = float(o["x"]) + float(o["vx"]) * dt
+		o["y"] = float(o["y"]) + float(o["vy"]) * dt
+		var d := Vector2(float(o["x"]) - px, float(o["y"]) - py).length()
+		if d < float(o["r"]) + 15.0:
+			if float(_player["invuln"]) <= 0.0 and float(_player["boost_timer"]) <= 0.0:
+				_damage_player(float(o["dmg"]))
+				_enemy_orbs.remove_at(i)
+		elif d < 56.0 and not bool(o.get("grazed", false)):
+			o["grazed"] = true
+			_player["nova"] = minf(100.0, float(_player["nova"]) + 8.0)
+			_fx.spawn_burst(px, py, Color("#c084fc"), 4, 90.0)
+		i -= 1
+
+func _update_enemies(dt: float) -> void:
+	var px := float(_player["x"]); var py := float(_player["y"])
+	for e in _enemies:
+		var dx := px - float(e["x"]); var dy := py - float(e["y"])
+		var dist_sq := dx * dx + dy * dy
+		var dr := float(e["detect_range"])
+		if not bool(e["alerted"]) and dist_sq > dr * dr * 1.6 and float(e["hit_flash"]) <= 0.0:
+			continue
+		e["hit_flash"] = maxf(0.0, float(e["hit_flash"]) - dt)
+		e["fire_cd"] = maxf(0.0, float(e["fire_cd"]) - dt)
+		e["phase_t"] = float(e["phase_t"]) + dt
+		var dist := sqrt(dist_sq)
+		if dist <= dr:
+			e["alerted"] = true
+		if not bool(e["alerted"]):
+			continue
+		var etype := str(e["type"])
+		var ta := atan2(dy, dx)
+		e["angle"] = ta
+		if etype == "drone":
+			var desired := 210.0
+			var spd := 155.0 if dist > desired else -60.0
+			e["x"] = float(e["x"]) + (cos(ta) * spd + cos(ta + PI * 0.5) * 95.0) * dt
+			e["y"] = float(e["y"]) + (sin(ta) * spd + sin(ta + PI * 0.5) * 95.0) * dt
+			if float(e["fire_cd"]) <= 0.0 and dist < 520.0:
+				e["fire_cd"] = 1.45
+				_enemy_orbs.append({"x": float(e["x"]), "y": float(e["y"]), "vx": cos(ta) * 320.0, "vy": sin(ta) * 320.0, "r": 7.5, "dmg": 12.0, "life": 2.4, "col": Color("#f43f5e")})
+		elif etype == "frigate":
+			e["y"] = clampf(float(e["y"]) + sin(float(e["phase_t"]) * 1.3) * 58.0 * dt, -HALF_H + 120.0, HALF_H - 120.0)
+			if float(e["fire_cd"]) <= 0.0 and dist < 640.0:
+				e["fire_cd"] = 1.65
+				for k in [-1, 0, 1]:
+					var ba := ta + float(k) * 0.24
+					_enemy_orbs.append({"x": float(e["x"]), "y": float(e["y"]), "vx": cos(ba) * 300.0, "vy": sin(ba) * 300.0, "r": 8.5, "dmg": 15.0, "life": 2.6, "col": Color("#fb923c")})
+		elif etype == "boss":
+			var p2 := float(e["hp"]) < float(e["max_hp"]) * 0.5
+			e["y"] = clampf(float(e["y"]) + sin(float(e["phase_t"]) * (1.5 if p2 else 0.9)) * (110.0 if p2 else 70.0) * dt, -420.0, 420.0)
+			if float(e["fire_cd"]) <= 0.0 and dist < 840.0:
+				e["fire_cd"] = 0.95 if p2 else 1.25
+				var vi := int(e["volley_idx"])
+				e["volley_idx"] = vi + 1
+				if vi % 3 == 0 and _boss_exposed:
+					var count := 12 if p2 else 8
+					for k in range(count):
+						var ba := float(e["phase_t"]) + float(k) * (TAU / float(count))
+						_enemy_orbs.append({"x": float(e["x"]), "y": float(e["y"]), "vx": cos(ba) * 265.0, "vy": sin(ba) * 265.0, "r": 8.5, "dmg": 16.0, "life": 3.0, "col": Color("#c084fc")})
+				else:
+					var spread := 2 if p2 else 1
+					for k in range(-spread, spread + 1):
+						var ba := ta + float(k) * 0.20
+						_enemy_orbs.append({"x": float(e["x"]), "y": float(e["y"]), "vx": cos(ba) * 340.0, "vy": sin(ba) * 340.0, "r": 9.0, "dmg": 18.0, "life": 2.8, "col": Color("#f43f5e")})
+
+func _damage_enemy(e: Dictionary, dmg: float) -> void:
+	if not _enemies.has(e):
+		return
+	e["hp"] = float(e["hp"]) - dmg
+	e["hit_flash"] = 0.12
+	e["alerted"] = true
+	_fx.spawn_text(float(e["x"]), float(e["y"]) - float(e["r"]) - 10.0, str(int(roundf(dmg))), Color("#fde68a"), 0.95)
+	CombatJuice.trigger_haptic("hit")
+	if float(e["hp"]) <= 0.0:
+		var ex := float(e["x"]); var ey := float(e["y"]); var etype := str(e["type"])
+		_enemies.erase(e)
+		_combo.register_kill()
+		_player["nova"] = minf(100.0, float(_player["nova"]) + (28.0 if etype == "frigate" else 14.0))
+		_cam.add_shake(16.0 if etype == "boss" else (10.0 if etype == "frigate" else 5.0))
+		_fx.spawn_burst(ex, ey, Color("#f43f5e"), 28 if etype == "boss" else 16, 240.0)
+		_orbs.spawn(ex - 8.0, ey, "hp", 14 if etype == "frigate" else 8)
+		_orbs.spawn(ex + 8.0, ey, "mana", 16)
+		if etype == "frigate":
+			_frigates_destroyed += 1
+			_fx.spawn_ring(ex, ey, 140.0, Color("#fbbf24"), 0.45, 5.0)
+			if _frigates_destroyed >= 3:
+				_boss_exposed = true
+				_pulse.trigger(Color("#f43f5e"), 0.34, 0.30)
+				_fx.spawn_text(float(_player["x"]), float(_player["y"]) - 48.0, "DREADNOUGHT SHIELDS SHATTERED!", Color("#fde047"), 1.3)
+		elif etype == "boss":
+			_over = true; _victory_slow_mo = true
+			_slow_mo_timer = 2.4; _slow_mo_scale = 0.2
+			_enemy_orbs.clear()
+			_fx.spawn_ring(ex, ey, 240.0, Color("#f43f5e"), 0.65, 6.0)
+			_fx.spawn_ring(ex, ey, 165.0, Color("#fde047"), 0.55, 5.0)
+			_fx.spawn_text(ex, ey - 50.0, "AETHER DREADNOUGHT DESTROYED!", Color("#fde047"), 1.35)
+			victory_triggered.emit(maxi(3000, int(roundf(_run_elapsed * 1000.0))), "3 Escort Frigates & Aether Dreadnought shattered")
+
+func _damage_player(dmg: float) -> void:
+	if _over or _victory_slow_mo or float(_player["invuln"]) > 0.0:
+		return
+	_player["hp"] = maxf(0.0, float(_player["hp"]) - dmg)
+	_player["invuln"] = 0.62; _player["hit_flash"] = 0.14
+	_cam.add_shake(11.0)
+	_pulse.trigger(Color("#fb7185"), 0.34, 0.24)
+	_fx.spawn_burst(float(_player["x"]), float(_player["y"]), Color("#ef4444"), 14, 180.0)
+	_fx.spawn_text(float(_player["x"]), float(_player["y"]) - 26.0, "-%d" % int(roundf(dmg)), Color("#fb7185"), 1.1)
+	CombatJuice.trigger_haptic("damage")
+	if float(_player["hp"]) <= 0.0:
+		_over = true; _mouse_firing = false
+		SaveStore.record_result("sky-forge", false)
+		_show_modal("SKYSHIP DOWNED", Color("#fb7185"), "Tip: Graze enemy plasma orbs to charge Aether Nova, then vaporize incoming waves!", "RELAUNCH INTERCEPTOR")
+
+func _build_hud() -> void:
+	# Top-left vitals card
+	var vit := PanelContainer.new()
+	vit.position = Vector2(12, 12)
+	vit.custom_minimum_size = Vector2(188, 0)
+	vit.add_theme_stylebox_override("panel", AetherTheme.box(Color(7.0/255.0, 10.0/255.0, 20.0/255.0, 0.84), Color(148.0/255.0, 163.0/255.0, 184.0/255.0, 0.22), 1, 12, 12, 9))
+	var vvb := VBoxContainer.new()
+	vvb.add_theme_constant_override("separation", 5)
+	_hp_bar = _make_bar(vvb, "HULL", Color("#f43f5e"))
+	_nova_bar = _make_bar(vvb, "NOVA", Color("#c084fc"))
+	_boost_bar = _make_bar(vvb, "BOOST", Color("#38bdf8"))
+	vit.add_child(vvb)
+	_hud_layer.add_child(vit)
+
+	# Top-center objective pill + boss HP
+	var top_c := CenterContainer.new()
+	top_c.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	top_c.offset_top = 12
+	top_c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var ovb := VBoxContainer.new()
+	ovb.alignment = BoxContainer.ALIGNMENT_CENTER
+	ovb.add_theme_constant_override("separation", 6)
+	var op := PanelContainer.new()
+	op.add_theme_stylebox_override("panel", AetherTheme.box(Color(7.0/255.0, 10.0/255.0, 20.0/255.0, 0.86), Color("#f43f5e"), 1, 12, 14, 6))
+	_obj_lbl = AetherTheme.make_label("DESTROY ESCORT FRIGATES (0/3)", 11, Color("#fde68a"), "extrabold", HORIZONTAL_ALIGNMENT_CENTER)
+	op.add_child(_obj_lbl)
+	ovb.add_child(op)
+
+	_boss_hp_wrap = PanelContainer.new()
+	_boss_hp_wrap.visible = false
+	_boss_hp_wrap.custom_minimum_size = Vector2(280, 0)
+	_boss_hp_wrap.add_theme_stylebox_override("panel", AetherTheme.box(Color(18.0/255.0, 8.0/255.0, 24.0/255.0, 0.88), Color("#f43f5e"), 1, 10, 10, 6))
+	var bvb := VBoxContainer.new()
+	bvb.add_theme_constant_override("separation", 3)
+	bvb.add_child(AetherTheme.make_label("AETHER DREADNOUGHT", 10, Color("#fda4af"), "black", HORIZONTAL_ALIGNMENT_CENTER))
+	_boss_hp_bar = ProgressBar.new()
+	_boss_hp_bar.show_percentage = false
+	_boss_hp_bar.custom_minimum_size = Vector2(250, 9)
+	_boss_hp_bar.add_theme_stylebox_override("background", AetherTheme.box(Color("#0f172a"), Color.TRANSPARENT, 0, 999, 0, 0))
+	_boss_hp_bar.add_theme_stylebox_override("fill", AetherTheme.box(Color("#f43f5e"), Color.TRANSPARENT, 0, 999, 0, 0))
+	bvb.add_child(_boss_hp_bar)
+	_boss_hp_wrap.add_child(bvb)
+	ovb.add_child(_boss_hp_wrap)
+	top_c.add_child(ovb)
+	_hud_layer.add_child(top_c)
+
+	# Intro/Defeat Modal
+	_modal_root = ColorRect.new()
+	_modal_root.color = Color(4.0/255.0, 6.0/255.0, 14.0/255.0, 0.78)
+	_modal_root.visible = false
+	AetherTheme.fill_parent(_modal_root)
+	var mc := CenterContainer.new()
+	AetherTheme.fill_parent(mc)
+	var card := PanelContainer.new()
+	card.name = "Card"
+	card.custom_minimum_size = Vector2(460, 0)
+	var cvb := VBoxContainer.new()
+	cvb.name = "VBox"
+	cvb.add_theme_constant_override("separation", 12)
+	var t_lbl := AetherTheme.make_label("SKY-FORGE: AETHER DREADNOUGHT", 22, Color("#f43f5e"), "cinzel_black", HORIZONTAL_ALIGNMENT_CENTER)
+	t_lbl.name = "Title"
+	cvb.add_child(t_lbl)
+	var s_lbl := AetherTheme.make_label("", 12, AetherTheme.TEXT_SEC, "regular", HORIZONTAL_ALIGNMENT_CENTER)
+	s_lbl.name = "Sub"
+	s_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	cvb.add_child(s_lbl)
+	var brow := HBoxContainer.new()
+	brow.alignment = BoxContainer.ALIGNMENT_CENTER
+	brow.add_theme_constant_override("separation", 10)
+	var cta := AetherTheme.make_button("LAUNCH INTERCEPTOR", "primary", "md")
+	cta.name = "CTA"
+	cta.pressed.connect(restart_run)
+	var mbtn := AetherTheme.make_button("← Menu", "glass", "md")
+	mbtn.pressed.connect(func() -> void: exit_requested.emit())
+	brow.add_child(cta); brow.add_child(mbtn)
+	cvb.add_child(brow)
+	card.add_child(cvb)
+	mc.add_child(card)
+	_modal_root.add_child(mc)
+	_hud_layer.add_child(_modal_root)
+
+func _make_bar(parent: VBoxContainer, lbl: String, col: Color) -> ProgressBar:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	var l := AetherTheme.make_label(lbl, 9, AetherTheme.TEXT_SEC, "extrabold")
+	l.custom_minimum_size = Vector2(40, 0)
+	row.add_child(l)
+	var bar := ProgressBar.new()
+	bar.show_percentage = false
+	bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	bar.custom_minimum_size = Vector2(0, 8)
+	bar.add_theme_stylebox_override("background", AetherTheme.box(Color("#0f172a"), Color.TRANSPARENT, 0, 999, 0, 0))
+	bar.add_theme_stylebox_override("fill", AetherTheme.box(col, Color.TRANSPARENT, 0, 999, 0, 0))
+	row.add_child(bar)
+	parent.add_child(row)
+	return bar
+
+func _show_intro_modal() -> void:
+	_show_modal("SKY-FORGE: AETHER DREADNOUGHT", Color("#f43f5e"), "Destroy 3 Escort Sky-Frigates to drop the Dreadnought's shields, graze plasma orbs to charge Aether Nova, and shatter the flagship!", "LAUNCH INTERCEPTOR")
+
+func _show_modal(title: String, accent: Color, sub: String, cta: String) -> void:
+	_modal_root.visible = true
+	var card := _modal_root.get_node("CenterContainer/Card") as PanelContainer
+	card.add_theme_stylebox_override("panel", AetherTheme.box(AetherTheme.BG_MODAL, accent, 1, 20, 26, 22, 0.85, 28))
+	var t := card.get_node("VBox/Title") as Label
+	t.text = title; t.add_theme_color_override("font_color", accent)
+	(card.get_node("VBox/Sub") as Label).text = sub
+	(card.get_node("VBox/HBoxContainer/CTA") as Button).text = cta
+
+func _update_hud() -> void:
+	if _hp_bar == null:
+		return
+	_hp_bar.value = clampf(float(_player["hp"]), 0.0, 100.0)
+	_nova_bar.value = clampf(float(_player["nova"]), 0.0, 100.0)
+	_boost_bar.value = clampf((1.0 - float(_player["boost_cd"]) / 0.95) * 100.0, 0.0, 100.0)
+	var state_id := (_frigates_destroyed * 2) + (1 if _boss_exposed else 0)
+	if state_id != _hud_last_state:
+		_hud_last_state = state_id
+		if _boss_exposed:
+			_obj_lbl.text = "SHATTER THE AETHER DREADNOUGHT!"
+			_boss_hp_wrap.visible = true
+		else:
+			_obj_lbl.text = "DESTROY ESCORT FRIGATES (%d/3)" % _frigates_destroyed
+			_boss_hp_wrap.visible = false
+	if _boss_exposed:
+		for e in _enemies:
+			if str(e["type"]) == "boss":
+				_boss_hp_bar.value = clampf((float(e["hp"]) / float(e["max_hp"])) * 100.0, 0.0, 100.0)
+				break
+
+class _BgDraw extends Control:
+	var game
+	func _init(g) -> void:
+		game = g; mouse_filter = Control.MOUSE_FILTER_IGNORE
+	func _draw() -> void:
+		draw_rect(Rect2(Vector2.ZERO, size), Color("#0b0818"))
+		draw_circle(Vector2(size.x * 0.78, size.y * 0.24), minf(size.x, size.y) * 0.42, Color(0.96, 0.25, 0.37, 0.08))
+		draw_circle(Vector2(size.x * 0.22, size.y * 0.72), minf(size.x, size.y) * 0.38, Color(0.75, 0.52, 0.99, 0.07))
+		var layers := SettingsStore.get_parallax_layer_count()
+		if layers <= 0:
+			return
+		var pfac := SettingsStore.get_parallax_factor()
+		var cx: float = game._cam.x; var cy: float = game._cam.y; var t: float = game._now_sec
+		for cl in game._clouds:
+			var d := float(cl["depth"])
+			var sx := fposmod(float(cl["x"]) - cx * d * pfac - t * float(cl["spd"]), size.x + 360.0) - 180.0
+			var sy := fposmod(float(cl["y"]) - cy * d * pfac, size.y + 200.0) - 100.0
+			draw_rect(Rect2(sx, sy, float(cl["w"]), float(cl["h"])), Color(0.58, 0.48, 0.78, float(cl["alpha"])))
+
+class _WorldDraw extends Node2D:
+	var game
+	func _init(g) -> void:
+		game = g
+	func _draw() -> void:
+		var vs: Vector2 = game.get_viewport().get_visible_rect().size
+		var alpha := Engine.get_physics_interpolation_fraction()
+		game._cam.apply_to_transform(game._world_node, vs, alpha)
+		var bounds: Rect2 = game._cam.get_visible_bounds(vs, 140.0, alpha)
+		var now: float = game._now_sec
+
+		# Arena boundary frame
+		draw_rect(Rect2(-HALF_W, -HALF_H, ARENA_W, ARENA_H), Color(0.96, 0.25, 0.37, 0.25), false, 3.0)
+
+		# Orbs
+		game._orbs.render(self, now, bounds)
+
+		# Enemies (custom pixel-art sprites!)
+		for e in game._enemies:
+			var ep := Vector2(float(e["x"]), float(e["y"]))
+			if not bounds.has_point(ep):
+				continue
+			var etype := str(e["type"])
+			var flash := float(e["hit_flash"]) > 0.0
+			var mod := Color(2.0, 2.0, 2.0, 1.0) if flash else Color.WHITE
+			if etype == "boss":
+				if not game._boss_exposed:
+					draw_arc(ep, 82.0, now * 1.5, now * 1.5 + TAU, 36, Color(0.75, 0.52, 0.99, 0.72), 3.5)
+				if game._tex_boss != null:
+					var sz := Vector2(210, 108)
+					draw_texture_rect(game._tex_boss, Rect2(ep - sz * 0.5, sz), false, mod)
+				else:
+					draw_circle(ep, 62.0, Color("#f43f5e"))
+			else:
+				var tex: Texture2D = game._tex_drone
+				var sc := 1.25 if etype == "frigate" else 0.78
+				if tex != null:
+					var sz := Vector2(76.0 * sc, 57.0 * sc)
+					draw_set_transform(ep, float(e["angle"]) + PI, Vector2.ONE)
+					draw_texture_rect(tex, Rect2(-sz * 0.5, sz), false, Color(1.0, 0.75, 0.45, 1.0) if (etype == "frigate" and not flash) else mod)
+					draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+				else:
+					draw_circle(ep, float(e["r"]), Color("#fb923c") if etype == "frigate" else Color("#f43f5e"))
+				# Mini HP bar
+				var bw := 54.0 if etype == "frigate" else 34.0
+				var ratio := clampf(float(e["hp"]) / float(e["max_hp"]), 0.0, 1.0)
+				draw_rect(Rect2(ep.x - bw * 0.5, ep.y - float(e["r"]) - 12.0, bw, 4.0), Color(0.06, 0.09, 0.16, 0.85))
+				draw_rect(Rect2(ep.x - bw * 0.5, ep.y - float(e["r"]) - 12.0, bw * ratio, 4.0), Color("#fbbf24") if etype == "frigate" else Color("#f43f5e"))
+
+		# Player Aether-Wing Interceptor (custom pixel-art sprite!)
+		var p: Dictionary = game._player
+		var ppos := Vector2(lerpf(float(p["prev_x"]), float(p["x"]), alpha), lerpf(float(p["prev_y"]), float(p["y"]), alpha))
+		var pa := float(p["angle"])
+		if float(p["nova"]) >= 100.0:
+			draw_arc(ppos, 36.0, now * 3.0, now * 3.0 + PI * 1.4, 28, Color("#fde047"), 2.5)
+		draw_set_transform(ppos, pa, Vector2.ONE)
+		# Animated twin thruster flames
+		var fl := 14.0 + sin(now * 32.0) * 5.0
+		draw_circle(Vector2(-24.0, -7.0), fl * 0.42, Color(0.22, 0.74, 0.97, 0.75))
+		draw_circle(Vector2(-24.0, 7.0), fl * 0.42, Color(0.22, 0.74, 0.97, 0.75))
+		if game._tex_hero != null:
+			var hsz := Vector2(64, 58)
+			var hmod := Color(2.0, 2.0, 2.0, 1.0) if float(p["hit_flash"]) > 0.0 else (Color(1, 1, 1, 0.55) if float(p["invuln"]) > 0.0 else Color.WHITE)
+			draw_texture_rect(game._tex_hero, Rect2(-hsz * 0.5, hsz), false, hmod)
+		else:
+			draw_circle(Vector2.ZERO, 20.0, Color("#38bdf8"))
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+		# Bullets & Enemy Orbs
+		for b in game._bullets:
+			var bp := Vector2(float(b["x"]), float(b["y"]))
+			var bc: Color = b["col"]
+			var br := float(b["r"])
+			draw_circle(bp, br * 1.9, Color(bc.r, bc.g, bc.b, 0.28))
+			draw_circle(bp, br, bc)
+		for o in game._enemy_orbs:
+			var op := Vector2(float(o["x"]), float(o["y"]))
+			var oc: Color = o["col"]
+			var orad := float(o["r"])
+			draw_circle(op, orad * 1.85, Color(oc.r, oc.g, oc.b, 0.30))
+			draw_circle(op, orad, oc)
+			draw_circle(op, orad * 0.45, Color.WHITE)
+
+		game._fx.render(self, bounds)
+
+class _OverlayDraw extends Control:
+	var game
+	func _init(g) -> void:
+		game = g; mouse_filter = Control.MOUSE_FILTER_IGNORE
+	func _draw() -> void:
+		game._pulse.render(self, size)
+		game._combo.render_hud(self, size, game._now_sec, 62.0)
+		# Rim compass pointers to remaining Frigates / Exposed Boss
+		for e in game._enemies:
+			var etype := str(e["type"])
+			if etype != "frigate" and not (etype == "boss" and game._boss_exposed):
+				continue
+			var sp: Vector2 = game._cam.world_to_screen(Vector2(float(e["x"]), float(e["y"])), size)
+			if sp.x >= 28 and sp.x <= size.x - 28 and sp.y >= 28 and sp.y <= size.y - 28:
+				continue
+			var c := size * 0.5
+			var dir := (sp - c).normalized()
+			var cp := Vector2(clampf(c.x + dir.x * (size.x * 0.44), 44.0, size.x - 44.0), clampf(c.y + dir.y * (size.y * 0.40), 92.0, size.y - 52.0))
+			var col := Color("#f43f5e") if etype == "boss" else Color("#fbbf24")
+			draw_circle(cp, 8.0, col)
+			draw_circle(cp, 3.5, Color.WHITE)

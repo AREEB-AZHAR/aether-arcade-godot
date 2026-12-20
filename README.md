@@ -1,6 +1,6 @@
 # Aether Arcade — Godot 4.8 Edition (`v1.6.3`)
 
-A **1:1 visual, mechanical, and UI recreation** of **Aether Arcade** built in **Godot 4.8 (`GL Compatibility`)**, featuring three distinct playable pixel-art fantasy realms, editable `.tscn` Hub & HUD scene trees with `%UniqueName` bindings, custom Android launcher & adaptive app icons, and signed APK export support.
+A **1:1 visual, mechanical, and UI recreation** of **Aether Arcade** built in **Godot 4.8 (`GL Compatibility`)**, featuring **four** distinct playable pixel-art fantasy realms (including the brand-new custom pixel-art 4th realm **Sky-Forge: Aether Dreadnought**), the continuous **4-Realm Shattered Realms Gauntlet** mode with in-world Boss Rift Portals, editable `.tscn` Hub & HUD scene trees with `%UniqueName` bindings, custom Android launcher & adaptive app icons, and signed APK export support.
 
 ---
 
@@ -38,17 +38,23 @@ A **1:1 visual, mechanical, and UI recreation** of **Aether Arcade** built in **
 - **In-Game Shell (`ui/game_shell.tscn`)**: Top-right Settings / Pause / Menu controls bar, live bottom-right FPS & frame-time badge, Pause modal (`Esc`), and Two-Phase Victory flow.
 - **Victory Overlay (`ui/victory_overlay.tscn`)**: Phase 1 slow-motion `victory-conquered.png` banner → Phase 2 summary card with elapsed time, rank progression, standings slice, and Play Again / Full Leaderboard / Back to Menu actions.
 
-### The Three Realms
+### The Four Realms & Gauntlet Mode
 1. **Runeslinger: Shattered Isles (`games/runeslinger/runeslinger.tscn`)** — *Action RPG*
    - 8 sky-islands, 13 light-bridges, ringed planet parallax, obelisks, 19 enemies including Boss phase shifts.
    - **36 spell combinations**: 4 Elemental Cores × 3 Forms × 3 Catalysts with mid-fight **25% Chrono-Forge slow-motion** (`1`, `2`, `3`).
    - Elemental affinity & 3 reactions: Thermal Shatter, Overload chain lightning, and Superconduct.
 2. **Aether-Clock Citadel (`games/aether-clock/aether_clock.tscn`)** — *Metroidvania*
    - 5 gothic cathedral wings (Grand Nave, The Foundry, The Belfry, Sunken Crypt, Astral Observatory), 43 platforms, smelter pit hazard, rose windows, brass gears, stained glass, and 8 Aether Urns.
-   - **120-second collapsing time loop** with persistent Seals (`DASH+`, `WALL-CLING`, `PHASE`, `APEX`).
+   - **120-second collapsing time loop** requiring **all 4 persistent Elemental Seals** (`DASH+` super speed & kill-reset, `WALL-CLING`, `PHASE` violet gates, and `APEX`) to stabilize the clock, with mobile joystick/D-Pad drop-through support and dynamic touch dash labels (`DASH` → `DASH+` → `PHASE`).
 3. **Chrono-Siege: The Last Bastion (`games/chrono-siege/chrono_siege.tscn`)** — *Tactical Action*
    - Inverted-T highland fortress valley with 23 walls, 22 corner towers, 3 circular outposts, 12 braziers, 9 banners, 9 explosive barrels, 6 crates, 36 trees with overhead canopies, and 13 enemies including shielded Bulwark Knights & the Siege Golem.
    - **Single-Bolt Tether Crossbow** (`LOADED` / `FLYING` / `PINNED` / `RECALLING`), `1.5×` backstab yank crits with live `⚡ YANK CRIT!` badge, Outpost Blueprints (Lightning Tether / Detonator Yank), Spike Traps, and rim compass chevrons.
+4. **Sky-Forge: Aether Dreadnought (`games/sky-forge/sky_forge.tscn`)** — *Sky Shooter (Custom Pixel Art)*
+   - Built with custom pixel-art sprites (`assets/sprites/hero_skyship.png`, `enemy_skydrone.png`, `boss_dreadnought.png`) and full-bleed widescreen loading art (`assets/art/loading-sky-forge.png`).
+   - **360° Cloud-Sea Free-Flight**: Twin Aether Autocannons, invulnerable Afterburner Boost, **Graze-to-Charge Aether Nova** (vaporizes nearby enemy plasma orbs and unleashes a 10-way piercing Solar Volley), 3 Escort Sky-Frigates, and the multi-phase **Aether Dreadnought** boss.
+5. **✦ Shattered Realms Gauntlet (`gauntlet`)** — *4-Realm Continuous Speedrun*
+   - Conquer **Runeslinger → Aether-Clock Citadel → Chrono-Siege → Sky-Forge** in one unbroken run.
+   - Clearing Realms 1–3 spawns a swirling **Aether Rift Portal** right at the fallen boss/final seal; walking into it warps straight into the next realm while a continuous wall-clock timer (`GAUNTLET 1/4` → `4/4`) tracks your total time and submits to the dedicated **`Gauntlet (All 4)`** Firebase leaderboard.
 
 ### Android APK & Custom App Icon
 - Custom full-bleed 1024×1024 cosmic clockwork astrolabe icon generated and packaged into:

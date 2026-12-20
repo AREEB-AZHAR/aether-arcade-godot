@@ -65,6 +65,7 @@ func show_menu() -> void:
 	scr.open_leaderboard.connect(func() -> void: show_leaderboard("runeslinger"))
 	scr.open_settings.connect(func() -> void: _open_hub_settings("runeslinger"))
 	scr.launch_game.connect(launch_game)
+	scr.launch_gauntlet.connect(launch_gauntlet)
 	_current_screen = scr
 	_screen_host.add_child(scr)
 
@@ -86,6 +87,18 @@ func launch_game(game_id: String) -> void:
 	_hub_layer.visible = false
 	var shell := (load("res://ui/game_shell.tscn") as PackedScene).instantiate() as GameShell
 	shell.game_id = game_id
+	shell.exit_to_menu.connect(show_menu)
+	shell.open_leaderboard.connect(show_leaderboard)
+	_current_screen = shell
+	add_child(shell)
+
+func launch_gauntlet() -> void:
+	_clear_current()
+	_hub_bg.visible = false
+	_hub_layer.visible = false
+	var shell := (load("res://ui/game_shell.tscn") as PackedScene).instantiate() as GameShell
+	shell.gauntlet_mode = true
+	shell.game_id = GameRegistry.GAUNTLET_ORDER[0]
 	shell.exit_to_menu.connect(show_menu)
 	shell.open_leaderboard.connect(show_leaderboard)
 	_current_screen = shell

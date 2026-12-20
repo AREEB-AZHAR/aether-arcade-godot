@@ -70,7 +70,43 @@ const GAMES: Array[Dictionary] = [
 			{"keys": "Space / Q", "action": "Ranger Dodge-Roll & Deploy Spike Trap"},
 		],
 	},
+	{
+		"id": "sky-forge",
+		"scene_path": "res://games/sky-forge/sky_forge.tscn",
+		"loading_image": "res://assets/art/loading-sky-forge.png",
+		"loading_tip": "Tip: Graze close to enemy plasma orbs to charge your Aether Nova faster, then unleash E / NOVA to vaporize bullets and pierce the Dreadnought!",
+		"title": "Sky-Forge: Aether Dreadnought",
+		"subtitle": "Arcade Steampunk Airship Boss-Rush",
+		"genre": "Sky Shooter",
+		"hero_name": "Lyra",
+		"hero_role": "Aether-Wing Ace",
+		"accent_color": Color("#f43f5e"),
+		"secondary_color": Color("#c084fc"),
+		"accent_hex": "#f43f5e",
+		"secondary_hex": "#c084fc",
+		"description": "Destroy 3 Escort Frigates and shatter the Aether Dreadnought.",
+		"controls": [
+			{"keys": "W A S D", "action": "360° Free-Flight across the storm cloud-sea"},
+			{"keys": "Mouse Aim & Click", "action": "Fire Twin Aether Autocannons"},
+			{"keys": "Space", "action": "Afterburner Barrel-Roll (invulnerable boost)"},
+			{"keys": "Right Click / E", "action": "Aether Nova (vaporize bullets & pierce boss)"},
+		],
+	},
 ]
+
+const GAUNTLET_ORDER: Array[String] = ["runeslinger", "aether-clock", "chrono-siege", "sky-forge"]
+
+const GAUNTLET_META: Dictionary = {
+	"id": "gauntlet",
+	"title": "Shattered Realms Gauntlet",
+	"subtitle": "Clear All 4 Realms in One Continuous Run",
+	"genre": "4-Realm Gauntlet",
+	"hero_name": "All Champions",
+	"hero_role": "Rift Conqueror",
+	"accent_color": Color("#fbbf24"),
+	"secondary_color": Color("#38bdf8"),
+	"description": "Conquer Runeslinger, Aether-Clock, Chrono-Siege & Sky-Forge back-to-back through Boss Rift Portals.",
+}
 
 const HEROIC_PRESETS: Array[String] = [
 	"AetherVanguard", "ChronoDragoon", "RiftArcanist", "BastionWarden",
@@ -79,6 +115,8 @@ const HEROIC_PRESETS: Array[String] = [
 ]
 
 func find_game_by_id(game_id: String) -> Dictionary:
+	if game_id == "gauntlet":
+		return GAUNTLET_META
 	for g in GAMES:
 		if g["id"] == game_id:
 			return g

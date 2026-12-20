@@ -3,7 +3,14 @@ extends Node2D
 ## 120-Second Time-Loop Metroidvania across 5 interconnected gothic cathedral wings.
 
 signal victory_triggered(elapsed_ms: int, subtitle: String)
+signal portal_entered(elapsed_ms: int)
 signal exit_requested
+
+var gauntlet_mode: bool = false
+var auto_start: bool = false
+var _portal_active: bool = false
+var _portal_pos: Vector2 = Vector2.ZERO
+var _portal_entered_flag: bool = false
 
 const MAX_BULLET_RANGE: float = 440.0
 const BASE_DASH_SPEED: float = 615.0
@@ -72,7 +79,10 @@ func _ready() -> void:
 	_setup_layers()
 	_build_hud()
 	_build_loop_world()
-	_show_intro_modal()
+	if auto_start:
+		restart_run()
+	else:
+		_show_intro_modal()
 
 func _seed_gears() -> void:
 	_gears.clear()
@@ -255,6 +265,29 @@ func restart_run() -> void:
 	_total_elapsed = 0.0
 	_build_loop_world()
 	_started = true
+
+func get_touch_dash_label() -> String:
+	if bool(_progression["seals"].get("phase", false)):
+		return "PHASE"
+	if bool(_progression["seals"].get("dash", false)):
+		return "DASH+"
+	return "DASH"
+
+func _on_citadel_cleared(sx: float, sy: float) -> void:
+	_cam.add_shake(16.0)
+	_fx.spawn_ring(sx, sy, 165.0, Color("#fbbf24"), 0.65, 6.0)
+	_fx.spawn_ring(sx, sy, 115.0, Color("#c084fc"), 0.52, 4.0)
+	if gauntlet_mode:
+		_portal_active = true
+		_portal_entered_flag = false
+		_portal_pos = Vector2(sx, sy)
+		_fx.spawn_text(sx, sy - 54.0, "ALL 4 SEALS UNITED — RIFT OPEN!", Color("#fde047"), 1.25)
+		return
+	_victory_slow_mo = true; _over = true
+	_slow_mo_timer = 2.4; _slow_mo_scale = 0.2
+	_fx.spawn_text(sx, sy - 50.0, "ALL 4 SEALS UNITED — AETHER-CLOCK STABILIZED!", Color("#fde047"), 1.25)
+	var ms := maxi(3000, int(roundf(_total_elapsed * 1000.0)))
+	victory_triggered.emit(ms, "All 4 Seals claimed in %d loop(s) (%.1fs left on clock)" % [int(_progression["loop_count"]), _time_left])
 
 func is_gameplay_active() -> bool:
 	return _started and not _over and not _shell_paused
@@ -591,6 +624,8 @@ func _step(dt: float) -> void:
 			_player["aim_x"] = an.x; _player["aim_y"] = an.y
 
 	var mv := SettingsStore.get_move_vector("aether-clock")
+	if mv.y > 0.55:
+		_player["drop_through_timer"] = maxf(float(_player["drop_through_timer"]), 0.22)
 	var was_dashing := float(_player["dash_timer"]) > 0.0
 	if was_dashing:
 		_player["dash_timer"] = float(_player["dash_timer"]) - dt
@@ -654,7 +689,7 @@ func _step(dt: float) -> void:
 		_damage_player(18.0)
 		_fx.spawn_text(float(_player["x"]), float(_player["y"]) - 36.0, "SCORCHED BY SMELTER PIT!", Color("#f97316"), 1.05)
 
-	# Seals Pickup
+	# Seals Pickup — ALL 4 Seals required to stabilize the Aether-Clock!
 	for s in _seals.duplicate():
 		if Vector2(float(s["x"]) - float(_player["x"]), float(s["y"]) - float(_player["y"])).length() <= 42.0:
 			var sid: String = str(s["id"])
@@ -665,19 +700,33 @@ func _step(dt: float) -> void:
 			_pulse.trigger(s["color"], 0.32, 0.28)
 			_fx.spawn_ring(float(s["x"]), float(s["y"]), 110.0, s["color"], 0.45, 5.0)
 			_fx.spawn_burst(float(s["x"]), float(s["y"]), s["color"], 30, 270.0)
-			_fx.spawn_text(float(s["x"]), float(s["y"]) - 34.0, "UNLOCKED: %s!" % str(s["name"]), s["color"], 1.15)
+			var collected_count := 0
+			for sk in ["dash", "wall", "phase", "kronos"]:
+				if bool(_progression["seals"].get(sk, false)):
+					collected_count += 1
+			var toast := "UNLOCKED: %s!" % str(s["name"])
+			match sid:
+				"dash":
+					_player["dash_cd"] = 0.0
+					toast = "DASH+ UNLOCKED: SUPER SPEED & KILL-RESET! (%d/4)" % collected_count
+				"wall":
+					toast = "WALL-CLING UNLOCKED: WALL-SLIDE & JUMP! (%d/4)" % collected_count
+				"phase":
+					toast = "PHASE DASH UNLOCKED: PASS VIOLET GATES! (%d/4)" % collected_count
+				"kronos":
+					toast = "APEX SEAL CLAIMED! (%d/4)" % collected_count if collected_count == 4 else "APEX SEAL CLAIMED! (%d/4 — CLAIM ALL 4 SEALS!)" % collected_count
+			_fx.spawn_text(float(s["x"]), float(s["y"]) - 34.0, toast, s["color"], 1.15)
 			CombatJuice.trigger_haptic("crit")
-			if sid == "dash":
-				_player["dash_cd"] = 0.0
-			elif sid == "kronos":
-				_victory_slow_mo = true; _over = true
-				_slow_mo_timer = 2.4; _slow_mo_scale = 0.2
-				_cam.add_shake(16.0)
-				_fx.spawn_ring(float(s["x"]), float(s["y"]), 165.0, Color("#fbbf24"), 0.65, 6.0)
-				_fx.spawn_ring(float(s["x"]), float(s["y"]), 115.0, Color("#c084fc"), 0.52, 4.0)
-				_fx.spawn_text(float(s["x"]), float(s["y"]) - 50.0, "AETHER-CLOCK STABILIZED!", Color("#fde047"), 1.25)
-				var ms := maxi(3000, int(roundf(_total_elapsed * 1000.0)))
-				victory_triggered.emit(ms, "Apex Chrono-Seal claimed in %d loop(s) (%.1fs left on clock)" % [int(_progression["loop_count"]), _time_left])
+			if collected_count >= 4:
+				_on_citadel_cleared(float(s["x"]), float(s["y"]))
+
+	if _portal_active and not _portal_entered_flag:
+		if Vector2(float(_player["x"]) - _portal_pos.x, float(_player["y"]) - _portal_pos.y).length() <= 46.0:
+			_portal_entered_flag = true
+			_over = true
+			_pulse.trigger(Color("#38bdf8"), 0.45, 0.35)
+			portal_entered.emit(maxi(3000, int(roundf(_total_elapsed * 1000.0))))
+			return
 
 	# Bullets, Orbs, Enemies, Juice
 	_update_bullets(dt, tight)
@@ -896,7 +945,11 @@ func _update_hud() -> void:
 		return
 	_hp_bar.value = clampf(float(_player["hp"]), 0.0, 100.0)
 	_shell_bar.value = (float(_player["shells"]) / float(_player["max_shells"])) * 100.0
-	_loop_lbl.text = "TIME LOOP #%d • SEALS PERSIST" % int(_progression["loop_count"])
+	var scount := 0
+	for sk in ["dash", "wall", "phase", "kronos"]:
+		if bool(_progression["seals"].get(sk, false)):
+			scount += 1
+	_loop_lbl.text = "LOOP #%d • SEALS %d/4 (COLLECT ALL 4)" % [int(_progression["loop_count"]), scount]
 	_timer_lbl.text = "%.1fs" % _time_left
 	_timer_lbl.add_theme_color_override("font_color", Color("#fb7185") if _time_left <= 20.0 else Color("#fef3c7"))
 	var px := float(_player["x"]); var py := float(_player["y"])
@@ -1082,6 +1135,8 @@ class _WorldDraw extends Node2D:
 				draw_circle(Vector2(float(o["x"]), float(o["y"])), r, Color("#fb923c"))
 				draw_circle(Vector2(float(o["x"]), float(o["y"])), r * 0.48, Color("#fef08a"))
 
+		if game._portal_active:
+			CombatJuice.draw_rift_portal(self, game._portal_pos, now, "✦ PORTAL: CHRONO-SIEGE ✦", Color("#34d399"))
 		game._fx.render(self, bounds)
 
 class _OverlayDraw extends Control:

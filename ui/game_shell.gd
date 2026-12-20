@@ -8,6 +8,13 @@ signal exit_to_menu
 signal open_leaderboard(game_id: String)
 
 var game_id: String = "runeslinger"
+var gauntlet_mode: bool = false
+var _gauntlet_idx: int = 0
+var _gauntlet_elapsed_ms: float = 0.0
+var _gauntlet_splits: Array[String] = []
+var _gauntlet_last_msec: int = 0
+var _gauntlet_pill: PanelContainer = null
+var _gauntlet_lbl: Label = null
 var _meta: Dictionary = {}
 var _realm_node: Node = null
 var _paused: bool = false
@@ -37,10 +44,24 @@ func _ready() -> void:
 	_meta = GameRegistry.find_game_by_id(game_id)
 	SaveStore.mark_played(game_id)
 	_wire_shell_ui()
-	_mount_realm()
+	if gauntlet_mode:
+		_mount_gauntlet_pill()
+	_mount_realm(false)
 	_mount_touch_controls()
 	_show_loading_screen()
 	SettingsStore.settings_changed.connect(_sync_fps_visibility)
+
+func _mount_gauntlet_pill() -> void:
+	var wrap := CenterContainer.new()
+	wrap.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	wrap.offset_top = 48
+	wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_gauntlet_pill = PanelContainer.new()
+	_gauntlet_pill.add_theme_stylebox_override("panel", AetherTheme.box(Color(7.0/255.0, 10.0/255.0, 22.0/255.0, 0.88), AetherTheme.GOLD, 1, 999, 14, 4))
+	_gauntlet_lbl = AetherTheme.make_label("GAUNTLET 1/4 • 0.00s", 11, AetherTheme.GOLD, "black", HORIZONTAL_ALIGNMENT_CENTER)
+	_gauntlet_pill.add_child(_gauntlet_lbl)
+	wrap.add_child(_gauntlet_pill)
+	_ui_layer.add_child(wrap)
 
 func _mount_touch_controls() -> void:
 	_touch_controls = TouchControls.new()
@@ -96,7 +117,10 @@ func _wire_shell_ui() -> void:
 
 	_sync_fps_visibility()
 
-func _mount_realm() -> void:
+func _mount_realm(auto_start_realm: bool = false) -> void:
+	if _realm_node != null:
+		_realm_node.queue_free()
+		_realm_node = null
 	var scene_path: String = str(_meta.get("scene_path", ""))
 	if scene_path.is_empty() or not ResourceLoader.exists(scene_path):
 		var err := AetherTheme.make_label("Realm scene not yet built: " + scene_path, 16, AetherTheme.CRIMSON, "bold", HORIZONTAL_ALIGNMENT_CENTER)
@@ -107,12 +131,38 @@ func _mount_realm() -> void:
 	if packed == null:
 		return
 	_realm_node = packed.instantiate()
+	var is_last_gauntlet := _gauntlet_idx >= GameRegistry.GAUNTLET_ORDER.size() - 1
+	if gauntlet_mode and not is_last_gauntlet:
+		_realm_node.set("gauntlet_mode", true)
+	if auto_start_realm:
+		_realm_node.set("auto_start", true)
 	add_child(_realm_node)
 	move_child(_realm_node, 0)
 	if _realm_node.has_signal("victory_triggered"):
 		_realm_node.connect("victory_triggered", _on_realm_victory)
+	if _realm_node.has_signal("portal_entered"):
+		_realm_node.connect("portal_entered", _on_gauntlet_portal_entered)
 	if _realm_node.has_signal("exit_requested"):
 		_realm_node.connect("exit_requested", func() -> void: exit_to_menu.emit())
+
+func _on_gauntlet_portal_entered(realm_elapsed_ms: int) -> void:
+	if not gauntlet_mode:
+		return
+	var short_tag: String = str({"runeslinger": "RS", "aether-clock": "AC", "chrono-siege": "CS", "sky-forge": "SF"}.get(game_id, game_id))
+	_gauntlet_splits.append("%s %s" % [short_tag, LeaderboardService.format_duration_ms(realm_elapsed_ms)])
+	_gauntlet_idx += 1
+	if _gauntlet_idx >= GameRegistry.GAUNTLET_ORDER.size():
+		_on_realm_victory(realm_elapsed_ms, "All 4 Realms Conquered!")
+		return
+	game_id = GameRegistry.GAUNTLET_ORDER[_gauntlet_idx]
+	_meta = GameRegistry.find_game_by_id(game_id)
+	SaveStore.mark_played(game_id)
+	if _touch_controls != null:
+		_touch_controls.reset_inputs()
+		_touch_controls.game_id = game_id
+		_touch_controls.queue_redraw()
+	_mount_realm(true)
+	_show_loading_screen()
 
 func _show_loading_screen() -> void:
 	var packed := load("res://ui/loading_screen.tscn") as PackedScene
@@ -147,18 +197,34 @@ func _open_settings() -> void:
 func _on_realm_victory(elapsed_ms: int, subtitle: String) -> void:
 	if _active_overlay != null:
 		return
-	SaveStore.record_result(game_id, true, LeaderboardService.format_duration_ms(elapsed_ms), float(elapsed_ms), true)
+	var target_id := "gauntlet" if gauntlet_mode else game_id
+	var final_ms := maxi(3000, int(roundf(_gauntlet_elapsed_ms))) if gauntlet_mode else elapsed_ms
+	var final_sub := subtitle
+	if gauntlet_mode:
+		var short_tag: String = str({"runeslinger": "RS", "aether-clock": "AC", "chrono-siege": "CS", "sky-forge": "SF"}.get(game_id, game_id))
+		_gauntlet_splits.append("%s %s" % [short_tag, LeaderboardService.format_duration_ms(elapsed_ms)])
+		final_sub = "4-Realm Gauntlet Cleared! (" + " • ".join(_gauntlet_splits) + ")"
+	SaveStore.record_result(target_id, true, LeaderboardService.format_duration_ms(final_ms), float(final_ms), true)
 	var packed := load("res://ui/victory_overlay.tscn") as PackedScene
 	var vo := packed.instantiate() as VictoryOverlay
-	vo.game_id = game_id
-	vo.realm_title = str(_meta.get("title", ""))
-	vo.accent_color = _meta.get("accent_color", AetherTheme.GOLD)
-	vo.elapsed_ms = elapsed_ms
-	vo.subtitle = subtitle
+	vo.game_id = target_id
+	vo.realm_title = "SHATTERED REALMS GAUNTLET" if gauntlet_mode else str(_meta.get("title", ""))
+	vo.accent_color = AetherTheme.GOLD if gauntlet_mode else _meta.get("accent_color", AetherTheme.GOLD)
+	vo.elapsed_ms = final_ms
+	vo.subtitle = final_sub
 	vo.play_again.connect(func() -> void:
 		vo.queue_free()
 		_active_overlay = null
-		if _realm_node != null and _realm_node.has_method("restart_run"):
+		if gauntlet_mode:
+			_gauntlet_idx = 0
+			_gauntlet_elapsed_ms = 0.0
+			_gauntlet_splits.clear()
+			game_id = GameRegistry.GAUNTLET_ORDER[0]
+			_meta = GameRegistry.find_game_by_id(game_id)
+			if _touch_controls != null:
+				_touch_controls.game_id = game_id
+			_mount_realm(false)
+		elif _realm_node != null and _realm_node.has_method("restart_run"):
 			_realm_node.call("restart_run")
 	)
 	vo.open_leaderboard.connect(func(gid: String) -> void:
@@ -184,6 +250,16 @@ func _process(delta: float) -> void:
 		playing = bool(_realm_node.call("is_gameplay_active"))
 	if _controls_bar != null and _controls_bar.visible != playing:
 		_controls_bar.visible = playing
+	if gauntlet_mode and _gauntlet_pill != null:
+		_gauntlet_pill.visible = playing
+		var now_ms := Time.get_ticks_msec()
+		if _gauntlet_last_msec == 0:
+			_gauntlet_last_msec = now_ms
+		var wdt := clampf(float(now_ms - _gauntlet_last_msec), 0.0, 500.0)
+		_gauntlet_last_msec = now_ms
+		if playing:
+			_gauntlet_elapsed_ms += wdt
+			_gauntlet_lbl.text = "✦ GAUNTLET %d/%d • %s" % [_gauntlet_idx + 1, GameRegistry.GAUNTLET_ORDER.size(), LeaderboardService.format_duration_ms(int(roundf(_gauntlet_elapsed_ms)))]
 	if _touch_controls != null:
 		var want_vis := SettingsStore.should_show_touch_controls() and playing
 		if _touch_controls.visible != want_vis:
@@ -192,6 +268,8 @@ func _process(delta: float) -> void:
 			_touch_controls.visible = want_vis
 		if want_vis and _realm_node != null and _realm_node.has_method("get_touch_bolt_state"):
 			_touch_controls.set_bolt_state(str(_realm_node.call("get_touch_bolt_state")))
+		if want_vis and _realm_node != null and _realm_node.has_method("get_touch_dash_label"):
+			_touch_controls.set_dash_label(str(_realm_node.call("get_touch_dash_label")))
 	if not SettingsStore.show_fps_counter or _fps_label == null:
 		return
 	_fps_accum += delta

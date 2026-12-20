@@ -8,6 +8,7 @@ signal action_triggered(action_name: String, pressed: bool)
 
 var game_id: String = "runeslinger"
 var bolt_state: String = "LOADED" # Used by Chrono-Siege dynamic FIRE/YANK label
+var dash_label: String = "DASH" # Used by Aether-Clock dynamic DASH/DASH+/PHASE label
 
 var _move_touch_id: int = -1
 var _move_origin: Vector2 = Vector2.ZERO
@@ -34,6 +35,11 @@ func _ready() -> void:
 func set_bolt_state(next_state: String) -> void:
 	if bolt_state != next_state:
 		bolt_state = next_state
+		queue_redraw()
+
+func set_dash_label(next_label: String) -> void:
+	if dash_label != next_label:
+		dash_label = next_label
 		queue_redraw()
 
 func reset_inputs() -> void:
@@ -73,7 +79,7 @@ func _get_action_buttons() -> Array[Dictionary]:
 			return [
 				{"id": "shoot", "label": "SHOOT", "pos": _placement_pos("aimStick"), "r": 42.0 * _placement_scale("aimStick"), "color": Color("#fbbf24"), "primary": true},
 				{"id": "jump", "label": "JUMP", "pos": _placement_pos("jump"), "r": 35.0 * _placement_scale("jump"), "color": Color("#34d399"), "primary": false},
-				{"id": "dash", "label": "DASH", "pos": _placement_pos("dash"), "r": 32.0 * _placement_scale("dash"), "color": Color("#38bdf8"), "primary": false},
+				{"id": "dash", "label": dash_label, "pos": _placement_pos("dash"), "r": 32.0 * _placement_scale("dash"), "color": Color("#c084fc") if dash_label == "PHASE" else Color("#38bdf8"), "primary": false},
 				{"id": "slash", "label": "SLASH", "pos": _placement_pos("slash"), "r": 30.0 * _placement_scale("slash"), "color": Color("#c084fc"), "primary": false},
 				{"id": "rewind", "label": "R", "pos": _placement_pos("rewind"), "r": 22.0 * _placement_scale("rewind"), "color": Color("#fb7185"), "primary": false},
 			]
@@ -86,6 +92,12 @@ func _get_action_buttons() -> Array[Dictionary]:
 				{"id": "roll", "label": "ROLL", "pos": _placement_pos("roll"), "r": 31.0 * _placement_scale("roll"), "color": Color("#10b981"), "primary": false},
 				{"id": "recall", "label": "RECALL", "pos": _placement_pos("yank"), "r": 31.0 * _placement_scale("yank"), "color": Color("#fbbf24"), "primary": false},
 				{"id": "trap", "label": "TRAP", "pos": _placement_pos("trap"), "r": 27.0 * _placement_scale("trap"), "color": Color("#2dd4bf"), "primary": false},
+			]
+		"sky-forge":
+			return [
+				{"id": "shoot", "label": "FIRE", "pos": _placement_pos("aimStick"), "r": 43.0 * _placement_scale("aimStick"), "color": Color("#f43f5e"), "primary": true},
+				{"id": "boost", "label": "BOOST", "pos": _placement_pos("boost"), "r": 33.0 * _placement_scale("boost"), "color": Color("#38bdf8"), "primary": false},
+				{"id": "nova", "label": "NOVA", "pos": _placement_pos("nova"), "r": 33.0 * _placement_scale("nova"), "color": Color("#c084fc"), "primary": false},
 			]
 		_: # runeslinger
 			return [

@@ -3,7 +3,15 @@ extends Node2D
 ## Tactical Single-Bolt Tether Crossbow RPG across an inverted-T highland fortress valley.
 
 signal victory_triggered(elapsed_ms: int, subtitle: String)
+signal portal_entered(elapsed_ms: int)
 signal exit_requested
+
+var gauntlet_mode: bool = false
+var auto_start: bool = false
+var _portal_active: bool = false
+var _portal_pos: Vector2 = Vector2.ZERO
+var _portal_entered_flag: bool = false
+var _last_golem_pos: Vector2 = Vector2.ZERO
 
 const MAX_BOLT_FLIGHT_DIST: float = 440.0
 const MELEE_WINDUP_SEC: float = 0.38
@@ -97,7 +105,10 @@ func _ready() -> void:
 	_setup_layers()
 	_build_hud()
 	_seed_world()
-	_show_intro_modal()
+	if auto_start:
+		restart_run()
+	else:
+		_show_intro_modal()
 
 func _setup_layers() -> void:
 	var bg_layer := CanvasLayer.new()
@@ -737,6 +748,7 @@ func _damage_enemy(e: Dictionary, dmg: float, col: Color, kbx: float, kby: float
 		_pulse.trigger(Color("#fbbf24"), 0.34 if is_golem else 0.22, 0.22)
 		_fx.spawn_burst(ex, ey, Color("#ef4444"), 20, 220.0)
 		if is_golem:
+			_last_golem_pos = Vector2(ex, ey)
 			_orbs.spawn(ex - 14.0, ey, "hp", 14); _orbs.spawn(ex + 14.0, ey, "hp", 14)
 			_orbs.spawn(ex, ey - 12.0, "trap", 1)
 		else:
@@ -920,16 +932,30 @@ func _check_outposts() -> void:
 				_fx.spawn_text(float(op["x"]), float(op["y"]) - 30.0, "EAST MILL FREED! +DETONATOR YANK", Color("#fbbf24"), 1.15)
 			else:
 				_fx.spawn_text(float(op["x"]), float(op["y"]) - 30.0, "NORTH KEEP FREED!", Color("#34d399"), 1.2)
-	if freed >= 3:
-		_over = true; _victory_slow_mo = true
-		_slow_mo_timer = 2.4; _slow_mo_scale = 0.2
+	if _portal_active and not _portal_entered_flag:
+		if Vector2(float(_player["x"]) - _portal_pos.x, float(_player["y"]) - _portal_pos.y).length() <= 48.0:
+			_portal_entered_flag = true
+			_over = true
+			_pulse.trigger(Color("#f43f5e"), 0.45, 0.35)
+			portal_entered.emit(maxi(3000, int(roundf(_elapsed * 1000.0))))
+			return
+	if freed >= 3 and not _portal_active:
 		_boulders.clear(); _pending_explosions.clear()
 		_cam.add_shake(16.0)
-		_fx.spawn_ring(float(_player["x"]), float(_player["y"]), 220.0, Color("#34d399"), 0.65, 6.0)
-		_fx.spawn_ring(float(_player["x"]), float(_player["y"]), 155.0, Color("#fbbf24"), 0.52, 5.0)
-		_fx.spawn_burst(float(_player["x"]), float(_player["y"]), Color("#34d399"), 42, 310.0)
-		_fx.spawn_burst(float(_player["x"]), float(_player["y"]), Color("#fbbf24"), 32, 260.0)
-		_fx.spawn_text(float(_player["x"]), float(_player["y"]) - 42.0, "BASTION LIBERATED!", Color("#fde68a"), 1.35)
+		var px := float(_player["x"]); var py := float(_player["y"])
+		_fx.spawn_ring(px, py, 220.0, Color("#34d399"), 0.65, 6.0)
+		_fx.spawn_ring(px, py, 155.0, Color("#fbbf24"), 0.52, 5.0)
+		_fx.spawn_burst(px, py, Color("#34d399"), 42, 310.0)
+		_fx.spawn_burst(px, py, Color("#fbbf24"), 32, 260.0)
+		if gauntlet_mode:
+			_portal_active = true
+			_portal_entered_flag = false
+			_portal_pos = _last_golem_pos if _last_golem_pos != Vector2.ZERO else Vector2(px, py - 56.0)
+			_fx.spawn_text(_portal_pos.x, _portal_pos.y - 54.0, "BASTION LIBERATED — ENTER SKY-FORGE RIFT!", Color("#fde68a"), 1.25)
+			return
+		_over = true; _victory_slow_mo = true
+		_slow_mo_timer = 2.4; _slow_mo_scale = 0.2
+		_fx.spawn_text(px, py - 42.0, "BASTION LIBERATED!", Color("#fde68a"), 1.35)
 		victory_triggered.emit(maxi(3000, int(roundf(_elapsed * 1000.0))), "All 3 valley outposts & Siege Golem defeated")
 
 func _build_hud() -> void:
@@ -1196,6 +1222,8 @@ class _WorldDraw extends Node2D:
 			var tw := SpriteAtlas.font_cinzel_black.get_string_size(lbl, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
 			draw_string(SpriteAtlas.font_cinzel_black, Vector2(float(op["x"]) - tw * 0.5, float(op["name_y"]) + 4.0), lbl, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color("#6ee7b7") if freed else Color("#fde68a"))
 
+		if game._portal_active:
+			CombatJuice.draw_rift_portal(self, game._portal_pos, now, "✦ PORTAL: SKY-FORGE ✦", Color("#f43f5e"))
 		game._fx.render(self, bounds)
 
 class _OverlayDraw extends Control:

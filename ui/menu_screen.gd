@@ -7,6 +7,7 @@ signal back_home
 signal open_leaderboard
 signal open_settings
 signal launch_game(game_id: String)
+signal launch_gauntlet
 
 var _active_genre: String = "ALL"
 
@@ -28,8 +29,37 @@ func _ready() -> void:
 	_home_btn.pressed.connect(func() -> void: back_home.emit())
 	get_viewport().size_changed.connect(_fit_to_viewport)
 	_fit_to_viewport()
+	_mount_gauntlet_banner()
 	_rebuild_chips()
 	_rebuild_cards()
+
+func _mount_gauntlet_banner() -> void:
+	var mc := get_node_or_null("ContentCenter/MainCol") as VBoxContainer
+	if mc == null or mc.get_node_or_null("GauntletBanner") != null:
+		return
+	var banner := PanelContainer.new()
+	banner.name = "GauntletBanner"
+	banner.add_theme_stylebox_override("panel", AetherTheme.box(Color(16.0/255.0, 12.0/255.0, 32.0/255.0, 0.92), AetherTheme.GOLD, 1, 14, 16, 10, 0.65, 22))
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	var lv := VBoxContainer.new()
+	lv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	lv.add_theme_constant_override("separation", 2)
+	lv.add_child(AetherTheme.make_label("✦ SHATTERED REALMS GAUNTLET (ALL 4 REALMS)", 13, AetherTheme.GOLD, "cinzel_black"))
+	var rec := SaveStore.get_record("gauntlet")
+	var wins := int(rec.get("wins", 0))
+	var best_txt := str(rec.get("best_display", ""))
+	var sub_txt := "Clear all 4 realms in one unbroken run via Boss Rift Portals • Dedicated Leaderboard"
+	if wins > 0 and not best_txt.is_empty():
+		sub_txt = "Best Run: %s (%d Win%s) • Clear all 4 realms back-to-back via Boss Rift Portals" % [best_txt, wins, "s" if wins > 1 else ""]
+	lv.add_child(AetherTheme.make_label(sub_txt, 11, AetherTheme.TEXT_SEC, "regular"))
+	row.add_child(lv)
+	var gbtn := AetherTheme.make_button("▶ ENTER GAUNTLET", "primary", "sm")
+	gbtn.pressed.connect(func() -> void: launch_gauntlet.emit())
+	row.add_child(gbtn)
+	banner.add_child(row)
+	mc.add_child(banner)
+	mc.move_child(banner, 1)
 
 func _fit_to_viewport() -> void:
 	var vp := get_viewport().get_visible_rect().size
@@ -68,7 +98,7 @@ func _make_card(g: Dictionary) -> Control:
 	var badge := ("★ %d Win%s" % [wins, "s" if wins > 1 else ""]) if wins > 0 else (("%d Run%s" % [plays, "s" if plays > 1 else ""]) if plays > 0 else "NEW")
 
 	var card := PanelContainer.new()
-	card.custom_minimum_size = Vector2(276, 268)
+	card.custom_minimum_size = Vector2(204, 246)
 	var sb_normal := AetherTheme.box(AetherTheme.BG_CARD, AetherTheme.BORDER_SUBTLE, 1, 16, 0, 0, 0.55, 22)
 	var sb_hover := AetherTheme.box(AetherTheme.BG_CARD, accent, 1, 16, 0, 0, 0.65, 26)
 	sb_hover.shadow_color = Color(accent.r, accent.g, accent.b, 0.25)
@@ -81,7 +111,7 @@ func _make_card(g: Dictionary) -> Control:
 	card.add_child(col)
 
 	var art_wrap := Control.new()
-	art_wrap.custom_minimum_size = Vector2(274, 120)
+	art_wrap.custom_minimum_size = Vector2(202, 104)
 	art_wrap.clip_contents = true
 	var art_bg := ColorRect.new()
 	art_bg.color = Color("#060912")

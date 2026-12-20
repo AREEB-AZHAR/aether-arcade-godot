@@ -5,10 +5,15 @@ extends Control
 
 @export var game_id: String = "runeslinger"
 var _t: float = 0.0
+var _tex_hero_ship: Texture2D
+var _tex_boss_ship: Texture2D
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	clip_contents = true
+	if game_id == "sky-forge":
+		_tex_hero_ship = load("res://assets/sprites/hero_skyship.png") as Texture2D
+		_tex_boss_ship = load("res://assets/sprites/boss_dreadnought.png") as Texture2D
 
 func _process(delta: float) -> void:
 	if not visible:
@@ -28,8 +33,27 @@ func _draw() -> void:
 	match game_id:
 		"runeslinger": _draw_runeslinger(w, h, _t)
 		"aether-clock": _draw_aether_clock(w, h, _t)
+		"sky-forge": _draw_sky_forge(w, h, _t)
 		_: _draw_chrono_siege(w, h, _t)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+func _draw_sky_forge(w: float, h: float, t: float) -> void:
+	draw_rect(Rect2(0, 0, w, h), Color("#0b0818"))
+	draw_circle(Vector2(240, 56), 88.0, Color(0.96, 0.25, 0.37, 0.16))
+	draw_circle(Vector2(70, 128), 72.0, Color(0.75, 0.52, 0.99, 0.14))
+	for i in range(6):
+		var cx := fposmod(float(i * 68) - t * (16.0 + float(i % 3) * 8.0), w + 90.0) - 45.0
+		var cy := 28.0 + float(i * 25)
+		draw_rect(Rect2(cx, cy, 72.0, 20.0), Color(0.58, 0.48, 0.78, 0.16))
+	if _tex_boss_ship != null:
+		var by := 84.0 + sin(t * 1.8) * 9.0
+		draw_texture_rect(_tex_boss_ship, Rect2(174.0, by - 36.0, 126.0, 65.0), false)
+	if _tex_hero_ship != null:
+		var hy := 96.0 + sin(t * 2.6 + 1.0) * 10.0
+		draw_texture_rect(_tex_hero_ship, Rect2(34.0, hy - 22.0, 48.0, 43.0), false)
+	for i in range(3):
+		var p := fposmod(t * 1.1 + float(i) * 0.33, 1.0)
+		draw_circle(Vector2(86.0 + p * 98.0, 92.0 + float(i - 1) * 10.0), 3.6, Color("#38bdf8"))
 
 func _draw_runeslinger(w: float, h: float, t: float) -> void:
 	draw_rect(Rect2(0, 0, w, h), Color("#060a16"))

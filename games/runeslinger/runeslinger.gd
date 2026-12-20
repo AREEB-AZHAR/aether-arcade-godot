@@ -2,7 +2,14 @@ extends Node2D
 ## Runeslinger: Shattered Isles — 1:1 Godot 4.8 recreation of RuneslingerGame.ts.
 
 signal victory_triggered(elapsed_ms: int, subtitle: String)
+signal portal_entered(elapsed_ms: int)
 signal exit_requested
+
+var gauntlet_mode: bool = false
+var auto_start: bool = false
+var _portal_active: bool = false
+var _portal_pos: Vector2 = Vector2.ZERO
+var _portal_entered_flag: bool = false
 
 const MAX_PROJ_DIST: float = 460.0
 const BOSS_WINDUP_SEC: float = 0.35
@@ -93,7 +100,10 @@ func _ready() -> void:
 	_seed_stars()
 	_build_hud()
 	_seed_world()
-	_show_intro_modal()
+	if auto_start:
+		restart_run()
+	else:
+		_show_intro_modal()
 
 func _setup_layers() -> void:
 	var bg_layer := CanvasLayer.new()
@@ -572,6 +582,14 @@ func _step(dt: float, raw_dt: float) -> void:
 	_pulse.update(raw_dt)
 	_fx.update(raw_dt)
 	var mag_r := 160.0 if _victory_slow_mo else 145.0
+	if _portal_active and not _portal_entered_flag:
+		if Vector2(float(_player["x"]) - _portal_pos.x, float(_player["y"]) - _portal_pos.y).length() <= 48.0:
+			_portal_entered_flag = true
+			_over = true
+			_pulse.trigger(Color("#fbbf24"), 0.45, 0.35)
+			portal_entered.emit(maxi(3000, int(roundf(_run_elapsed * 1000.0))))
+			return
+
 	var pick_r := 32.0 if _victory_slow_mo else 30.0
 	_orbs.update(raw_dt, float(_player["x"]), float(_player["y"]), mag_r, pick_r, _on_orb_collect)
 	_update_hud()
@@ -968,9 +986,6 @@ func _end_run(won: bool, bx: float = 0.0, by: float = 0.0) -> void:
 	_mouse_firing = false
 	_projectiles.clear()
 	if won:
-		_victory_slow_mo = true
-		_slow_mo_timer = 2.4
-		_slow_mo_scale = 0.2
 		_cam.add_shake(18.0)
 		_fx.spawn_ring(bx, by, 210.0, Color("#fbbf24"), 0.65, 6.0)
 		_fx.spawn_ring(bx, by, 145.0, Color("#38bdf8"), 0.52, 5.0)
@@ -978,6 +993,16 @@ func _end_run(won: bool, bx: float = 0.0, by: float = 0.0) -> void:
 		_fx.spawn_burst(bx, by, Color("#fbbf24"), 36, 300.0)
 		_fx.spawn_burst(bx, by, Color("#38bdf8"), 28, 260.0)
 		_fx.spawn_burst(bx, by, Color("#fef08a"), 20, 220.0)
+		if gauntlet_mode:
+			_over = false
+			_portal_active = true
+			_portal_entered_flag = false
+			_portal_pos = Vector2(bx, by)
+			_fx.spawn_text(bx, by - 54.0, "BOSS FALLEN — ENTER AETHER RIFT!", Color("#fde68a"), 1.25)
+			return
+		_victory_slow_mo = true
+		_slow_mo_timer = 2.4
+		_slow_mo_scale = 0.2
 		var ms := maxi(3000, int(roundf(_run_elapsed * 1000.0)))
 		victory_triggered.emit(ms, "Arch-Runesmith defeated across the Shattered Isles")
 	else:
@@ -1234,6 +1259,8 @@ class _WorldDraw extends Node2D:
 			draw_polyline(pts, Color(217.0/255.0, 70.0/255.0, 239.0/255.0, t * 0.55), 6.0 * t + 1.0)
 			draw_polyline(pts, Color(224.0/255.0, 242.0/255.0, 254.0/255.0, t * 0.95), 2.2 * t + 0.6)
 
+		if game._portal_active:
+			CombatJuice.draw_rift_portal(self, game._portal_pos, now, "✦ PORTAL: AETHER-CLOCK ✦", Color("#fbbf24"))
 		# 7. Pooled FX
 		game._fx.render(self, bounds)
 

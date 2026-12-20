@@ -34,6 +34,14 @@ const GAME_KEYBIND_DEFS: Dictionary = {
 		{"action": "recall", "label": "Yank Recall Bolt", "default_key": "e"},
 		{"action": "trap", "label": "Place Spike Trap", "default_key": "q"},
 	],
+	"sky-forge": [
+		{"action": "moveUp", "label": "Fly Up", "default_key": "w"},
+		{"action": "moveDown", "label": "Fly Down", "default_key": "s"},
+		{"action": "moveLeft", "label": "Fly Left", "default_key": "a"},
+		{"action": "moveRight", "label": "Fly Right", "default_key": "d"},
+		{"action": "boost", "label": "Afterburner Boost", "default_key": " "},
+		{"action": "nova", "label": "Aether Nova", "default_key": "e"},
+	],
 }
 
 const GAME_TOUCH_DEFS: Dictionary = {
@@ -59,6 +67,12 @@ const GAME_TOUCH_DEFS: Dictionary = {
 		{"id": "roll", "label": "Dodge Roll", "x_pct": 0.735, "y_pct": 0.50, "scale": 0.95},
 		{"id": "trap", "label": "Spike Trap", "x_pct": 0.62, "y_pct": 0.80, "scale": 0.90},
 		{"id": "minimap", "label": "Valley Radar Map", "x_pct": 0.08, "y_pct": 0.87, "scale": 1.0},
+	],
+	"sky-forge": [
+		{"id": "moveStick", "label": "Flight Stick", "x_pct": 0.13, "y_pct": 0.72, "scale": 1.0},
+		{"id": "aimStick", "label": "Fire Cannons", "x_pct": 0.87, "y_pct": 0.72, "scale": 1.0},
+		{"id": "boost", "label": "Afterburner", "x_pct": 0.74, "y_pct": 0.54, "scale": 0.98},
+		{"id": "nova", "label": "Aether Nova", "x_pct": 0.72, "y_pct": 0.78, "scale": 1.0},
 	],
 }
 

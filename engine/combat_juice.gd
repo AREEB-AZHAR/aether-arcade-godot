@@ -315,3 +315,19 @@ class ScreenPulse:
 
 	func clear() -> void:
 		life = 0.0
+
+
+static func draw_rift_portal(ci: CanvasItem, pos: Vector2, now: float, label: String, accent: Color = Color("#38bdf8")) -> void:
+	var pulse := 0.72 + 0.28 * sin(now * 5.2)
+	ci.draw_circle(pos, 52.0 * pulse, Color(accent.r, accent.g, accent.b, 0.16))
+	ci.draw_circle(pos, 34.0, Color(0.04, 0.07, 0.16, 0.92))
+	ci.draw_arc(pos, 40.0, now * 2.2, now * 2.2 + PI * 1.4, 32, Color(accent.r, accent.g, accent.b, 0.92), 3.5)
+	ci.draw_arc(pos, 30.0, -now * 3.1, -now * 3.1 + PI * 1.3, 28, Color(0.98, 0.75, 0.14, 0.90), 2.6)
+	ci.draw_arc(pos, 19.0, now * 4.5, now * 4.5 + PI * 1.1, 20, Color(1.0, 1.0, 1.0, 0.85), 2.0)
+	ci.draw_circle(pos, 11.0 + 3.0 * sin(now * 7.0), Color(accent.r, accent.g, accent.b, 0.78))
+	ci.draw_circle(pos, 5.5, Color.WHITE)
+	var tw := SpriteAtlas.font_inter_black.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x
+	var by := pos.y - 54.0 + sin(now * 4.0) * 4.0
+	ci.draw_rect(Rect2(pos.x - tw * 0.5 - 10.0, by - 14.0, tw + 20.0, 20.0), Color(7.0/255.0, 10.0/255.0, 22.0/255.0, 0.88))
+	ci.draw_string(SpriteAtlas.font_inter_black, Vector2(pos.x - tw * 0.5, by), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("#fde68a"))
+
