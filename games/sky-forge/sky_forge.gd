@@ -52,6 +52,10 @@ var _world_draw: _WorldDraw
 var _hud_layer: CanvasLayer
 var _overlay_draw: _OverlayDraw
 var _modal_root: ColorRect
+var _modal_card: PanelContainer
+var _modal_title: Label
+var _modal_sub: Label
+var _modal_cta: Button
 var _hp_bar: ProgressBar
 var _nova_bar: ProgressBar
 var _boost_bar: ProgressBar
@@ -564,23 +568,22 @@ func _build_hud() -> void:
 	var mc := CenterContainer.new()
 	AetherTheme.fill_parent(mc)
 	var card := PanelContainer.new()
-	card.name = "Card"
+	_modal_card = card
 	card.custom_minimum_size = Vector2(460, 0)
 	var cvb := VBoxContainer.new()
-	cvb.name = "VBox"
 	cvb.add_theme_constant_override("separation", 12)
 	var t_lbl := AetherTheme.make_label("SKY-FORGE: AETHER DREADNOUGHT", 22, Color("#f43f5e"), "cinzel_black", HORIZONTAL_ALIGNMENT_CENTER)
-	t_lbl.name = "Title"
+	_modal_title = t_lbl
 	cvb.add_child(t_lbl)
 	var s_lbl := AetherTheme.make_label("", 12, AetherTheme.TEXT_SEC, "regular", HORIZONTAL_ALIGNMENT_CENTER)
-	s_lbl.name = "Sub"
+	_modal_sub = s_lbl
 	s_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	cvb.add_child(s_lbl)
 	var brow := HBoxContainer.new()
 	brow.alignment = BoxContainer.ALIGNMENT_CENTER
 	brow.add_theme_constant_override("separation", 10)
 	var cta := AetherTheme.make_button("LAUNCH INTERCEPTOR", "primary", "md")
-	cta.name = "CTA"
+	_modal_cta = cta
 	cta.pressed.connect(restart_run)
 	var mbtn := AetherTheme.make_button("← Menu", "glass", "md")
 	mbtn.pressed.connect(func() -> void: exit_requested.emit())
@@ -612,12 +615,11 @@ func _show_intro_modal() -> void:
 
 func _show_modal(title: String, accent: Color, sub: String, cta: String) -> void:
 	_modal_root.visible = true
-	var card := _modal_root.get_node("CenterContainer/Card") as PanelContainer
-	card.add_theme_stylebox_override("panel", AetherTheme.box(AetherTheme.BG_MODAL, accent, 1, 20, 26, 22, 0.85, 28))
-	var t := card.get_node("VBox/Title") as Label
-	t.text = title; t.add_theme_color_override("font_color", accent)
-	(card.get_node("VBox/Sub") as Label).text = sub
-	(card.get_node("VBox/HBoxContainer/CTA") as Button).text = cta
+	_modal_card.add_theme_stylebox_override("panel", AetherTheme.box(AetherTheme.BG_MODAL, accent, 1, 20, 26, 22, 0.85, 28))
+	_modal_title.text = title
+	_modal_title.add_theme_color_override("font_color", accent)
+	_modal_sub.text = sub
+	_modal_cta.text = cta
 
 func _update_hud() -> void:
 	if _hp_bar == null:

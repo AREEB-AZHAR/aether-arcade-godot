@@ -1,3 +1,6 @@
 [gd_scene format=3 uid="uid://ihves37qyas5"]
 
+[ext_resource type="Script" uid="uid://cu5pdpy02dipc" path="res://games/sky-forge/sky_forge.gd" id="1_tuh1l"]
+
 [node name="SkyForge" type="Node2D" unique_id=894278784]
+script = ExtResource("1_tuh1l")
