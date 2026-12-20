@@ -92,20 +92,64 @@ const GAMES: Array[Dictionary] = [
 			{"keys": "Right Click / E", "action": "Aether Nova (vaporize bullets & pierce boss)"},
 		],
 	},
+	{
+		"id": "abyssal-vault",
+		"scene_path": "res://games/abyssal-vault/abyssal_vault.tscn",
+		"loading_image": "res://assets/art/loading-abyssal-vault.png",
+		"loading_tip": "Tip: Trigger Sonar Depth-Charge (E / Right-Click) to stun Kraken-Drones and detonate incoming sea-mines before surfacing against the Leviathan!",
+		"title": "Abyssal Vault: Leviathan's Wake",
+		"subtitle": "Deep-Sea Steampunk Submersible Boss-Rush",
+		"genre": "Abyssal Action",
+		"hero_name": "Orin",
+		"hero_role": "Nautilus-IX Captain",
+		"accent_color": Color("#14b8a6"),
+		"secondary_color": Color("#a855f7"),
+		"accent_hex": "#14b8a6",
+		"secondary_hex": "#a855f7",
+		"description": "Shatter 3 Sunken Pressure Relays and defeat the Clockwork Leviathan.",
+		"controls": [
+			{"keys": "W A S D", "action": "Steer Nautilus-IX across the abyssal trench"},
+			{"keys": "Mouse Aim & Click", "action": "Fire Bioluminescent Plasma Harpoons"},
+			{"keys": "Space", "action": "Hydro-Jet Dash (invulnerable propulsion)"},
+			{"keys": "Right Click / E", "action": "Sonar Depth-Charge (stun & clear mines)"},
+		],
+	},
+	{
+		"id": "cinder-rail",
+		"scene_path": "res://games/cinder-rail/cinder_rail.tscn",
+		"loading_image": "res://assets/art/loading-cinder-rail.png",
+		"loading_tip": "Tip: Smash through Forge-Spiders with Piston Charge (Space) and unleash Anvil Quake (E / Right-Click) to shatter enemy magma bolts!",
+		"title": "Cinder-Rail: Magma Foundry",
+		"subtitle": "Armored Steampunk Mech Arena Brawler",
+		"genre": "Mech Brawler",
+		"hero_name": "Drax",
+		"hero_role": "Vulcan-IV Forge-Knight",
+		"accent_color": Color("#f97316"),
+		"secondary_color": Color("#fbbf24"),
+		"accent_hex": "#f97316",
+		"secondary_hex": "#fbbf24",
+		"description": "Destroy 3 Magma Crucibles and topple the Molten Anvil Colossus.",
+		"controls": [
+			{"keys": "W A S D", "action": "March Vulcan-IV across the molten foundry"},
+			{"keys": "Mouse Aim & Click", "action": "Fire 3-Pellet Molten Scatter-Cannon"},
+			{"keys": "Space", "action": "Piston Charge (invulnerable ram dash)"},
+			{"keys": "Right Click / E", "action": "Anvil Quake (shockwave clears bolts & stuns)"},
+		],
+	},
 ]
 
-const GAUNTLET_ORDER: Array[String] = ["runeslinger", "aether-clock", "chrono-siege", "sky-forge"]
+const GAUNTLET_ORDER: Array[String] = ["runeslinger", "aether-clock", "chrono-siege", "sky-forge", "abyssal-vault", "cinder-rail"]
 
 const GAUNTLET_META: Dictionary = {
 	"id": "gauntlet",
 	"title": "Shattered Realms Gauntlet",
-	"subtitle": "Clear All 4 Realms in One Continuous Run",
-	"genre": "4-Realm Gauntlet",
+	"subtitle": "Clear All 6 Realms in One Continuous Run",
+	"genre": "6-Realm Gauntlet",
 	"hero_name": "All Champions",
 	"hero_role": "Rift Conqueror",
 	"accent_color": Color("#fbbf24"),
 	"secondary_color": Color("#38bdf8"),
-	"description": "Conquer Runeslinger, Aether-Clock, Chrono-Siege & Sky-Forge back-to-back through Boss Rift Portals.",
+	"description": "Conquer all 6 realms back-to-back through Boss Rift Portals in one unbroken run.",
 }
 
 const HEROIC_PRESETS: Array[String] = [

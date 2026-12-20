@@ -1,6 +1,6 @@
 # Aether Arcade — Godot 4.8 Edition (`v1.6.3`)
 
-A **1:1 visual, mechanical, and UI recreation** of **Aether Arcade** built in **Godot 4.8 (`GL Compatibility`)**, featuring **four** distinct playable pixel-art fantasy realms (including the brand-new custom pixel-art 4th realm **Sky-Forge: Aether Dreadnought**), the continuous **4-Realm Shattered Realms Gauntlet** mode with in-world Boss Rift Portals, editable `.tscn` Hub & HUD scene trees with `%UniqueName` bindings, custom Android launcher & adaptive app icons, and signed APK export support.
+A **1:1 visual, mechanical, and UI recreation** of **Aether Arcade** built in **Godot 4.8 (`GL Compatibility`)**, expanded to **six** distinct playable pixel-art fantasy realms (including custom pixel-art realms **Sky-Forge: Aether Dreadnought**, **Abyssal Vault: Leviathan's Wake**, and **Cinder-Rail: Magma Foundry** with 3-layer seamless parallax backgrounds), the continuous **6-Realm Shattered Realms Gauntlet** mode with in-world Boss Rift Portals, editable `.tscn` Hub & HUD scene trees with `%UniqueName` bindings, custom Android launcher & adaptive app icons, and signed APK export support.
 
 ---
 
@@ -38,7 +38,7 @@ A **1:1 visual, mechanical, and UI recreation** of **Aether Arcade** built in **
 - **In-Game Shell (`ui/game_shell.tscn`)**: Top-right Settings / Pause / Menu controls bar, live bottom-right FPS & frame-time badge, Pause modal (`Esc`), and Two-Phase Victory flow.
 - **Victory Overlay (`ui/victory_overlay.tscn`)**: Phase 1 slow-motion `victory-conquered.png` banner → Phase 2 summary card with elapsed time, rank progression, standings slice, and Play Again / Full Leaderboard / Back to Menu actions.
 
-### The Four Realms & Gauntlet Mode
+### The Six Realms & 6-Realm Gauntlet Mode
 1. **Runeslinger: Shattered Isles (`games/runeslinger/runeslinger.tscn`)** — *Action RPG*
    - 8 sky-islands, 13 light-bridges, ringed planet parallax, obelisks, 19 enemies including Boss phase shifts.
    - **36 spell combinations**: 4 Elemental Cores × 3 Forms × 3 Catalysts with mid-fight **25% Chrono-Forge slow-motion** (`1`, `2`, `3`).
@@ -49,12 +49,17 @@ A **1:1 visual, mechanical, and UI recreation** of **Aether Arcade** built in **
 3. **Chrono-Siege: The Last Bastion (`games/chrono-siege/chrono_siege.tscn`)** — *Tactical Action*
    - Inverted-T highland fortress valley with 23 walls, 22 corner towers, 3 circular outposts, 12 braziers, 9 banners, 9 explosive barrels, 6 crates, 36 trees with overhead canopies, and 13 enemies including shielded Bulwark Knights & the Siege Golem.
    - **Single-Bolt Tether Crossbow** (`LOADED` / `FLYING` / `PINNED` / `RECALLING`), `1.5×` backstab yank crits with live `⚡ YANK CRIT!` badge, Outpost Blueprints (Lightning Tether / Detonator Yank), Spike Traps, and rim compass chevrons.
-4. **Sky-Forge: Aether Dreadnought (`games/sky-forge/sky_forge.tscn`)** — *Sky Shooter (Custom Pixel Art)*
-   - Built with custom pixel-art sprites (`assets/sprites/hero_skyship.png`, `enemy_skydrone.png`, `boss_dreadnought.png`) and full-bleed widescreen loading art (`assets/art/loading-sky-forge.png`).
-   - **360° Cloud-Sea Free-Flight**: Twin Aether Autocannons, invulnerable Afterburner Boost, **Graze-to-Charge Aether Nova** (vaporizes nearby enemy plasma orbs and unleashes a 10-way piercing Solar Volley), 3 Escort Sky-Frigates, and the multi-phase **Aether Dreadnought** boss.
-5. **✦ Shattered Realms Gauntlet (`gauntlet`)** — *4-Realm Continuous Speedrun*
-   - Conquer **Runeslinger → Aether-Clock Citadel → Chrono-Siege → Sky-Forge** in one unbroken run.
-   - Clearing Realms 1–3 spawns a swirling **Aether Rift Portal** right at the fallen boss/final seal; walking into it warps straight into the next realm while a continuous wall-clock timer (`GAUNTLET 1/4` → `4/4`) tracks your total time and submits to the dedicated **`Gauntlet (All 4)`** Firebase leaderboard.
+4. **Sky-Forge: Aether Dreadnought (`games/sky-forge/sky_forge.tscn`)** — *Sky Shooter (Custom Pixel Art + 3-Layer Parallax)*
+   - Custom pixel-art sprites (`hero_skyship.png`, `enemy_skydrone.png`, `boss_dreadnought.png`), 3-layer seamless storm-sky parallax (`bg_skyforge_{far,mid,near}.png`), and loading key art.
+   - **360° Cloud-Sea Free-Flight**: Twin Aether Autocannons, invulnerable Afterburner Boost, **Graze-to-Charge Aether Nova**, 3 Escort Sky-Frigates, and the multi-phase **Aether Dreadnought** boss.
+5. **Abyssal Vault: Leviathan's Wake (`games/abyssal-vault/abyssal_vault.tscn`)** — *Abyssal Action (Custom Pixel Art + 3-Layer Parallax)*
+   - Custom pixel-art sprites (`hero_bathysphere.png`, `enemy_kraken_drone.png`, `boss_leviathan.png`), 3-layer sunken-trench parallax (`bg_abyssal_{far,mid,near}.png`), and loading key art.
+   - **Deep-Sea Submersible Combat**: Plasma Harpoons, invulnerable Hydro-Jet Dash, **Sonar Depth-Charge** (stuns enemies & detonates mines), 3 Sunken Pressure Relays, and the **Abyssal Clockwork Leviathan** boss.
+6. **Cinder-Rail: Magma Foundry (`games/cinder-rail/cinder_rail.tscn`)** — *Mech Brawler (Custom Pixel Art + 3-Layer Parallax)*
+   - Custom pixel-art sprites (`hero_mech.png`, `enemy_forge_spider.png`, `boss_colossus.png`), 3-layer volcanic foundry parallax (`bg_cinder_{far,mid,near}.png`), and loading key art.
+   - **Heavy Clockwork Mech Combat**: 3-Pellet Molten Scatter-Cannon, ramming Piston Charge, **Anvil Quake** shockwave, 3 Magma Crucibles, and the **Molten Anvil Colossus** boss.
+7. **✦ Shattered Realms Gauntlet (`gauntlet`)** — *6-Realm Continuous Speedrun*
+   - Conquer **Runeslinger → Aether-Clock → Chrono-Siege → Sky-Forge → Abyssal Vault → Cinder-Rail** in one unbroken run via swirling **Boss Rift Portals**, live cumulative wall-clock timer (`GAUNTLET 1/6` → `6/6`), and dedicated **`★ Gauntlet (All 6)`** Firebase leaderboard.
 
 ### Android APK & Custom App Icon
 - Custom full-bleed 1024×1024 cosmic clockwork astrolabe icon generated and packaged into:

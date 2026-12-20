@@ -62,6 +62,26 @@ const SEEDED_RIVALS: Dictionary = {
 		["seed_sf_7", "SkyVanguard", 142300, 3],
 		["seed_sf_8", "DreadHunter", 168700, 2],
 	],
+	"abyssal-vault": [
+		["seed_av_1", "CaptainOrin", 54100, 13],
+		["seed_av_2", "TrenchDiver", 66200, 9],
+		["seed_av_3", "SonarWarden", 78900, 7],
+		["seed_av_4", "NautilusAce", 92400, 6],
+		["seed_av_5", "AbyssWalker", 107600, 5],
+		["seed_av_6", "KrakenBane", 125300, 4],
+		["seed_av_7", "DeepHarpoon", 146800, 3],
+		["seed_av_8", "TideBreaker", 172400, 2],
+	],
+	"cinder-rail": [
+		["seed_cr_1", "ForgeKnightDrax", 51800, 15],
+		["seed_cr_2", "VulcanPrime", 63400, 11],
+		["seed_cr_3", "SlagBreaker", 75600, 8],
+		["seed_cr_4", "AnvilCrusher", 88900, 6],
+		["seed_cr_5", "MagmaWalker", 103200, 5],
+		["seed_cr_6", "IronPiston", 119700, 4],
+		["seed_cr_7", "CinderGuard", 139500, 3],
+		["seed_cr_8", "FoundryAce", 165900, 2],
+	],
 	"gauntlet": [
 		["seed_gt_1", "RiftSovereign", 268400, 11],
 		["seed_gt_2", "AetherLegend", 312900, 8],
@@ -83,7 +103,7 @@ func _ready() -> void:
 		call_deferred("refresh_all_cloud")
 
 func refresh_all_cloud() -> void:
-	for gid in ["runeslinger", "aether-clock", "chrono-siege", "sky-forge", "gauntlet"]:
+	for gid in ["runeslinger", "aether-clock", "chrono-siege", "sky-forge", "abyssal-vault", "cinder-rail", "gauntlet"]:
 		refresh_leaderboard_cloud(gid)
 
 func _ensure_seeded_rivals() -> void:

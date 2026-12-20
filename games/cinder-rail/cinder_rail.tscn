@@ -1,0 +1,6 @@
+[gd_scene format=3 uid="uid://cowvtvf4xsu5o"]
+
+[ext_resource type="Script" uid="uid://b3jyw7dex7u2u" path="res://games/cinder-rail/cinder_rail.gd" id="1_23237"]
+
+[node name="CinderRail" type="Node2D" unique_id=775644725]
+script = ExtResource("1_23237")

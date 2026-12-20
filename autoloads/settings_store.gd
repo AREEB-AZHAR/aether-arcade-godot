@@ -42,6 +42,22 @@ const GAME_KEYBIND_DEFS: Dictionary = {
 		{"action": "boost", "label": "Afterburner Boost", "default_key": " "},
 		{"action": "nova", "label": "Aether Nova", "default_key": "e"},
 	],
+	"abyssal-vault": [
+		{"action": "moveUp", "label": "Swim Up", "default_key": "w"},
+		{"action": "moveDown", "label": "Swim Down", "default_key": "s"},
+		{"action": "moveLeft", "label": "Swim Left", "default_key": "a"},
+		{"action": "moveRight", "label": "Swim Right", "default_key": "d"},
+		{"action": "jet", "label": "Hydro-Jet Dash", "default_key": " "},
+		{"action": "sonar", "label": "Sonar Depth-Charge", "default_key": "e"},
+	],
+	"cinder-rail": [
+		{"action": "moveUp", "label": "March Up", "default_key": "w"},
+		{"action": "moveDown", "label": "March Down", "default_key": "s"},
+		{"action": "moveLeft", "label": "March Left", "default_key": "a"},
+		{"action": "moveRight", "label": "March Right", "default_key": "d"},
+		{"action": "charge", "label": "Piston Charge", "default_key": " "},
+		{"action": "quake", "label": "Anvil Quake", "default_key": "e"},
+	],
 }
 
 const GAME_TOUCH_DEFS: Dictionary = {
@@ -73,6 +89,18 @@ const GAME_TOUCH_DEFS: Dictionary = {
 		{"id": "aimStick", "label": "Fire Cannons", "x_pct": 0.87, "y_pct": 0.72, "scale": 1.0},
 		{"id": "boost", "label": "Afterburner", "x_pct": 0.74, "y_pct": 0.54, "scale": 0.98},
 		{"id": "nova", "label": "Aether Nova", "x_pct": 0.72, "y_pct": 0.78, "scale": 1.0},
+	],
+	"abyssal-vault": [
+		{"id": "moveStick", "label": "Dive Stick", "x_pct": 0.13, "y_pct": 0.72, "scale": 1.0},
+		{"id": "aimStick", "label": "Harpoon Fire", "x_pct": 0.87, "y_pct": 0.72, "scale": 1.0},
+		{"id": "jet", "label": "Hydro-Jet", "x_pct": 0.74, "y_pct": 0.54, "scale": 0.98},
+		{"id": "sonar", "label": "Sonar Pulse", "x_pct": 0.72, "y_pct": 0.78, "scale": 1.0},
+	],
+	"cinder-rail": [
+		{"id": "moveStick", "label": "Mech Stick", "x_pct": 0.13, "y_pct": 0.72, "scale": 1.0},
+		{"id": "aimStick", "label": "Slag Cannon", "x_pct": 0.87, "y_pct": 0.72, "scale": 1.0},
+		{"id": "charge", "label": "Piston Dash", "x_pct": 0.74, "y_pct": 0.54, "scale": 0.98},
+		{"id": "quake", "label": "Anvil Quake", "x_pct": 0.72, "y_pct": 0.78, "scale": 1.0},
 	],
 }
 

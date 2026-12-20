@@ -55,8 +55,8 @@ func _fit_to_viewport() -> void:
 func _refresh() -> void:
 	for c in _tabs_row.get_children():
 		c.queue_free()
-	var short_titles := {"runeslinger": "Runeslinger", "aether-clock": "Aether-Clock", "chrono-siege": "Chrono-Siege", "sky-forge": "Sky-Forge", "gauntlet": "★ Gauntlet (All 4)"}
-	for gid in ["runeslinger", "aether-clock", "chrono-siege", "sky-forge", "gauntlet"]:
+	var short_titles := {"runeslinger": "Runeslinger", "aether-clock": "Aether-Clock", "chrono-siege": "Chrono-Siege", "sky-forge": "Sky-Forge", "abyssal-vault": "Abyssal Vault", "cinder-rail": "Cinder-Rail", "gauntlet": "★ Gauntlet (All 6)"}
+	for gid in ["runeslinger", "aether-clock", "chrono-siege", "sky-forge", "abyssal-vault", "cinder-rail", "gauntlet"]:
 		var btn := AetherTheme.make_button(short_titles[gid], "chip_active" if active_game == gid else "chip", "sm")
 		var gc: String = gid
 		btn.pressed.connect(func() -> void:

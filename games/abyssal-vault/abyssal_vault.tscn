@@ -1,0 +1,6 @@
+[gd_scene format=3 uid="uid://uygrm1de7n3x"]
+
+[ext_resource type="Script" uid="uid://cs78sy8unra2r" path="res://games/abyssal-vault/abyssal_vault.gd" id="1_cxv4j"]
+
+[node name="AbyssalVault" type="Node2D" unique_id=1231550960]
+script = ExtResource("1_cxv4j")

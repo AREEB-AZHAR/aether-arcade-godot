@@ -99,6 +99,18 @@ func _get_action_buttons() -> Array[Dictionary]:
 				{"id": "boost", "label": "BOOST", "pos": _placement_pos("boost"), "r": 33.0 * _placement_scale("boost"), "color": Color("#38bdf8"), "primary": false},
 				{"id": "nova", "label": "NOVA", "pos": _placement_pos("nova"), "r": 33.0 * _placement_scale("nova"), "color": Color("#c084fc"), "primary": false},
 			]
+		"abyssal-vault":
+			return [
+				{"id": "shoot", "label": "FIRE", "pos": _placement_pos("aimStick"), "r": 43.0 * _placement_scale("aimStick"), "color": Color("#14b8a6"), "primary": true},
+				{"id": "jet", "label": "JET", "pos": _placement_pos("jet"), "r": 33.0 * _placement_scale("jet"), "color": Color("#38bdf8"), "primary": false},
+				{"id": "sonar", "label": "SONAR", "pos": _placement_pos("sonar"), "r": 33.0 * _placement_scale("sonar"), "color": Color("#a855f7"), "primary": false},
+			]
+		"cinder-rail":
+			return [
+				{"id": "shoot", "label": "FIRE", "pos": _placement_pos("aimStick"), "r": 43.0 * _placement_scale("aimStick"), "color": Color("#f97316"), "primary": true},
+				{"id": "charge", "label": "DASH", "pos": _placement_pos("charge"), "r": 33.0 * _placement_scale("charge"), "color": Color("#fbbf24"), "primary": false},
+				{"id": "quake", "label": "QUAKE", "pos": _placement_pos("quake"), "r": 33.0 * _placement_scale("quake"), "color": Color("#ef4444"), "primary": false},
+			]
 		_: # runeslinger
 			return [
 				{"id": "shoot", "label": "CAST", "pos": _placement_pos("aimStick"), "r": 43.0 * _placement_scale("aimStick"), "color": Color("#38bdf8"), "primary": true},

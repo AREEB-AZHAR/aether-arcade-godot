@@ -151,6 +151,34 @@ func _load_world_art() -> void:
 					var tile_img := atlas_img.get_region(Rect2i(col * TILE_SIZE, row * TILE_SIZE, TILE_SIZE, TILE_SIZE))
 					var key := "%s:%d:%d" % [theme_name, col, row]
 					tile_cache[key] = ImageTexture.create_from_image(tile_img)
+	for extra_theme in ["skyforge", "abyssal", "cinder"]:
+		var f_tex := load("res://assets/art/bg_%s_far.png" % extra_theme) as Texture2D
+		var m_tex := load("res://assets/art/bg_%s_mid.png" % extra_theme) as Texture2D
+		var n_tex := load("res://assets/art/bg_%s_near.png" % extra_theme) as Texture2D
+		parallax_textures[extra_theme] = [f_tex, m_tex, n_tex]
+
+func draw_parallax_backdrop(ci: CanvasItem, view_size: Vector2, cam_x: float, cam_y: float, theme_key: String, now_sec: float, fallback_col: Color) -> void:
+	ci.draw_rect(Rect2(Vector2.ZERO, view_size), fallback_col)
+	var layers_arr: Array = parallax_textures.get(theme_key, [])
+	if layers_arr.is_empty():
+		return
+	var max_l := SettingsStore.get_parallax_layer_count()
+	var pfac := SettingsStore.get_parallax_factor()
+	var depths := [0.06, 0.16, 0.30]
+	var drifts := [6.0, 14.0, 26.0]
+	var count := 1 if max_l <= 0 else mini(max_l, layers_arr.size())
+	for i in range(count):
+		var tex: Texture2D = layers_arr[i] as Texture2D
+		if tex == null:
+			continue
+		var d: float = float(depths[i]) * pfac
+		var drift: float = float(drifts[i]) * pfac * now_sec
+		var tw := maxf(view_size.x, 640.0)
+		var th := view_size.y
+		var ox := -fposmod(cam_x * d + drift, tw)
+		var oy := clampf(-cam_y * d * 0.25, -36.0, 36.0)
+		ci.draw_texture_rect(tex, Rect2(ox, oy, tw, th), false)
+		ci.draw_texture_rect(tex, Rect2(ox + tw, oy, tw, th), false)
 
 func get_tile_tex(atlas_key: String, col: int, row: int) -> Texture2D:
 	return tile_cache.get("%s:%d:%d" % [atlas_key, col, row], null) as Texture2D

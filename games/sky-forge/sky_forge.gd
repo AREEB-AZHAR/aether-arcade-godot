@@ -15,6 +15,9 @@ const MAX_BULLET_RANGE: float = 760.0
 
 var gauntlet_mode: bool = false
 var auto_start: bool = false
+var _portal_active: bool = false
+var _portal_pos: Vector2 = Vector2.ZERO
+var _portal_entered_flag: bool = false
 
 var _cam := AetherCamera.new(720.0)
 var _fx := ParticleSystem.new()
@@ -353,6 +356,13 @@ func _step(dt: float) -> void:
 	_update_bullets(dt, tight)
 	_update_enemy_orbs(dt)
 	_update_enemies(dt)
+	if _portal_active and not _portal_entered_flag:
+		if Vector2(float(_player["x"]) - _portal_pos.x, float(_player["y"]) - _portal_pos.y).length() <= 52.0:
+			_portal_entered_flag = true
+			_over = true
+			_pulse.trigger(Color("#14b8a6"), 0.45, 0.35)
+			portal_entered.emit(maxi(3000, int(roundf(_run_elapsed * 1000.0))))
+			return
 	_combo.update(dt)
 	_pulse.update(dt)
 	_fx.update(dt)
@@ -491,11 +501,17 @@ func _damage_enemy(e: Dictionary, dmg: float) -> void:
 				_pulse.trigger(Color("#f43f5e"), 0.34, 0.30)
 				_fx.spawn_text(float(_player["x"]), float(_player["y"]) - 48.0, "DREADNOUGHT SHIELDS SHATTERED!", Color("#fde047"), 1.3)
 		elif etype == "boss":
-			_over = true; _victory_slow_mo = true
-			_slow_mo_timer = 2.4; _slow_mo_scale = 0.2
 			_enemy_orbs.clear()
 			_fx.spawn_ring(ex, ey, 240.0, Color("#f43f5e"), 0.65, 6.0)
 			_fx.spawn_ring(ex, ey, 165.0, Color("#fde047"), 0.55, 5.0)
+			if gauntlet_mode:
+				_portal_active = true
+				_portal_entered_flag = false
+				_portal_pos = Vector2(ex, ey)
+				_fx.spawn_text(ex, ey - 54.0, "DREADNOUGHT FALLEN — ENTER ABYSSAL RIFT!", Color("#5eead4"), 1.3)
+				return
+			_over = true; _victory_slow_mo = true
+			_slow_mo_timer = 2.4; _slow_mo_scale = 0.2
 			_fx.spawn_text(ex, ey - 50.0, "AETHER DREADNOUGHT DESTROYED!", Color("#fde047"), 1.35)
 			victory_triggered.emit(maxi(3000, int(roundf(_run_elapsed * 1000.0))), "3 Escort Frigates & Aether Dreadnought shattered")
 
@@ -647,19 +663,7 @@ class _BgDraw extends Control:
 	func _init(g) -> void:
 		game = g; mouse_filter = Control.MOUSE_FILTER_IGNORE
 	func _draw() -> void:
-		draw_rect(Rect2(Vector2.ZERO, size), Color("#0b0818"))
-		draw_circle(Vector2(size.x * 0.78, size.y * 0.24), minf(size.x, size.y) * 0.42, Color(0.96, 0.25, 0.37, 0.08))
-		draw_circle(Vector2(size.x * 0.22, size.y * 0.72), minf(size.x, size.y) * 0.38, Color(0.75, 0.52, 0.99, 0.07))
-		var layers := SettingsStore.get_parallax_layer_count()
-		if layers <= 0:
-			return
-		var pfac := SettingsStore.get_parallax_factor()
-		var cx: float = game._cam.x; var cy: float = game._cam.y; var t: float = game._now_sec
-		for cl in game._clouds:
-			var d := float(cl["depth"])
-			var sx := fposmod(float(cl["x"]) - cx * d * pfac - t * float(cl["spd"]), size.x + 360.0) - 180.0
-			var sy := fposmod(float(cl["y"]) - cy * d * pfac, size.y + 200.0) - 100.0
-			draw_rect(Rect2(sx, sy, float(cl["w"]), float(cl["h"])), Color(0.58, 0.48, 0.78, float(cl["alpha"])))
+		SpriteAtlas.draw_parallax_backdrop(self, size, game._cam.x, game._cam.y, "skyforge", game._now_sec, Color("#0b0818"))
 
 class _WorldDraw extends Node2D:
 	var game
@@ -744,6 +748,8 @@ class _WorldDraw extends Node2D:
 			draw_circle(op, orad, oc)
 			draw_circle(op, orad * 0.45, Color.WHITE)
 
+		if game._portal_active:
+			CombatJuice.draw_rift_portal(self, game._portal_pos, now, "✦ PORTAL: ABYSSAL VAULT ✦", Color("#14b8a6"))
 		game._fx.render(self, bounds)
 
 class _OverlayDraw extends Control:
