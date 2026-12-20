@@ -35,6 +35,13 @@ func _fit_to_viewport() -> void:
 		card.custom_minimum_size.x = minf(640.0, maxf(360.0, vp.x - 40.0))
 	if scroll != null:
 		scroll.custom_minimum_size = Vector2(minf(588.0, maxf(308.0, vp.x - 92.0)), clampf(vp.y - 165.0, 210.0, 500.0))
+		scroll.scroll_deadzone = 14
+		scroll.follow_focus = false
+		var sm := scroll.get_node_or_null("ScrollMargin") as Control
+		if sm != null:
+			sm.mouse_filter = Control.MOUSE_FILTER_PASS
+	if _card_vb != null:
+		_card_vb.mouse_filter = Control.MOUSE_FILTER_PASS
 
 func _section() -> PanelContainer:
 	var p := PanelContainer.new()
@@ -247,6 +254,15 @@ func _rebuild_content() -> void:
 		kvb.add_child(kfoot)
 		s_kb.add_child(kvb)
 		_card_vb.add_child(s_kb)
+	_set_touch_pass(_card_vb)
+
+func _set_touch_pass(node: Node) -> void:
+	if node is Control:
+		var ctrl := node as Control
+		if ctrl.mouse_filter == Control.MOUSE_FILTER_STOP:
+			ctrl.mouse_filter = Control.MOUSE_FILTER_PASS
+	for ch in node.get_children():
+		_set_touch_pass(ch)
 
 func _open_touch_layout_editor() -> void:
 	var ed := TouchLayoutEditor.new()

@@ -10,6 +10,7 @@ signal launch_game(game_id: String)
 signal launch_gauntlet
 
 var _active_genre: String = "ALL"
+var _cards_scroll: ScrollContainer = null
 
 @onready var _brand: HBoxContainer = %Brand
 @onready var _lb_btn: Button = %LeaderboardButton
@@ -63,9 +64,12 @@ func _mount_gauntlet_banner() -> void:
 
 func _fit_to_viewport() -> void:
 	var vp := get_viewport().get_visible_rect().size
+	var target_w := minf(920.0, maxf(540.0, vp.x - 40.0))
 	var mc := get_node_or_null("ContentCenter/MainCol") as VBoxContainer
 	if mc != null:
-		mc.custom_minimum_size.x = minf(860.0, maxf(680.0, vp.x - 40.0))
+		mc.custom_minimum_size.x = target_w
+	if _cards_scroll != null:
+		_cards_scroll.custom_minimum_size = Vector2(target_w, 268.0)
 
 func _rebuild_chips() -> void:
 	for c in _chips_row.get_children():
@@ -84,19 +88,35 @@ func _rebuild_chips() -> void:
 func _rebuild_cards() -> void:
 	for c in _grid.get_children():
 		c.queue_free()
+	var vp := get_viewport().get_visible_rect().size
+	var target_w := minf(920.0, maxf(540.0, vp.x - 40.0))
 	var sc := ScrollContainer.new()
+	_cards_scroll = sc
 	sc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 	sc.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	sc.custom_minimum_size = Vector2(0, 266)
+	sc.scroll_deadzone = 14
+	sc.follow_focus = false
+	sc.custom_minimum_size = Vector2(target_w, 268.0)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 12)
+	row.mouse_filter = Control.MOUSE_FILTER_PASS
 	for g in GameRegistry.GAMES:
 		if _active_genre != "ALL" and str(g["genre"]) != _active_genre:
 			continue
-		row.add_child(_make_card(g))
+		var card := _make_card(g)
+		_set_touch_pass(card)
+		row.add_child(card)
 	sc.add_child(row)
 	_grid.add_child(sc)
+
+func _set_touch_pass(node: Node) -> void:
+	if node is Control:
+		var ctrl := node as Control
+		if ctrl.mouse_filter == Control.MOUSE_FILTER_STOP:
+			ctrl.mouse_filter = Control.MOUSE_FILTER_PASS
+	for ch in node.get_children():
+		_set_touch_pass(ch)
 
 func _make_card(g: Dictionary) -> Control:
 	var gid: String = str(g["id"])
