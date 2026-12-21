@@ -52,16 +52,16 @@ func _ready() -> void:
 	SettingsStore.settings_changed.connect(_sync_fps_visibility)
 
 func _mount_gauntlet_pill() -> void:
-	var wrap := CenterContainer.new()
-	wrap.set_anchors_preset(Control.PRESET_TOP_WIDE)
-	wrap.offset_top = 48
-	wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var pill_wrap := CenterContainer.new()
+	pill_wrap.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	pill_wrap.offset_top = 48
+	pill_wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_gauntlet_pill = PanelContainer.new()
 	_gauntlet_pill.add_theme_stylebox_override("panel", AetherTheme.box(Color(7.0/255.0, 10.0/255.0, 22.0/255.0, 0.88), AetherTheme.GOLD, 1, 999, 14, 4))
 	_gauntlet_lbl = AetherTheme.make_label("GAUNTLET 1/4 • 0.00s", 11, AetherTheme.GOLD, "black", HORIZONTAL_ALIGNMENT_CENTER)
 	_gauntlet_pill.add_child(_gauntlet_lbl)
-	wrap.add_child(_gauntlet_pill)
-	_ui_layer.add_child(wrap)
+	pill_wrap.add_child(_gauntlet_pill)
+	_ui_layer.add_child(pill_wrap)
 
 func _mount_touch_controls() -> void:
 	_touch_controls = TouchControls.new()
@@ -204,7 +204,9 @@ func _on_realm_victory(elapsed_ms: int, subtitle: String) -> void:
 		var short_tag: String = str({"runeslinger": "RS", "aether-clock": "AC", "chrono-siege": "CS", "sky-forge": "SF"}.get(game_id, game_id))
 		_gauntlet_splits.append("%s %s" % [short_tag, LeaderboardService.format_duration_ms(elapsed_ms)])
 		final_sub = "4-Realm Gauntlet Cleared! (" + " • ".join(_gauntlet_splits) + ")"
-	SaveStore.record_result(target_id, true, LeaderboardService.format_duration_ms(final_ms), float(final_ms), true)
+	var is_wave := LeaderboardService.is_wave_game(target_id)
+	var record_label := LeaderboardService.format_wave(final_ms) if is_wave else LeaderboardService.format_duration_ms(final_ms)
+	SaveStore.record_result(target_id, true, record_label, float(final_ms), not is_wave)
 	var packed := load("res://ui/victory_overlay.tscn") as PackedScene
 	var vo := packed.instantiate() as VictoryOverlay
 	vo.game_id = target_id

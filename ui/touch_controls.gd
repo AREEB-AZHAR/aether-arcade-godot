@@ -111,6 +111,16 @@ func _get_action_buttons() -> Array[Dictionary]:
 				{"id": "charge", "label": "DASH", "pos": _placement_pos("charge"), "r": 33.0 * _placement_scale("charge"), "color": Color("#fbbf24"), "primary": false},
 				{"id": "quake", "label": "QUAKE", "pos": _placement_pos("quake"), "r": 33.0 * _placement_scale("quake"), "color": Color("#ef4444"), "primary": false},
 			]
+		"rift-blade":
+			return [
+				{"id": "shoot", "label": "SLASH", "pos": _placement_pos("aimStick"), "r": 45.0 * _placement_scale("aimStick"), "color": Color("#ec4899"), "primary": true},
+				{"id": "parry", "label": "PARRY", "pos": _placement_pos("parry"), "r": 36.0 * _placement_scale("parry"), "color": Color("#fbbf24"), "primary": false},
+				{"id": "step", "label": "STEP", "pos": _placement_pos("step"), "r": 31.0 * _placement_scale("step"), "color": Color("#a855f7"), "primary": false},
+			]
+		"astral-survivor":
+			return [
+				{"id": "dash", "label": "DASH", "pos": _placement_pos("dash"), "r": 44.0 * _placement_scale("dash"), "color": Color("#eab308"), "primary": false},
+			]
 		_: # runeslinger
 			return [
 				{"id": "shoot", "label": "CAST", "pos": _placement_pos("aimStick"), "r": 43.0 * _placement_scale("aimStick"), "color": Color("#38bdf8"), "primary": true},

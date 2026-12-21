@@ -48,15 +48,23 @@ func _fit_to_viewport() -> void:
 	var mc := get_node_or_null("ContentCenter/MainCol") as VBoxContainer
 	var tc := get_node_or_null("ContentCenter/MainCol/TableCard") as PanelContainer
 	if mc != null:
-		mc.custom_minimum_size.x = minf(960.0, maxf(680.0, vp.x - 48.0))
+		mc.custom_minimum_size.x = maxf(280.0, minf(960.0, vp.x - 32.0))
 	if tc != null:
-		tc.custom_minimum_size.y = clampf(vp.y - 255.0, 190.0, 380.0)
+		tc.custom_minimum_size.y = clampf(vp.y - 255.0, 180.0, 380.0)
 
 func _refresh() -> void:
 	for c in _tabs_row.get_children():
 		c.queue_free()
-	var short_titles := {"runeslinger": "Runeslinger", "aether-clock": "Aether-Clock", "chrono-siege": "Chrono-Siege", "sky-forge": "Sky-Forge", "abyssal-vault": "Abyssal Vault", "cinder-rail": "Cinder-Rail", "gauntlet": "★ Gauntlet (All 6)"}
-	for gid in ["runeslinger", "aether-clock", "chrono-siege", "sky-forge", "abyssal-vault", "cinder-rail", "gauntlet"]:
+	var sc_tabs := ScrollContainer.new()
+	sc_tabs.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sc_tabs.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	sc_tabs.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	sc_tabs.scroll_deadzone = 12
+	sc_tabs.custom_minimum_size = Vector2(maxf(260.0, minf(920.0, get_viewport().get_visible_rect().size.x - 48.0)), 40.0)
+	var trow := HBoxContainer.new()
+	trow.add_theme_constant_override("separation", 6)
+	var short_titles := {"runeslinger": "Runeslinger", "aether-clock": "Aether-Clock", "chrono-siege": "Chrono-Siege", "sky-forge": "Sky-Forge", "abyssal-vault": "Abyssal Vault", "cinder-rail": "Cinder-Rail", "rift-blade": "Rift-Blade", "astral-survivor": "Astral Survivor", "gauntlet": "★ Gauntlet (All 6)"}
+	for gid in ["runeslinger", "aether-clock", "chrono-siege", "sky-forge", "abyssal-vault", "cinder-rail", "rift-blade", "astral-survivor", "gauntlet"]:
 		var btn := AetherTheme.make_button(short_titles[gid], "chip_active" if active_game == gid else "chip", "sm")
 		var gc: String = gid
 		btn.pressed.connect(func() -> void:
@@ -64,8 +72,11 @@ func _refresh() -> void:
 			LeaderboardService.refresh_leaderboard_cloud(active_game)
 			_refresh()
 		)
-		_tabs_row.add_child(btn)
+		trow.add_child(btn)
+	sc_tabs.add_child(trow)
+	_tabs_row.add_child(sc_tabs)
 
+	var wave_mode := LeaderboardService.is_wave_game(active_game)
 	var meta := GameRegistry.find_game_by_id(active_game)
 	var accent: Color = meta.get("accent_color", AetherTheme.CYAN)
 	var snap := LeaderboardService.fetch_leaderboard(active_game, 50)
@@ -76,7 +87,7 @@ func _refresh() -> void:
 	_summary_best.add_theme_color_override("font_color", accent)
 	if snap["my_entry"] != null:
 		var me: Dictionary = snap["my_entry"]
-		_summary_best.text = LeaderboardService.format_duration_ms(int(me["best_time_ms"]))
+		_summary_best.text = LeaderboardService.format_score(active_game, me)
 		_summary_wins.text = str(int(me["runs_completed"]))
 	else:
 		_summary_best.text = "—"
@@ -112,7 +123,7 @@ func _refresh() -> void:
 	h1.custom_minimum_size = Vector2(72, 0)
 	var h2 := AetherTheme.make_label("GAME ID", 10, AetherTheme.TEXT_MUTED, "extrabold")
 	h2.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var h3 := AetherTheme.make_label("BEST TIME", 10, AetherTheme.TEXT_MUTED, "extrabold", HORIZONTAL_ALIGNMENT_RIGHT)
+	var h3 := AetherTheme.make_label("BEST WAVE" if wave_mode else "BEST TIME", 10, AetherTheme.TEXT_MUTED, "extrabold", HORIZONTAL_ALIGNMENT_RIGHT)
 	h3.custom_minimum_size = Vector2(120, 0)
 	var h4 := AetherTheme.make_label("WINS", 10, AetherTheme.TEXT_MUTED, "extrabold", HORIZONTAL_ALIGNMENT_RIGHT)
 	h4.custom_minimum_size = Vector2(68, 0)
@@ -144,7 +155,7 @@ func _refresh() -> void:
 			n_box.add_child(you_p)
 		rl.add_child(n_box)
 
-		var t_lbl := AetherTheme.make_label(LeaderboardService.format_duration_ms(int(e["best_time_ms"])), 13, accent, "black", HORIZONTAL_ALIGNMENT_RIGHT)
+		var t_lbl := AetherTheme.make_label(LeaderboardService.format_score(active_game, e), 13, accent, "black", HORIZONTAL_ALIGNMENT_RIGHT)
 		t_lbl.custom_minimum_size = Vector2(120, 0)
 		rl.add_child(t_lbl)
 

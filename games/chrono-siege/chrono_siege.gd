@@ -281,8 +281,8 @@ func _seed_world() -> void:
 			for w in _walls:
 				if w.grow(18.0).has_point(Vector2(px, py)): ok = false; break
 		if ok:
-			for tr in _trees:
-				if Vector2(px - float(tr["x"]), py - float(tr["y"])).length() < float(tr["r"]) + 12.0: ok = false; break
+			for tree_e in _trees:
+				if Vector2(px - float(tree_e["x"]), py - float(tree_e["y"])).length() < float(tree_e["r"]) + 12.0: ok = false; break
 		if ok:
 			_props.append({"x": px, "y": py, "kind": "rubble" if i % 4 == 0 else "fern"})
 
@@ -435,7 +435,7 @@ var _radar_frame_tick: int = 0
 var _hud_bolt_state: String = ""
 var _hud_op_mask: int = -1
 
-func _process(delta: float) -> void:
+func _process(_delta: float) -> void:
 	var now_ms := Time.get_ticks_msec()
 	if _last_wall_msec == 0:
 		_last_wall_msec = now_ms
@@ -564,8 +564,8 @@ func _update_bolt(dt: float, tight: Rect2) -> void:
 					y2 = lerpf(y1, y2, t) - float(_bolt["vy"]) * dt * 0.04
 					should_pin = true; break
 			if not should_pin:
-				for tr in _tree_trunks:
-					if AetherPhysics.dist_to_segment(float(tr["x"]), float(tr["y"]), x1, y1, x2, y2) < float(tr["r"]) + 3.0:
+				for trunk in _tree_trunks:
+					if AetherPhysics.dist_to_segment(float(trunk["x"]), float(trunk["y"]), x1, y1, x2, y2) < float(trunk["r"]) + 3.0:
 						should_pin = true; break
 		_bolt["x"] = x2; _bolt["y"] = y2
 		_check_bolt_hits(x1, y1, x2, y2, 45.0, false)
@@ -689,15 +689,15 @@ func _update_explosions(dt: float, _tight: Rect2) -> void:
 func _update_traps(dt: float) -> void:
 	var i := _traps.size() - 1
 	while i >= 0:
-		var tr := _traps[i]
-		tr["armed"] = maxf(0.0, float(tr["armed"]) - dt)
-		if float(tr["armed"]) <= 0.0:
+		var trap_e := _traps[i]
+		trap_e["armed"] = maxf(0.0, float(trap_e["armed"]) - dt)
+		if float(trap_e["armed"]) <= 0.0:
 			var hit := false
 			for e in _enemies.duplicate():
-				if Vector2(float(e["x"]) - float(tr["x"]), float(e["y"]) - float(tr["y"])).length() < float(e["r"]) + 22.0:
+				if Vector2(float(e["x"]) - float(trap_e["x"]), float(e["y"]) - float(trap_e["y"])).length() < float(e["r"]) + 22.0:
 					_damage_enemy(e, roundf(75.0 * _combo.get_damage_mult()), Color("#34d399"), 0.0, 0.0)
-					_fx.spawn_ring(float(tr["x"]), float(tr["y"]), 55.0, Color("#34d399"), 0.30, 4.0)
-					_fx.spawn_burst(float(tr["x"]), float(tr["y"]), Color("#34d399"), 18, 200.0)
+					_fx.spawn_ring(float(trap_e["x"]), float(trap_e["y"]), 55.0, Color("#34d399"), 0.30, 4.0)
+					_fx.spawn_burst(float(trap_e["x"]), float(trap_e["y"]), Color("#34d399"), 18, 200.0)
 					hit = true; break
 			if hit:
 				_traps.remove_at(i)
@@ -898,8 +898,8 @@ func _update_boulders(dt: float) -> void:
 		for w in _walls:
 			if AetherPhysics.segment_intersects_rect(px, py, nx, ny, w): hit_w = true; break
 		if not hit_w:
-			for tr in _tree_trunks:
-				if Vector2(nx - float(tr["x"]), ny - float(tr["y"])).length() < float(tr["r"]) + 9.0: hit_w = true; break
+			for trunk in _tree_trunks:
+				if Vector2(nx - float(trunk["x"]), ny - float(trunk["y"])).length() < float(trunk["r"]) + 9.0: hit_w = true; break
 		if hit_w:
 			_fx.spawn_burst(nx, ny, Color("#fb923c"), 6, 120.0); _boulders.remove_at(i); i -= 1; continue
 		if Vector2(nx - float(_player["x"]), ny - float(_player["y"])).length() < 25.0:
@@ -1104,16 +1104,16 @@ class _WorldDraw extends Node2D:
 			SpriteAtlas.draw_tiled_wall(self, "siege", w, Vector2i(0, 0), Vector2i(1, 0), 32.0)
 			draw_rect(w, Color(15.0/255.0, 23.0/255.0, 42.0/255.0, 0.85), false, 2.0)
 		for tw in game._towers:
-			var tr := Rect2(float(tw["x"]), float(tw["y"]), float(tw["s"]), float(tw["s"]))
-			SpriteAtlas.draw_tile(self, "siege", 2, 0, tr)
-			draw_rect(tr, Color(15.0/255.0, 23.0/255.0, 42.0/255.0, 0.78), false, 1.5)
+			var tw_rect := Rect2(float(tw["x"]), float(tw["y"]), float(tw["s"]), float(tw["s"]))
+			SpriteAtlas.draw_tile(self, "siege", 2, 0, tw_rect)
+			draw_rect(tw_rect, Color(15.0/255.0, 23.0/255.0, 42.0/255.0, 0.78), false, 1.5)
 
 		# 5. Spike Traps, Braziers, Barrels, Crates, Banners
-		for tr in game._traps:
-			var armed := float(tr["armed"]) <= 0.0
-			draw_circle(Vector2(float(tr["x"]), float(tr["y"])), 22.0, Color(52.0/255.0, 211.0/255.0, 153.0/255.0, 0.18) if armed else Color(100.0/255.0, 116.0/255.0, 139.0/255.0, 0.16))
-			draw_arc(Vector2(float(tr["x"]), float(tr["y"])), 22.0, 0.0, TAU, 24, Color("#34d399") if armed else Color("#64748b"), 2.0)
-			SpriteAtlas.draw_tile(self, "siege", 4, 1, Rect2(float(tr["x"]) - 20.0, float(tr["y"]) - 20.0, 40.0, 40.0))
+		for trap_d in game._traps:
+			var armed := float(trap_d["armed"]) <= 0.0
+			draw_circle(Vector2(float(trap_d["x"]), float(trap_d["y"])), 22.0, Color(52.0/255.0, 211.0/255.0, 153.0/255.0, 0.18) if armed else Color(100.0/255.0, 116.0/255.0, 139.0/255.0, 0.16))
+			draw_arc(Vector2(float(trap_d["x"]), float(trap_d["y"])), 22.0, 0.0, TAU, 24, Color("#34d399") if armed else Color("#64748b"), 2.0)
+			SpriteAtlas.draw_tile(self, "siege", 4, 1, Rect2(float(trap_d["x"]) - 20.0, float(trap_d["y"]) - 20.0, 40.0, 40.0))
 		for i in range(game._braziers.size()):
 			var br: Dictionary = game._braziers[i]
 			var freed := bool(game._outposts[int(br["op"])]["liberated"])
@@ -1204,13 +1204,13 @@ class _WorldDraw extends Node2D:
 			draw_circle(bp + Vector2(-2, -2), 3.8, Color("#fef08a"))
 
 		# 10. Overhead Forest Canopies
-		for tr in game._trees:
-			var tx := float(tr["x"]); var ty := float(tr["y"]); var r := float(tr["r"])
+		for tree_d in game._trees:
+			var tx := float(tree_d["x"]); var ty := float(tree_d["y"]); var r := float(tree_d["r"])
 			if not bounds.has_point(Vector2(tx, ty)): continue
 			var sway := sin(now * 1.4 + tx * 0.01) * 1.5
-			SpriteRenderer.draw_drop_shadow(self, tx + 2.0, ty + float(tr["trunk_r"]) * 0.55, r * 0.78, r * 0.42)
+			SpriteRenderer.draw_drop_shadow(self, tx + 2.0, ty + float(tree_d["trunk_r"]) * 0.55, r * 0.78, r * 0.42)
 			var ds := roundf(r * 2.35)
-			SpriteAtlas.draw_tile(self, "siege", 6 if int(tr["variant"]) == 1 else 5, 0, Rect2(tx - ds * 0.5 + sway, ty - ds * 0.64, ds, ds))
+			SpriteAtlas.draw_tile(self, "siege", 6 if int(tree_d["variant"]) == 1 else 5, 0, Rect2(tx - ds * 0.5 + sway, ty - ds * 0.64, ds, ds))
 
 		# 11. Outpost Nameplate Banners
 		for op in game._outposts:

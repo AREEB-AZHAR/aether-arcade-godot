@@ -82,7 +82,7 @@ static func draw_clockwork_gear(ci: CanvasItem, cx: float, cy: float, r: float, 
 	ci.draw_polyline(closed, stroke_col, lw)
 	ci.draw_arc(Vector2.ZERO, r * 0.56, 0.0, TAU, 36, stroke_col, lw)
 	ci.draw_arc(Vector2.ZERO, r * 0.22, 0.0, TAU, 24, stroke_col, lw)
-	var spokes := mini(6, maxi(4, teeth / 2))
+	var spokes := mini(6, maxi(4, int(floor(float(teeth) / 2.0))))
 	for i in range(spokes):
 		var a := float(i) * TAU / float(spokes)
 		ci.draw_line(Vector2(cos(a), sin(a)) * (r * 0.22), Vector2(cos(a), sin(a)) * (r * 0.56), stroke_col, lw)

@@ -61,7 +61,7 @@ func _build_toolbar() -> void:
 	var r1 := HBoxContainer.new()
 	r1.alignment = BoxContainer.ALIGNMENT_CENTER
 	r1.add_theme_constant_override("separation", 10)
-	var gnames := {"runeslinger": "Runeslinger", "aether-clock": "Aether-Clock", "chrono-siege": "Chrono-Siege", "sky-forge": "Sky-Forge", "abyssal-vault": "Abyssal Vault", "cinder-rail": "Cinder-Rail"}
+	var gnames := {"runeslinger": "Runeslinger", "aether-clock": "Aether-Clock", "chrono-siege": "Chrono-Siege", "sky-forge": "Sky-Forge", "abyssal-vault": "Abyssal Vault", "cinder-rail": "Cinder-Rail", "rift-blade": "Rift-Blade", "astral-survivor": "Astral Survivor"}
 	r1.add_child(AetherTheme.make_label("CUSTOMIZE TOUCH LAYOUT — %s" % str(gnames.get(game_id, game_id)).to_upper(), 12, AetherTheme.GOLD, "extrabold"))
 	vb.add_child(r1)
 
@@ -132,7 +132,7 @@ func _base_radius(cid: String) -> float:
 	match cid:
 		"moveStick": return 54.0
 		"aimStick": return 43.0
-		"jump", "dash", "boost", "nova", "jet", "sonar", "charge", "quake": return 34.0
+		"jump", "dash", "boost", "nova", "jet", "sonar", "charge", "quake", "parry", "step": return 34.0
 		"yank", "roll", "slash": return 31.0
 		"trap": return 27.0
 		"rewind": return 22.0
@@ -147,6 +147,8 @@ func _control_color(cid: String) -> Color:
 		"slash", "nova", "sonar": return Color("#c084fc")
 		"charge": return Color("#fbbf24")
 		"quake": return Color("#f97316")
+		"parry": return Color("#fbbf24")
+		"step": return Color("#a855f7")
 		"yank": return Color("#fbbf24")
 		"trap": return Color("#2dd4bf")
 		"rewind": return Color("#fb7185")

@@ -1,0 +1,6 @@
+[gd_scene format=3 uid="uid://dmmmhter610ri"]
+
+[ext_resource type="Script" uid="uid://dcm53p2hecu41" path="res://games/rift-blade/rift_blade.gd" id="1_v4qs5"]
+
+[node name="RiftBlade" type="Node2D" unique_id=1189689242]
+script = ExtResource("1_v4qs5")

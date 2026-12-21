@@ -58,6 +58,21 @@ const GAME_KEYBIND_DEFS: Dictionary = {
 		{"action": "charge", "label": "Piston Charge", "default_key": " "},
 		{"action": "quake", "label": "Anvil Quake", "default_key": "e"},
 	],
+	"rift-blade": [
+		{"action": "moveUp", "label": "Move Up", "default_key": "w"},
+		{"action": "moveDown", "label": "Move Down", "default_key": "s"},
+		{"action": "moveLeft", "label": "Move Left", "default_key": "a"},
+		{"action": "moveRight", "label": "Move Right", "default_key": "d"},
+		{"action": "step", "label": "Shadow Step", "default_key": " "},
+		{"action": "parry", "label": "Katana Parry", "default_key": "e"},
+	],
+	"astral-survivor": [
+		{"action": "moveUp", "label": "Move Up", "default_key": "w"},
+		{"action": "moveDown", "label": "Move Down", "default_key": "s"},
+		{"action": "moveLeft", "label": "Move Left", "default_key": "a"},
+		{"action": "moveRight", "label": "Move Right", "default_key": "d"},
+		{"action": "dash", "label": "Astral Dash", "default_key": " "},
+	],
 }
 
 const GAME_TOUCH_DEFS: Dictionary = {
@@ -101,6 +116,16 @@ const GAME_TOUCH_DEFS: Dictionary = {
 		{"id": "aimStick", "label": "Slag Cannon", "x_pct": 0.87, "y_pct": 0.72, "scale": 1.0},
 		{"id": "charge", "label": "Piston Dash", "x_pct": 0.74, "y_pct": 0.54, "scale": 0.98},
 		{"id": "quake", "label": "Anvil Quake", "x_pct": 0.72, "y_pct": 0.78, "scale": 1.0},
+	],
+	"rift-blade": [
+		{"id": "moveStick", "label": "Move Stick", "x_pct": 0.13, "y_pct": 0.72, "scale": 1.0},
+		{"id": "aimStick", "label": "Blink-Slash", "x_pct": 0.87, "y_pct": 0.72, "scale": 1.04},
+		{"id": "parry", "label": "Katana Parry", "x_pct": 0.73, "y_pct": 0.78, "scale": 1.0},
+		{"id": "step", "label": "Shadow Step", "x_pct": 0.74, "y_pct": 0.54, "scale": 0.94},
+	],
+	"astral-survivor": [
+		{"id": "moveStick", "label": "Move Stick", "x_pct": 0.14, "y_pct": 0.72, "scale": 1.05},
+		{"id": "dash", "label": "Astral Dash", "x_pct": 0.86, "y_pct": 0.72, "scale": 1.08},
 	],
 }
 
@@ -374,7 +399,7 @@ func reset_keybinds(game_id: String) -> void:
 	keybinds.erase(game_id)
 	_save_settings()
 
-static func format_key_label(key_str: String) -> String:
+func format_key_label(key_str: String) -> String:
 	var k := key_str.to_lower()
 	match k:
 		" ": return "SPACE"
@@ -389,7 +414,7 @@ static func format_key_label(key_str: String) -> String:
 		"tab": return "TAB"
 		_: return k.to_upper()
 
-static func key_string_to_keycode(key_str: String) -> int:
+func key_string_to_keycode(key_str: String) -> int:
 	var k := key_str.to_lower()
 	match k:
 		" ": return KEY_SPACE
@@ -408,7 +433,7 @@ static func key_string_to_keycode(key_str: String) -> int:
 				return OS.find_keycode_from_string(k.to_upper())
 			return OS.find_keycode_from_string(k)
 
-static func keycode_to_key_string(keycode: int) -> String:
+func keycode_to_key_string(keycode: int) -> String:
 	match keycode:
 		KEY_SPACE: return " "
 		KEY_SHIFT: return "shift"

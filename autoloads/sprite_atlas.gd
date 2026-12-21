@@ -151,7 +151,7 @@ func _load_world_art() -> void:
 					var tile_img := atlas_img.get_region(Rect2i(col * TILE_SIZE, row * TILE_SIZE, TILE_SIZE, TILE_SIZE))
 					var key := "%s:%d:%d" % [theme_name, col, row]
 					tile_cache[key] = ImageTexture.create_from_image(tile_img)
-	for extra_theme in ["skyforge", "abyssal", "cinder"]:
+	for extra_theme in ["skyforge", "abyssal", "cinder", "riftblade", "astral"]:
 		var f_tex := load("res://assets/art/bg_%s_far.png" % extra_theme) as Texture2D
 		var m_tex := load("res://assets/art/bg_%s_mid.png" % extra_theme) as Texture2D
 		var n_tex := load("res://assets/art/bg_%s_near.png" % extra_theme) as Texture2D
@@ -175,15 +175,28 @@ func draw_parallax_backdrop(ci: CanvasItem, view_size: Vector2, cam_x: float, ca
 		var drift: float = float(drifts[i]) * pfac * now_sec
 		var tw := maxf(view_size.x, 640.0)
 		var th := view_size.y
-		var ox := -fposmod(cam_x * d + drift, tw)
-		var oy := clampf(-cam_y * d * 0.25, -36.0, 36.0)
-		ci.draw_texture_rect(tex, Rect2(ox, oy, tw, th), false)
-		ci.draw_texture_rect(tex, Rect2(ox + tw, oy, tw, th), false)
+		if i == 0:
+			# Crisp mirror-wrapped ping-pong tile so AI pixel art has zero seam & zero blur!
+			var span := tw * 2.0
+			var ox := -fposmod(cam_x * d + drift * 0.5, span)
+			var oy := clampf(-cam_y * d * 0.20, -24.0, 24.0)
+			ci.draw_texture_rect(tex, Rect2(ox, oy, tw, th), false)
+			ci.draw_set_transform(Vector2(ox + tw * 2.0, oy), 0.0, Vector2(-1.0, 1.0))
+			ci.draw_texture_rect(tex, Rect2(0.0, 0.0, tw, th), false)
+			ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+			ci.draw_texture_rect(tex, Rect2(ox + span, oy, tw, th), false)
+		else:
+			var ox := -fposmod(cam_x * d + drift, tw)
+			var oy := clampf(-cam_y * d * 0.25, -36.0, 36.0)
+			ci.draw_texture_rect(tex, Rect2(ox, oy, tw, th), false)
+			ci.draw_texture_rect(tex, Rect2(ox + tw, oy, tw, th), false)
 
 func get_tile_tex(atlas_key: String, col: int, row: int) -> Texture2D:
 	return tile_cache.get("%s:%d:%d" % [atlas_key, col, row], null) as Texture2D
 
 func get_loading_tex(path: String) -> Texture2D:
+	if path.is_empty():
+		return null
 	return load(path) as Texture2D
 
 func draw_hero(ci: CanvasItem, hero_key: String, pos: Vector2, size: float, frame: int, flip_x: bool = false, scale_xy: Vector2 = Vector2.ONE, alpha: float = 1.0, variant: String = "normal") -> bool:

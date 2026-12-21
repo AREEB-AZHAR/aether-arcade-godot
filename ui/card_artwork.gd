@@ -11,19 +11,40 @@ var _tex_sub: Texture2D
 var _tex_lev: Texture2D
 var _tex_mech: Texture2D
 var _tex_col: Texture2D
+var _tex_ronin: Texture2D
+var _tex_shogun: Texture2D
+var _tex_paladin: Texture2D
+var _tex_eclipse: Texture2D
+var _tex_bg_sf: Texture2D
+var _tex_bg_av: Texture2D
+var _tex_bg_cr: Texture2D
+var _tex_bg_rb: Texture2D
+var _tex_bg_as: Texture2D
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	clip_contents = true
-	if game_id == "sky-forge":
-		_tex_hero_ship = load("res://assets/sprites/hero_skyship.png") as Texture2D
-		_tex_boss_ship = load("res://assets/sprites/boss_dreadnought.png") as Texture2D
-	elif game_id == "abyssal-vault":
-		_tex_sub = load("res://assets/sprites/hero_bathysphere.png") as Texture2D
-		_tex_lev = load("res://assets/sprites/boss_leviathan.png") as Texture2D
-	elif game_id == "cinder-rail":
-		_tex_mech = load("res://assets/sprites/hero_mech.png") as Texture2D
-		_tex_col = load("res://assets/sprites/boss_colossus.png") as Texture2D
+	match game_id:
+		"sky-forge":
+			_tex_hero_ship = load("res://assets/sprites/hero_skyship.png") as Texture2D
+			_tex_boss_ship = load("res://assets/sprites/boss_dreadnought.png") as Texture2D
+			_tex_bg_sf = load("res://assets/art/bg_skyforge_far.png") as Texture2D
+		"abyssal-vault":
+			_tex_sub = load("res://assets/sprites/hero_bathysphere.png") as Texture2D
+			_tex_lev = load("res://assets/sprites/boss_leviathan.png") as Texture2D
+			_tex_bg_av = load("res://assets/art/bg_abyssal_far.png") as Texture2D
+		"cinder-rail":
+			_tex_mech = load("res://assets/sprites/hero_mech.png") as Texture2D
+			_tex_col = load("res://assets/sprites/boss_colossus.png") as Texture2D
+			_tex_bg_cr = load("res://assets/art/bg_cinder_far.png") as Texture2D
+		"rift-blade":
+			_tex_ronin = load("res://assets/sprites/hero_ronin.png") as Texture2D
+			_tex_shogun = load("res://assets/sprites/boss_shogun.png") as Texture2D
+			_tex_bg_rb = load("res://assets/art/bg_riftblade_far.png") as Texture2D
+		"astral-survivor":
+			_tex_paladin = load("res://assets/sprites/hero_paladin.png") as Texture2D
+			_tex_eclipse = load("res://assets/sprites/boss_eclipse_warden.png") as Texture2D
+			_tex_bg_as = load("res://assets/art/bg_astral_far.png") as Texture2D
 
 func _process(delta: float) -> void:
 	if not visible:
@@ -46,49 +67,83 @@ func _draw() -> void:
 		"sky-forge": _draw_sky_forge(w, h, _t)
 		"abyssal-vault": _draw_abyssal_vault(w, h, _t)
 		"cinder-rail": _draw_cinder_rail(w, h, _t)
+		"rift-blade": _draw_rift_blade(w, h, _t)
+		"astral-survivor": _draw_astral_survivor(w, h, _t)
+		"gauntlet": _draw_gauntlet(w, h, _t)
 		_: _draw_chrono_siege(w, h, _t)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
+func _draw_gauntlet(w: float, h: float, t: float) -> void:
+	draw_rect(Rect2(0, 0, w, h), Color("#0c091a"))
+	var c := Vector2(w * 0.5, h * 0.52)
+	var cols: Array[Color] = [Color("#38bdf8"), Color("#fbbf24"), Color("#34d399"), Color("#f43f5e"), Color("#14b8a6"), Color("#f97316")]
+	for i in range(6):
+		var a := t * 0.8 + float(i) * (TAU / 6.0)
+		var p := c + Vector2(cos(a) * 68.0, sin(a) * 42.0)
+		draw_line(c, p, Color(cols[i].r, cols[i].g, cols[i].b, 0.35), 2.0)
+		draw_circle(p, 8.0 + sin(t * 4.0 + float(i)) * 1.6, cols[i])
+		draw_circle(p, 3.2, Color.WHITE)
+	draw_arc(c, 36.0, t * 2.0, t * 2.0 + PI * 1.4, 28, Color("#fbbf24"), 3.2)
+	draw_arc(c, 24.0, -t * 2.8, -t * 2.8 + PI * 1.3, 22, Color("#38bdf8"), 2.4)
+	draw_circle(c, 10.0, Color.WHITE)
+
+func _draw_rift_blade(w: float, h: float, t: float) -> void:
+	if _tex_bg_rb != null:
+		draw_texture_rect(_tex_bg_rb, Rect2(0, 0, w, h), false)
+	else:
+		draw_rect(Rect2(0, 0, w, h), Color("#0d081c"))
+	draw_line(Vector2(66, 98), Vector2(215, 76), Color(0.93, 0.28, 0.60, 0.55), 5.0)
+	draw_line(Vector2(66, 98), Vector2(215, 76), Color.WHITE, 1.8)
+	if _tex_shogun != null:
+		draw_texture_rect(_tex_shogun, Rect2(182.0, 42.0 + sin(t * 2.0) * 5.0, 102.0, 100.0), false)
+	if _tex_ronin != null:
+		draw_texture_rect(_tex_ronin, Rect2(32.0, 56.0 + sin(t * 3.0) * 4.0, 82.0, 80.0), false)
+
+func _draw_astral_survivor(w: float, h: float, t: float) -> void:
+	if _tex_bg_as != null:
+		draw_texture_rect(_tex_bg_as, Rect2(0, 0, w, h), false)
+	else:
+		draw_rect(Rect2(0, 0, w, h), Color("#0a0a22"))
+	var pc := Vector2(102, 92)
+	for k in range(3):
+		var a := t * 2.4 + float(k) * (TAU / 3.0)
+		draw_circle(pc + Vector2(cos(a) * 34.0, sin(a) * 24.0), 4.5, Color("#fde047"))
+	if _tex_eclipse != null:
+		draw_texture_rect(_tex_eclipse, Rect2(184.0, 34.0 + sin(t * 1.7) * 6.0, 108.0, 102.0), false)
+	if _tex_paladin != null:
+		draw_texture_rect(_tex_paladin, Rect2(68.0, 58.0 + sin(t * 2.5) * 4.0, 68.0, 66.0), false)
+
 func _draw_abyssal_vault(w: float, h: float, t: float) -> void:
-	draw_rect(Rect2(0, 0, w, h), Color("#04121e"))
-	draw_circle(Vector2(220, 76), 92.0, Color(0.08, 0.72, 0.65, 0.16))
-	draw_circle(Vector2(76, 120), 68.0, Color(0.66, 0.33, 0.97, 0.14))
-	for i in range(8):
-		var bx := float((i * 41 + 19) % int(w))
-		var by := fposmod(float(i * 33) - t * 24.0, h)
-		draw_arc(Vector2(bx, by), 3.0, 0.0, TAU, 10, Color(0.37, 0.92, 0.83, 0.45), 1.2)
+	if _tex_bg_av != null:
+		draw_texture_rect(_tex_bg_av, Rect2(0, 0, w, h), false)
+	else:
+		draw_rect(Rect2(0, 0, w, h), Color("#04121e"))
 	if _tex_lev != null:
-		draw_texture_rect(_tex_lev, Rect2(168.0, 52.0 + sin(t * 1.9) * 8.0, 128.0, 64.0), false)
+		draw_texture_rect(_tex_lev, Rect2(162.0, 42.0 + sin(t * 1.9) * 7.0, 134.0, 81.0), false)
 	if _tex_sub != null:
-		draw_texture_rect(_tex_sub, Rect2(32.0, 74.0 + sin(t * 2.5 + 1.0) * 8.0, 54.0, 45.0), false)
+		draw_texture_rect(_tex_sub, Rect2(28.0, 68.0 + sin(t * 2.5 + 1.0) * 7.0, 76.0, 37.0), false)
 	for i in range(3):
 		var p := fposmod(t * 1.0 + float(i) * 0.33, 1.0)
-		draw_circle(Vector2(90.0 + p * 86.0, 96.0 + float(i - 1) * 9.0), 3.4, Color("#5eead4"))
+		draw_circle(Vector2(106.0 + p * 74.0, 86.0 + float(i - 1) * 9.0), 3.4, Color("#5eead4"))
 
 func _draw_cinder_rail(w: float, h: float, t: float) -> void:
-	draw_rect(Rect2(0, 0, w, h), Color("#16090a"))
-	draw_circle(Vector2(228, 72), 92.0, Color(0.98, 0.45, 0.09, 0.18))
-	draw_circle(Vector2(74, 126), 72.0, Color(0.98, 0.75, 0.14, 0.14))
-	for i in range(10):
-		var ex := float((i * 37 + 11) % int(w))
-		var ey := fposmod(float(i * 29) - t * 28.0, h)
-		draw_rect(Rect2(ex, ey, 3.0, 3.0), Color(0.98, 0.58, 0.24, 0.65))
+	if _tex_bg_cr != null:
+		draw_texture_rect(_tex_bg_cr, Rect2(0, 0, w, h), false)
+	else:
+		draw_rect(Rect2(0, 0, w, h), Color("#16090a"))
 	if _tex_col != null:
-		draw_texture_rect(_tex_col, Rect2(174.0, 38.0 + sin(t * 1.6) * 6.0, 122.0, 78.0), false)
+		draw_texture_rect(_tex_col, Rect2(174.0, 26.0 + sin(t * 1.6) * 5.0, 118.0, 111.0), false)
 	if _tex_mech != null:
-		draw_texture_rect(_tex_mech, Rect2(34.0, 72.0 + sin(t * 2.8) * 5.0, 52.0, 52.0), false)
+		draw_texture_rect(_tex_mech, Rect2(28.0, 56.0 + sin(t * 2.8) * 5.0, 76.0, 74.0), false)
 	for i in range(3):
 		var p := fposmod(t * 1.15 + float(i) * 0.33, 1.0)
-		draw_circle(Vector2(88.0 + p * 88.0, 94.0 + float(i - 1) * 11.0), 3.6, Color("#fde047"))
+		draw_circle(Vector2(106.0 + p * 72.0, 92.0 + float(i - 1) * 10.0), 3.6, Color("#fde047"))
 
 func _draw_sky_forge(w: float, h: float, t: float) -> void:
-	draw_rect(Rect2(0, 0, w, h), Color("#0b0818"))
-	draw_circle(Vector2(240, 56), 88.0, Color(0.96, 0.25, 0.37, 0.16))
-	draw_circle(Vector2(70, 128), 72.0, Color(0.75, 0.52, 0.99, 0.14))
-	for i in range(6):
-		var cx := fposmod(float(i * 68) - t * (16.0 + float(i % 3) * 8.0), w + 90.0) - 45.0
-		var cy := 28.0 + float(i * 25)
-		draw_rect(Rect2(cx, cy, 72.0, 20.0), Color(0.58, 0.48, 0.78, 0.16))
+	if _tex_bg_sf != null:
+		draw_texture_rect(_tex_bg_sf, Rect2(0, 0, w, h), false)
+	else:
+		draw_rect(Rect2(0, 0, w, h), Color("#0b0818"))
 	if _tex_boss_ship != null:
 		var by := 84.0 + sin(t * 1.8) * 9.0
 		draw_texture_rect(_tex_boss_ship, Rect2(174.0, by - 36.0, 126.0, 65.0), false)

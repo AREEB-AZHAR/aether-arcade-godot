@@ -10,6 +10,7 @@ const AUTH_PATH: String = "user://auth.json"
 const CONFIG_PATH: String = "res://firebase_config.cfg"
 const MIN_TIME_MS: int = 3000
 const MAX_TIME_MS: int = 3600000
+const WAVE_GAMES: Array[String] = ["rift-blade", "astral-survivor"]
 
 var _local_uid: String = ""
 var _cache: Dictionary = {} # game_id -> Dictionary[uid -> entry]
@@ -82,6 +83,26 @@ const SEEDED_RIVALS: Dictionary = {
 		["seed_cr_7", "CinderGuard", 139500, 3],
 		["seed_cr_8", "FoundryAce", 165900, 2],
 	],
+	"rift-blade": [
+		["seed_rb_1", "KuroBlade", 18, 194000, 9],
+		["seed_rb_2", "NeonShogun", 15, 162000, 7],
+		["seed_rb_3", "ParryGhost", 13, 141000, 6],
+		["seed_rb_4", "BlinkRonin", 11, 118000, 5],
+		["seed_rb_5", "SakuraEdge", 9, 96000, 4],
+		["seed_rb_6", "VioletKatana", 7, 74000, 3],
+		["seed_rb_7", "IaiMaster", 5, 52000, 2],
+		["seed_rb_8", "RiftInitiate", 3, 31000, 1],
+	],
+	"astral-survivor": [
+		["seed_as_1", "SolarArchon", 21, 315000, 10],
+		["seed_as_2", "EclipseSlayer", 17, 255000, 8],
+		["seed_as_3", "NovaPaladin", 14, 210000, 6],
+		["seed_as_4", "OrbitalAce", 12, 180000, 5],
+		["seed_as_5", "AstralKeeper", 10, 150000, 4],
+		["seed_as_6", "StarVanguard", 8, 120000, 3],
+		["seed_as_7", "DawnHerald", 6, 90000, 2],
+		["seed_as_8", "VoidRunner", 4, 60000, 1],
+	],
 	"gauntlet": [
 		["seed_gt_1", "RiftSovereign", 268400, 11],
 		["seed_gt_2", "AetherLegend", 312900, 8],
@@ -103,8 +124,19 @@ func _ready() -> void:
 		call_deferred("refresh_all_cloud")
 
 func refresh_all_cloud() -> void:
-	for gid in ["runeslinger", "aether-clock", "chrono-siege", "sky-forge", "abyssal-vault", "cinder-rail", "gauntlet"]:
+	for gid in ["runeslinger", "aether-clock", "chrono-siege", "sky-forge", "abyssal-vault", "cinder-rail", "rift-blade", "astral-survivor", "gauntlet"]:
 		refresh_leaderboard_cloud(gid)
+
+func is_wave_game(game_id: String) -> bool:
+	return WAVE_GAMES.has(game_id)
+
+func format_wave(wave: int) -> String:
+	return "Wave %d" % maxi(1, wave)
+
+func format_score(game_id: String, entry: Dictionary) -> String:
+	if is_wave_game(game_id):
+		return format_wave(int(entry.get("best_wave", 1)))
+	return format_duration_ms(int(entry.get("best_time_ms", MAX_TIME_MS)))
 
 func _ensure_seeded_rivals() -> void:
 	var changed := false
@@ -116,14 +148,25 @@ func _ensure_seeded_rivals() -> void:
 			for row in SEEDED_RIVALS[gid]:
 				var suid: String = str(row[0])
 				if not bucket.has(suid):
-					bucket[suid] = {
-						"uid": suid,
-						"player_name": str(row[1]),
-						"game_id": gid,
-						"best_time_ms": int(row[2]),
-						"runs_completed": int(row[3]),
-						"updated_at_ms": 1700000000000,
-					}
+					if is_wave_game(gid):
+						bucket[suid] = {
+							"uid": suid,
+							"player_name": str(row[1]),
+							"game_id": gid,
+							"best_wave": int(row[2]),
+							"best_time_ms": int(row[3]),
+							"runs_completed": int(row[4]),
+							"updated_at_ms": 1700000000000,
+						}
+					else:
+						bucket[suid] = {
+							"uid": suid,
+							"player_name": str(row[1]),
+							"game_id": gid,
+							"best_time_ms": int(row[2]),
+							"runs_completed": int(row[3]),
+							"updated_at_ms": 1700000000000,
+						}
 					changed = true
 			_cache[gid] = bucket
 	if changed:
@@ -132,16 +175,16 @@ func _ensure_seeded_rivals() -> void:
 func is_firebase_configured() -> bool:
 	return not _api_key.is_empty() and not _project_id.is_empty()
 
-static func format_duration_ms(ms: int) -> String:
+func format_duration_ms(ms: int) -> String:
 	var safe: int = maxi(0, ms)
 	if safe >= 60000:
-		var mins: int = safe / 60000
+		var mins: int = int(floor(float(safe) / 60000.0))
 		var rem_sec: float = float(safe % 60000) / 1000.0
 		var sec_str: String = "%05.2f" % rem_sec
 		return "%d:%s" % [mins, sec_str]
 	return "%.2fs" % (float(safe) / 1000.0)
 
-static func format_rank_badge(rank: int) -> String:
+func format_rank_badge(rank: int) -> String:
 	match rank:
 		1: return "🥇"
 		2: return "🥈"
@@ -194,6 +237,7 @@ func refresh_leaderboard_cloud(game_id: String) -> void:
 			var uid := str(_fs_val(fields, "uid", fallback_uid))
 			var pname := str(_fs_val(fields, "playerName", "Wanderer"))
 			var best_ms := int(_fs_val(fields, "bestTimeMs", MAX_TIME_MS))
+			var best_wave := int(_fs_val(fields, "bestWave", 0))
 			var runs := int(_fs_val(fields, "runsCompleted", 1))
 			var upd_ms := _fs_time_ms(fields, "updatedAt")
 			if uid.is_empty():
@@ -202,6 +246,7 @@ func refresh_leaderboard_cloud(game_id: String) -> void:
 				"uid": uid,
 				"player_name": pname,
 				"game_id": game_id,
+				"best_wave": best_wave,
 				"best_time_ms": _clamp_time_ms(best_ms),
 				"runs_completed": maxi(1, runs),
 				"updated_at_ms": upd_ms,
@@ -246,7 +291,84 @@ func _active_bucket(game_id: String) -> Dictionary:
 			return cb
 	return _cache.get(game_id, {})
 
+func submit_wave_run(game_id: String, waves_cleared: int, survival_ms: int) -> Dictionary:
+	var uid := get_uid()
+	var pname := _resolve_name()
+	var w_score := maxi(1, waves_cleared)
+	var clamped_ms := _clamp_time_ms(survival_ms)
+	var now_ms := int(Time.get_unix_time_from_system() * 1000.0)
+
+	if not _cache.has(game_id):
+		_cache[game_id] = {}
+	var bucket: Dictionary = _active_bucket(game_id).duplicate(true)
+
+	var before_ranked := _rank_bucket(bucket, uid, game_id)
+	var prev_entry: Dictionary = bucket.get(uid, {})
+	var prev_rank: int = -1
+	var prev_best_wave: int = -1
+	var prev_best_ms: int = clamped_ms
+	if not prev_entry.is_empty():
+		prev_best_wave = int(prev_entry.get("best_wave", 0))
+		prev_best_ms = int(prev_entry.get("best_time_ms", clamped_ms))
+		for e in before_ranked:
+			if e["uid"] == uid:
+				prev_rank = int(e["rank"])
+				break
+
+	var is_new_best := prev_best_wave < 0 or w_score > prev_best_wave or (w_score == prev_best_wave and clamped_ms > prev_best_ms)
+	var best_wave := w_score if is_new_best else prev_best_wave
+	var best_time := clamped_ms if is_new_best else prev_best_ms
+	var runs := int(prev_entry.get("runs_completed", 0)) + 1
+
+	var entry := {
+		"uid": uid,
+		"player_name": pname,
+		"game_id": game_id,
+		"best_wave": best_wave,
+		"best_time_ms": best_time,
+		"runs_completed": runs,
+		"updated_at_ms": now_ms,
+	}
+	bucket[uid] = entry
+	_cache[game_id][uid] = entry
+	if bool(_cloud_synced.get(game_id, false)):
+		_cloud_cache[game_id][uid] = entry
+	_save_cache()
+
+	if is_firebase_configured():
+		_sync_completion_cloud_async(game_id, pname, best_time, runs, best_wave)
+
+	var after_ranked := _rank_bucket(bucket, uid, game_id)
+	var new_rank := 1
+	for e in after_ranked:
+		if e["uid"] == uid:
+			new_rank = int(e["rank"])
+			break
+
+	var slices := _build_flip_slices(after_ranked, uid, pname, prev_rank, prev_best_ms, new_rank, after_ranked.size())
+	return {
+		"game_id": game_id,
+		"uid": uid,
+		"player_name": pname,
+		"score_mode": "wave",
+		"wave_reached": w_score,
+		"best_wave": best_wave,
+		"elapsed_ms": clamped_ms,
+		"best_time_ms": best_time,
+		"is_new_best": is_new_best,
+		"previous_rank": prev_rank,
+		"new_rank": new_rank,
+		"total_players": after_ranked.size(),
+		"ranks_gained": slices["ranks_gained"],
+		"surpassed_names": slices["surpassed_names"],
+		"before_slice": slices["before_slice"],
+		"after_slice": slices["after_slice"],
+		"source": "cloud" if (is_firebase_configured() and bool(_cloud_synced.get(game_id, false))) else "local",
+	}
+
 func submit_stage_completion(game_id: String, elapsed_ms: int) -> Dictionary:
+	if is_wave_game(game_id):
+		return submit_wave_run(game_id, maxi(1, elapsed_ms), 3000)
 	var uid := get_uid()
 	var pname := _resolve_name()
 	var clamped := _clamp_time_ms(elapsed_ms)
@@ -256,7 +378,7 @@ func submit_stage_completion(game_id: String, elapsed_ms: int) -> Dictionary:
 		_cache[game_id] = {}
 	var bucket: Dictionary = _active_bucket(game_id).duplicate(true)
 
-	var before_ranked := _rank_bucket(bucket, uid)
+	var before_ranked := _rank_bucket(bucket, uid, game_id)
 	var prev_entry: Dictionary = bucket.get(uid, {})
 	var prev_rank: int = -1
 	var prev_best: int = -1
@@ -288,7 +410,7 @@ func submit_stage_completion(game_id: String, elapsed_ms: int) -> Dictionary:
 	if is_firebase_configured():
 		_sync_completion_cloud_async(game_id, pname, best_time, runs)
 
-	var after_ranked := _rank_bucket(bucket, uid)
+	var after_ranked := _rank_bucket(bucket, uid, game_id)
 	var new_rank := 1
 	for e in after_ranked:
 		if e["uid"] == uid:
@@ -327,24 +449,33 @@ func sync_player_name(new_name: String) -> void:
 			cb[uid]["player_name"] = new_name
 	_save_cache()
 
-func _rank_bucket(bucket: Dictionary, current_uid: String) -> Array[Dictionary]:
+func _rank_bucket(bucket: Dictionary, current_uid: String, game_id: String = "") -> Array[Dictionary]:
 	var arr: Array[Dictionary] = []
+	var wave_mode := is_wave_game(game_id)
 	for k in bucket.keys():
 		var raw: Dictionary = bucket[k]
 		arr.append({
 			"uid": str(raw.get("uid", k)),
 			"player_name": str(raw.get("player_name", "Wanderer")),
-			"game_id": str(raw.get("game_id", "")),
+			"game_id": str(raw.get("game_id", game_id)),
+			"best_wave": int(raw.get("best_wave", 0)),
 			"best_time_ms": int(raw.get("best_time_ms", MAX_TIME_MS)),
 			"runs_completed": int(raw.get("runs_completed", 1)),
 			"updated_at_ms": int(raw.get("updated_at_ms", 0)),
 			"is_current_user": str(raw.get("uid", k)) == current_uid,
 		})
-	arr.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
-		if int(a["best_time_ms"]) != int(b["best_time_ms"]):
-			return int(a["best_time_ms"]) < int(b["best_time_ms"])
-		return int(a["updated_at_ms"]) < int(b["updated_at_ms"])
-	)
+	if wave_mode:
+		arr.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+			if int(a["best_wave"]) != int(b["best_wave"]):
+				return int(a["best_wave"]) > int(b["best_wave"])
+			return int(a["best_time_ms"]) > int(b["best_time_ms"])
+		)
+	else:
+		arr.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+			if int(a["best_time_ms"]) != int(b["best_time_ms"]):
+				return int(a["best_time_ms"]) < int(b["best_time_ms"])
+			return int(a["updated_at_ms"]) < int(b["updated_at_ms"])
+		)
 	for i in range(arr.size()):
 		arr[i]["rank"] = i + 1
 	return arr
@@ -353,7 +484,7 @@ func _get_snapshot(game_id: String, max_entries: int) -> Dictionary:
 	var uid := get_uid()
 	var is_cloud := is_firebase_configured() and bool(_cloud_synced.get(game_id, false)) and not (_cloud_cache.get(game_id, {}) as Dictionary).is_empty()
 	var bucket: Dictionary = _active_bucket(game_id)
-	var ranked := _rank_bucket(bucket, uid)
+	var ranked := _rank_bucket(bucket, uid, game_id)
 	var my_entry: Variant = null
 	var my_rank: int = -1
 	for e in ranked:
@@ -429,7 +560,7 @@ func _build_flip_slices(ranked_after: Array[Dictionary], uid: String, _pname: St
 		"surpassed_names": surpassed_names,
 	}
 
-func _sync_completion_cloud_async(game_id: String, pname: String, best_time_ms: int, runs_completed: int) -> void:
+func _sync_completion_cloud_async(game_id: String, pname: String, best_time_ms: int, runs_completed: int, best_wave: int = 0) -> void:
 	if _id_token.is_empty():
 		var auth_http := HTTPRequest.new()
 		auth_http.timeout = 6.0
@@ -447,13 +578,13 @@ func _sync_completion_cloud_async(game_id: String, pname: String, best_time_ms: 
 						_local_uid = remote_uid
 						_save_cache()
 					_save_auth()
-					_commit_score_rest(game_id, pname, best_time_ms, runs_completed, true)
+					_commit_score_rest(game_id, pname, best_time_ms, runs_completed, true, best_wave)
 		)
 		auth_http.request(url, ["Content-Type: application/json"], HTTPClient.METHOD_POST, JSON.stringify({"returnSecureToken": true}))
 	else:
-		_commit_score_rest(game_id, pname, best_time_ms, runs_completed, true)
+		_commit_score_rest(game_id, pname, best_time_ms, runs_completed, true, best_wave)
 
-func _commit_score_rest(game_id: String, pname: String, best_time_ms: int, runs_completed: int, allow_refresh: bool) -> void:
+func _commit_score_rest(game_id: String, pname: String, best_time_ms: int, runs_completed: int, allow_refresh: bool, best_wave: int = 0) -> void:
 	if _id_token.is_empty() or _local_uid.is_empty():
 		return
 	var http := HTTPRequest.new()
@@ -461,18 +592,21 @@ func _commit_score_rest(game_id: String, pname: String, best_time_ms: int, runs_
 	add_child(http)
 	var doc_path := "projects/%s/databases/(default)/documents/leaderboards/%s/entries/%s" % [_project_id, game_id, _local_uid]
 	var url := "https://firestore.googleapis.com/v1/projects/%s/databases/(default)/documents:commit" % _project_id
+	var fs_fields := {
+		"uid": {"stringValue": _local_uid},
+		"playerName": {"stringValue": pname},
+		"gameId": {"stringValue": game_id},
+		"bestTimeMs": {"integerValue": str(best_time_ms)},
+		"runsCompleted": {"integerValue": str(runs_completed)},
+	}
+	if best_wave > 0:
+		fs_fields["bestWave"] = {"integerValue": str(best_wave)}
 	var payload := {
 		"writes": [
 			{
 				"update": {
 					"name": doc_path,
-					"fields": {
-						"uid": {"stringValue": _local_uid},
-						"playerName": {"stringValue": pname},
-						"gameId": {"stringValue": game_id},
-						"bestTimeMs": {"integerValue": str(best_time_ms)},
-						"runsCompleted": {"integerValue": str(runs_completed)},
-					},
+					"fields": fs_fields,
 				},
 				"updateTransforms": [
 					{"fieldPath": "updatedAt", "setToServerValue": "REQUEST_TIME"},
@@ -485,12 +619,12 @@ func _commit_score_rest(game_id: String, pname: String, best_time_ms: int, runs_
 		if code == 200:
 			refresh_leaderboard_cloud(game_id)
 		elif (code == 401 or code == 403) and allow_refresh and not _refresh_token.is_empty():
-			_refresh_id_token_and_retry(game_id, pname, best_time_ms, runs_completed)
+			_refresh_id_token_and_retry(game_id, pname, best_time_ms, runs_completed, best_wave)
 	)
 	var headers := ["Content-Type: application/json", "Authorization: Bearer " + _id_token]
 	http.request(url, headers, HTTPClient.METHOD_POST, JSON.stringify(payload))
 
-func _refresh_id_token_and_retry(game_id: String, pname: String, best_time_ms: int, runs_completed: int) -> void:
+func _refresh_id_token_and_retry(game_id: String, pname: String, best_time_ms: int, runs_completed: int, best_wave: int = 0) -> void:
 	var http := HTTPRequest.new()
 	http.timeout = 6.0
 	add_child(http)
@@ -503,7 +637,7 @@ func _refresh_id_token_and_retry(game_id: String, pname: String, best_time_ms: i
 				_id_token = str(json.get("id_token", ""))
 				_refresh_token = str(json.get("refresh_token", _refresh_token))
 				_save_auth()
-				_commit_score_rest(game_id, pname, best_time_ms, runs_completed, false)
+				_commit_score_rest(game_id, pname, best_time_ms, runs_completed, false, best_wave)
 	)
 	http.request(url, ["Content-Type: application/json"], HTTPClient.METHOD_POST, JSON.stringify({"grant_type": "refresh_token", "refresh_token": _refresh_token}))
 

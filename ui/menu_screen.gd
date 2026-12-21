@@ -9,7 +9,6 @@ signal open_settings
 signal launch_game(game_id: String)
 signal launch_gauntlet
 
-var _active_genre: String = "ALL"
 var _cards_scroll: ScrollContainer = null
 
 @onready var _brand: HBoxContainer = %Brand
@@ -28,68 +27,47 @@ func _ready() -> void:
 	_lb_btn.pressed.connect(func() -> void: open_leaderboard.emit())
 	_st_btn.pressed.connect(func() -> void: open_settings.emit())
 	_home_btn.pressed.connect(func() -> void: back_home.emit())
+	# Hide genre filter chips beside SELECT YOUR REALM (they overflowed mobile width)
+	if _chips_row != null:
+		_chips_row.visible = false
+	var hsp := get_node_or_null("ContentCenter/MainCol/Header/HeaderSpacer") as Control
+	if hsp != null:
+		hsp.visible = false
+	var gw := get_node_or_null("ContentCenter/MainCol/GridWrap") as Container
+	if gw != null:
+		gw.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var mc := get_node_or_null("ContentCenter/MainCol") as VBoxContainer
+	if mc != null:
+		mc.add_theme_constant_override("separation", 12)
 	get_viewport().size_changed.connect(_fit_to_viewport)
 	_fit_to_viewport()
-	_mount_gauntlet_banner()
-	_rebuild_chips()
 	_rebuild_cards()
-
-func _mount_gauntlet_banner() -> void:
-	var mc := get_node_or_null("ContentCenter/MainCol") as VBoxContainer
-	if mc == null or mc.get_node_or_null("GauntletBanner") != null:
-		return
-	var banner := PanelContainer.new()
-	banner.name = "GauntletBanner"
-	banner.add_theme_stylebox_override("panel", AetherTheme.box(Color(16.0/255.0, 12.0/255.0, 32.0/255.0, 0.92), AetherTheme.GOLD, 1, 14, 16, 10, 0.65, 22))
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 12)
-	var lv := VBoxContainer.new()
-	lv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	lv.add_theme_constant_override("separation", 2)
-	lv.add_child(AetherTheme.make_label("✦ SHATTERED REALMS GAUNTLET (ALL 6 REALMS)", 13, AetherTheme.GOLD, "cinzel_black"))
-	var rec := SaveStore.get_record("gauntlet")
-	var wins := int(rec.get("wins", 0))
-	var best_txt := str(rec.get("best_display", ""))
-	var sub_txt := "Clear all 6 realms in one unbroken run via Boss Rift Portals • Dedicated Leaderboard"
-	if wins > 0 and not best_txt.is_empty():
-		sub_txt = "Best Run: %s (%d Win%s) • Clear all 6 realms back-to-back via Boss Rift Portals" % [best_txt, wins, "s" if wins > 1 else ""]
-	lv.add_child(AetherTheme.make_label(sub_txt, 11, AetherTheme.TEXT_SEC, "regular"))
-	row.add_child(lv)
-	var gbtn := AetherTheme.make_button("▶ ENTER GAUNTLET", "primary", "sm")
-	gbtn.pressed.connect(func() -> void: launch_gauntlet.emit())
-	row.add_child(gbtn)
-	banner.add_child(row)
-	mc.add_child(banner)
-	mc.move_child(banner, 1)
 
 func _fit_to_viewport() -> void:
 	var vp := get_viewport().get_visible_rect().size
-	var target_w := minf(920.0, maxf(540.0, vp.x - 40.0))
+	var target_w := maxf(280.0, minf(1080.0, vp.x - 32.0))
+	var card_h := clampf(vp.y - 175.0, 212.0, 260.0)
+	var cc := get_node_or_null("ContentCenter") as Control
+	if cc != null:
+		cc.offset_top = 66.0 if vp.y > 500.0 else 56.0
 	var mc := get_node_or_null("ContentCenter/MainCol") as VBoxContainer
 	if mc != null:
-		mc.custom_minimum_size.x = target_w
+		mc.custom_minimum_size = Vector2(target_w, 0.0)
+		mc.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	var gw := get_node_or_null("ContentCenter/MainCol/GridWrap") as Control
+	if gw != null:
+		gw.custom_minimum_size = Vector2(target_w, card_h + 18.0)
+	if _grid != null:
+		_grid.custom_minimum_size = Vector2(target_w, card_h + 18.0)
 	if _cards_scroll != null:
-		_cards_scroll.custom_minimum_size = Vector2(target_w, 268.0)
-
-func _rebuild_chips() -> void:
-	for c in _chips_row.get_children():
-		c.queue_free()
-	for genre in GameRegistry.get_genres():
-		var label := "All Realms" if genre == "ALL" else genre
-		var btn := AetherTheme.make_button(label, "chip_active" if _active_genre == genre else "chip", "sm")
-		var g_copy := genre
-		btn.pressed.connect(func() -> void:
-			_active_genre = g_copy
-			_rebuild_chips()
-			_rebuild_cards()
-		)
-		_chips_row.add_child(btn)
+		_cards_scroll.custom_minimum_size = Vector2(target_w, card_h + 18.0)
 
 func _rebuild_cards() -> void:
 	for c in _grid.get_children():
 		c.queue_free()
 	var vp := get_viewport().get_visible_rect().size
-	var target_w := minf(920.0, maxf(540.0, vp.x - 40.0))
+	var target_w := maxf(280.0, minf(1080.0, vp.x - 32.0))
+	var card_h := clampf(vp.y - 175.0, 212.0, 260.0)
 	var sc := ScrollContainer.new()
 	_cards_scroll = sc
 	sc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -97,18 +75,22 @@ func _rebuild_cards() -> void:
 	sc.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	sc.scroll_deadzone = 14
 	sc.follow_focus = false
-	sc.custom_minimum_size = Vector2(target_w, 268.0)
+	sc.clip_contents = true
+	sc.custom_minimum_size = Vector2(target_w, card_h + 18.0)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 12)
 	row.mouse_filter = Control.MOUSE_FILTER_PASS
+	# Gauntlet Mode featured as a full Realm Card at the front of the deck
+	var gcard := _make_card(GameRegistry.GAUNTLET_META, true, card_h)
+	_set_touch_pass(gcard)
+	row.add_child(gcard)
 	for g in GameRegistry.GAMES:
-		if _active_genre != "ALL" and str(g["genre"]) != _active_genre:
-			continue
-		var card := _make_card(g)
+		var card := _make_card(g, false, card_h)
 		_set_touch_pass(card)
 		row.add_child(card)
 	sc.add_child(row)
 	_grid.add_child(sc)
+	_fit_to_viewport()
 
 func _set_touch_pass(node: Node) -> void:
 	if node is Control:
@@ -118,18 +100,28 @@ func _set_touch_pass(node: Node) -> void:
 	for ch in node.get_children():
 		_set_touch_pass(ch)
 
-func _make_card(g: Dictionary) -> Control:
+func _make_card(g: Dictionary, is_gauntlet: bool = false, card_h: float = 250.0) -> Control:
 	var gid: String = str(g["id"])
 	var accent: Color = g["accent_color"]
 	var rec := SaveStore.get_record(gid)
 	var wins := int(rec.get("wins", 0))
 	var plays := int(rec.get("plays", 0))
-	var badge := ("★ %d Win%s" % [wins, "s" if wins > 1 else ""]) if wins > 0 else (("%d Run%s" % [plays, "s" if plays > 1 else ""]) if plays > 0 else "NEW")
+	var badge := ""
+	if is_gauntlet:
+		var best_txt := str(rec.get("best_score_label", ""))
+		badge = ("BEST %s" % best_txt) if (wins > 0 and not best_txt.is_empty()) else "6 REALMS"
+	elif LeaderboardService.is_wave_game(gid):
+		var snap := LeaderboardService.fetch_leaderboard(gid, 1)
+		badge = ("WAVE %d" % int((snap["my_entry"] as Dictionary).get("best_wave", 1))) if snap["my_entry"] != null else "WAVE MODE"
+	else:
+		badge = ("★ %d Win%s" % [wins, "s" if wins > 1 else ""]) if wins > 0 else (("%d Run%s" % [plays, "s" if plays > 1 else ""]) if plays > 0 else "NEW")
 
 	var card := PanelContainer.new()
-	card.custom_minimum_size = Vector2(236, 250)
-	var sb_normal := AetherTheme.box(AetherTheme.BG_CARD, AetherTheme.BORDER_SUBTLE, 1, 16, 0, 0, 0.55, 22)
-	var sb_hover := AetherTheme.box(AetherTheme.BG_CARD, accent, 1, 16, 0, 0, 0.65, 26)
+	card.custom_minimum_size = Vector2(236, card_h)
+	var border_col := AetherTheme.GOLD if is_gauntlet else AetherTheme.BORDER_SUBTLE
+	var bg_col := Color(20.0/255.0, 14.0/255.0, 34.0/255.0, 0.94) if is_gauntlet else AetherTheme.BG_CARD
+	var sb_normal := AetherTheme.box(bg_col, border_col, 2 if is_gauntlet else 1, 16, 0, 0, 0.55, 22)
+	var sb_hover := AetherTheme.box(bg_col, accent, 2 if is_gauntlet else 1, 16, 0, 0, 0.65, 26)
 	sb_hover.shadow_color = Color(accent.r, accent.g, accent.b, 0.25)
 	card.add_theme_stylebox_override("panel", sb_normal)
 	card.mouse_entered.connect(func() -> void: card.add_theme_stylebox_override("panel", sb_hover))
@@ -140,7 +132,7 @@ func _make_card(g: Dictionary) -> Control:
 	card.add_child(col)
 
 	var art_wrap := Control.new()
-	art_wrap.custom_minimum_size = Vector2(234, 108)
+	art_wrap.custom_minimum_size = Vector2(234, clampf(card_h * 0.43, 88.0, 108.0))
 	art_wrap.clip_contents = true
 	var art_bg := ColorRect.new()
 	art_bg.color = Color("#060912")
@@ -194,8 +186,11 @@ func _make_card(g: Dictionary) -> Control:
 	desc.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	body.add_child(desc)
 
-	var play_btn := AetherTheme.make_button("▶  PLAY", "accent", "play", accent)
-	play_btn.pressed.connect(func() -> void: launch_game.emit(gid))
+	var play_btn := AetherTheme.make_button("✦  ENTER GAUNTLET" if is_gauntlet else "▶  PLAY", "primary" if is_gauntlet else "accent", "play", accent)
+	if is_gauntlet:
+		play_btn.pressed.connect(func() -> void: launch_gauntlet.emit())
+	else:
+		play_btn.pressed.connect(func() -> void: launch_game.emit(gid))
 	body.add_child(play_btn)
 
 	return card

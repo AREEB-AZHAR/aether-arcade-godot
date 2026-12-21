@@ -79,13 +79,23 @@ func _show_phase_2() -> void:
 	_sub_lbl.visible = not subtitle.is_empty()
 	_sub_lbl.text = subtitle
 
-	_time_val.text = LeaderboardService.format_duration_ms(elapsed_ms)
-	if bool(_result.get("is_new_best", false)):
-		_time_note.text = "★ NEW PERSONAL BEST"
-		_time_note.add_theme_color_override("font_color", AetherTheme.GOLD)
+	var wave_mode := LeaderboardService.is_wave_game(game_id)
+	if wave_mode:
+		_time_val.text = LeaderboardService.format_wave(int(_result.get("wave_reached", elapsed_ms)))
+		if bool(_result.get("is_new_best", false)):
+			_time_note.text = "★ NEW BEST WAVE"
+			_time_note.add_theme_color_override("font_color", AetherTheme.GOLD)
+		else:
+			_time_note.text = "Best: %s" % LeaderboardService.format_wave(int(_result.get("best_wave", elapsed_ms)))
+			_time_note.add_theme_color_override("font_color", AetherTheme.TEXT_MUTED)
 	else:
-		_time_note.text = "Best: %s" % LeaderboardService.format_duration_ms(int(_result.get("best_time_ms", elapsed_ms)))
-		_time_note.add_theme_color_override("font_color", AetherTheme.TEXT_MUTED)
+		_time_val.text = LeaderboardService.format_duration_ms(elapsed_ms)
+		if bool(_result.get("is_new_best", false)):
+			_time_note.text = "★ NEW PERSONAL BEST"
+			_time_note.add_theme_color_override("font_color", AetherTheme.GOLD)
+		else:
+			_time_note.text = "Best: %s" % LeaderboardService.format_duration_ms(int(_result.get("best_time_ms", elapsed_ms)))
+			_time_note.add_theme_color_override("font_color", AetherTheme.TEXT_MUTED)
 
 	_rank_val.text = "#%d of %d" % [int(_result.get("new_rank", 1)), int(_result.get("total_players", 1))]
 	var gained := int(_result.get("ranks_gained", 0))
@@ -118,7 +128,7 @@ func _show_phase_2() -> void:
 		var nl := AetherTheme.make_label(str(row["player_name"]) + ("  (YOU)" if is_me else ""), 12, AetherTheme.GOLD_BRIGHT if is_me else Color.WHITE, "bold")
 		nl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		rl.add_child(nl)
-		rl.add_child(AetherTheme.make_label(LeaderboardService.format_duration_ms(int(row["best_time_ms"])), 12, accent_color, "black", HORIZONTAL_ALIGNMENT_RIGHT))
+		rl.add_child(AetherTheme.make_label(LeaderboardService.format_score(game_id, row), 12, accent_color, "black", HORIZONTAL_ALIGNMENT_RIGHT))
 		rp2.add_child(rl)
 		if is_me and gained > 0:
 			rp2.modulate = Color(1.0, 1.0, 1.0, 0.25)

@@ -553,7 +553,7 @@ var _last_wall_msec: int = 0
 var _minimap_frame_tick: int = 0
 var _hud_seal_mask: int = -1
 
-func _process(delta: float) -> void:
+func _process(_delta: float) -> void:
 	var now_ms := Time.get_ticks_msec()
 	if _last_wall_msec == 0:
 		_last_wall_msec = now_ms

@@ -1,0 +1,6 @@
+[gd_scene format=3 uid="uid://d3ojx3i4ngdl"]
+
+[ext_resource type="Script" uid="uid://dmfvwm4th83xy" path="res://games/astral-survivor/astral_survivor.gd" id="1_ktstm"]
+
+[node name="AstralSurvivor" type="Node2D" unique_id=1190472135]
+script = ExtResource("1_ktstm")

@@ -4,7 +4,6 @@ extends Node2D
 ## 3-layer volcanic foundry parallax, 3-Pellet Molten Scatter-Cannon, Piston Charge, Anvil Quake.
 
 signal victory_triggered(elapsed_ms: int, subtitle: String)
-signal portal_entered(elapsed_ms: int)
 signal exit_requested
 
 const ARENA_W: float = 2200.0

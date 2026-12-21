@@ -143,7 +143,7 @@ func _rebuild_content() -> void:
 	_add_toggle("Haptic Feedback", "Subtle vibration on hits, critical strikes & dashes", SettingsStore.haptics_enabled, func(v: bool) -> void: SettingsStore.set_haptics_enabled(v))
 	_add_toggle("Show FPS Counter", "Display live frame rate in the bottom-right corner", SettingsStore.show_fps_counter, func(v: bool) -> void: SettingsStore.set_show_fps_counter(v))
 
-	var names := {"runeslinger": "Runeslinger", "aether-clock": "Aether-Clock", "chrono-siege": "Chrono-Siege", "sky-forge": "Sky-Forge", "abyssal-vault": "Abyssal", "cinder-rail": "Cinder-Rail"}
+	var names := {"runeslinger": "Runeslinger", "aether-clock": "Aether-Clock", "chrono-siege": "Chrono-Siege", "sky-forge": "Sky-Forge", "abyssal-vault": "Abyssal", "cinder-rail": "Cinder-Rail", "rift-blade": "Rift-Blade", "astral-survivor": "Astral"}
 
 	# Mobile / Touch Layout Customization Section
 	if SettingsStore.is_mobile_platform() or SettingsStore.touch_controls_mode == "on":
@@ -166,7 +166,7 @@ func _rebuild_content() -> void:
 		var tlsp := Control.new()
 		tlsp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		tlhdr.add_child(tlsp)
-		for gid in ["runeslinger", "aether-clock", "chrono-siege", "sky-forge", "abyssal-vault", "cinder-rail"]:
+		for gid in ["runeslinger", "aether-clock", "chrono-siege", "sky-forge", "abyssal-vault", "cinder-rail", "rift-blade", "astral-survivor"]:
 			var tb := AetherTheme.make_button(names[gid], "chip_active" if _active_game == gid else "chip", "sm")
 			var gc: String = gid
 			tb.pressed.connect(func() -> void:
@@ -200,7 +200,7 @@ func _rebuild_content() -> void:
 		var ksp := Control.new()
 		ksp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		khdr.add_child(ksp)
-		for gid in ["runeslinger", "aether-clock", "chrono-siege", "sky-forge", "abyssal-vault", "cinder-rail"]:
+		for gid in ["runeslinger", "aether-clock", "chrono-siege", "sky-forge", "abyssal-vault", "cinder-rail", "rift-blade", "astral-survivor"]:
 			var tb := AetherTheme.make_button(names[gid], "chip_active" if _active_game == gid else "chip", "sm")
 			var gc: String = gid
 			tb.pressed.connect(func() -> void:
