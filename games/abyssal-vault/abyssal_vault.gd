@@ -25,10 +25,6 @@ var _orbs := CombatJuice.MagneticOrbPool.new()
 var _combo := CombatJuice.ComboTracker.new()
 var _pulse := CombatJuice.ScreenPulse.new()
 
-var _tex_hero: Texture2D
-var _tex_drone: Texture2D
-var _tex_boss: Texture2D
-
 var _player: Dictionary = {}
 var _enemies: Array[Dictionary] = []
 var _bullets: Array[Dictionary] = []
@@ -67,9 +63,6 @@ var _boss_hp_bar: ProgressBar
 var _hud_last_state: int = -1
 
 func _ready() -> void:
-	_tex_hero = load("res://assets/sprites/hero_bathysphere.png") as Texture2D
-	_tex_drone = load("res://assets/sprites/enemy_kraken_drone.png") as Texture2D
-	_tex_boss = load("res://assets/sprites/boss_leviathan.png") as Texture2D
 	_setup_layers()
 	_build_hud()
 	_seed_world()
@@ -576,15 +569,15 @@ class _WorldDraw extends Node2D:
 			if etype == "boss":
 				if not game._boss_exposed:
 					draw_arc(ep, 82.0, now * 1.4, now * 1.4 + TAU, 36, Color(0.66, 0.33, 0.97, 0.72), 3.5)
-				if game._tex_boss != null:
-					draw_texture_rect(game._tex_boss, Rect2(ep - Vector2(110, 55), Vector2(220, 110)), false, mod)
+				var bf := 5 if float(e["hit_flash"]) > 0.0 else (2 + (int(floor(now * 6.0)) % 2))
+				SpriteAtlas.draw_sheet_frame_h(self, "boss_leviathan", ep, 124.0, bf, false, mod)
 			elif etype == "relay":
 				draw_circle(ep, 32.0, Color(0.08, 0.72, 0.65, 0.28))
 				draw_arc(ep, 30.0, now * 2.0, now * 2.0 + PI * 1.5, 24, Color("#14b8a6"), 3.5)
 				draw_circle(ep, 14.0, Color("#5eead4"))
 			else:
-				if game._tex_drone != null:
-					draw_texture_rect(game._tex_drone, Rect2(ep - Vector2(30, 30), Vector2(60, 60)), false, mod)
+				var ef := 5 if float(e["hit_flash"]) > 0.0 else (2 + (int(floor(now * 7.0 + ep.x * 0.04)) % 2))
+				SpriteAtlas.draw_sheet_frame_h(self, "enemy_kraken_drone", ep, 64.0, ef, false, mod)
 			if etype != "boss":
 				var bw := 50.0 if etype == "relay" else 34.0
 				var ratio := clampf(float(e["hp"]) / float(e["max_hp"]), 0.0, 1.0)
@@ -594,9 +587,9 @@ class _WorldDraw extends Node2D:
 		var p: Dictionary = game._player
 		var ppos := Vector2(lerpf(float(p["prev_x"]), float(p["x"]), alpha), lerpf(float(p["prev_y"]), float(p["y"]), alpha))
 		draw_set_transform(ppos, float(p["angle"]), Vector2.ONE)
-		if game._tex_hero != null:
-			var hmod := Color(2.0, 2.0, 2.0, 1.0) if float(p["hit_flash"]) > 0.0 else (Color(1, 1, 1, 0.55) if float(p["invuln"]) > 0.0 else Color.WHITE)
-			draw_texture_rect(game._tex_hero, Rect2(Vector2(-34, -28), Vector2(68, 56)), false, hmod)
+		var hmod := Color(2.0, 2.0, 2.0, 1.0) if float(p["hit_flash"]) > 0.0 else (Color(1, 1, 1, 0.55) if float(p["invuln"]) > 0.0 else Color.WHITE)
+		var hf := 5 if (float(p["hit_flash"]) > 0.0 or float(p["jet_timer"]) > 0.0) else (2 + (int(floor(now * 8.0)) % 2))
+		SpriteAtlas.draw_sheet_frame_h(self, "hero_bathysphere", Vector2.ZERO, 60.0, hf, false, hmod)
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 		for b in game._bullets:

@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://b5ce3hyr7n4av"
-path="res://.godot/imported/hero_mech.png-121849bad8757a23de8c3de8f73aebd7.ctex"
+uid="uid://b3vj0opt1uj1c"
+path="res://.godot/imported/enemy_samurai_sheet.png-7ce85026c137451e2d503a27c1cd3678.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/hero_mech.png"
-dest_files=["res://.godot/imported/hero_mech.png-121849bad8757a23de8c3de8f73aebd7.ctex"]
+source_file="res://assets/sprites/enemy_samurai_sheet.png"
+dest_files=["res://.godot/imported/enemy_samurai_sheet.png-7ce85026c137451e2d503a27c1cd3678.ctex"]
 
 [params]
 

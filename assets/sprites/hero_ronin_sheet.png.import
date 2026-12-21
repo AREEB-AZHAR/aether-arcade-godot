@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cietb0q8rcg0h"
-path="res://.godot/imported/boss_eclipse_warden.png-c3c7eb815e9cbef02f0995273f80dcc8.ctex"
+uid="uid://u7d0prwethp"
+path="res://.godot/imported/hero_ronin_sheet.png-962ddd2505cd1f541314a21e48369b7c.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/boss_eclipse_warden.png"
-dest_files=["res://.godot/imported/boss_eclipse_warden.png-c3c7eb815e9cbef02f0995273f80dcc8.ctex"]
+source_file="res://assets/sprites/hero_ronin_sheet.png"
+dest_files=["res://.godot/imported/hero_ronin_sheet.png-962ddd2505cd1f541314a21e48369b7c.ctex"]
 
 [params]
 

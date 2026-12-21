@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dfy6mafe4l0ip"
-path="res://.godot/imported/hero_ronin.png-1c4412746e6e9166316474d8748599ea.ctex"
+uid="uid://c52kisn8kc3d7"
+path="res://.godot/imported/boss_shogun_sheet.png-c276bb1d2f13acfe727a14e05d2fb2ec.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/hero_ronin.png"
-dest_files=["res://.godot/imported/hero_ronin.png-1c4412746e6e9166316474d8748599ea.ctex"]
+source_file="res://assets/sprites/boss_shogun_sheet.png"
+dest_files=["res://.godot/imported/boss_shogun_sheet.png-c276bb1d2f13acfe727a14e05d2fb2ec.ctex"]
 
 [params]
 

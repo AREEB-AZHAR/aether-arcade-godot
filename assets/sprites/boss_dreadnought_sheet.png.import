@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://ckglgvmkgsn5w"
-path="res://.godot/imported/enemy_samurai.png-9d1e812462ed835dd13b9964631eaec7.ctex"
+uid="uid://cv45ln5gsteqv"
+path="res://.godot/imported/boss_dreadnought_sheet.png-614c273c7c0d6d83cb9af0121c0b4741.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/enemy_samurai.png"
-dest_files=["res://.godot/imported/enemy_samurai.png-9d1e812462ed835dd13b9964631eaec7.ctex"]
+source_file="res://assets/sprites/boss_dreadnought_sheet.png"
+dest_files=["res://.godot/imported/boss_dreadnought_sheet.png-614c273c7c0d6d83cb9af0121c0b4741.ctex"]
 
 [params]
 

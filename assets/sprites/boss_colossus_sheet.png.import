@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://b2my8i0056ste"
-path="res://.godot/imported/enemy_kraken_drone.png-487462e2eed3a82d87e01d49e3a62982.ctex"
+uid="uid://ce71h7obfjhs6"
+path="res://.godot/imported/boss_colossus_sheet.png-01503aa3277038715ab36569b99e5717.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/enemy_kraken_drone.png"
-dest_files=["res://.godot/imported/enemy_kraken_drone.png-487462e2eed3a82d87e01d49e3a62982.ctex"]
+source_file="res://assets/sprites/boss_colossus_sheet.png"
+dest_files=["res://.godot/imported/boss_colossus_sheet.png-01503aa3277038715ab36569b99e5717.ctex"]
 
 [params]
 

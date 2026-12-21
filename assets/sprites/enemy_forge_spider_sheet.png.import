@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://g26rtamyx8ca"
-path="res://.godot/imported/hero_paladin.png-895ff4bd30071fbf3b253c0bc7926f9f.ctex"
+uid="uid://c1cscdjwwxij1"
+path="res://.godot/imported/enemy_forge_spider_sheet.png-144fc19dbebdb70af02069146c0239ff.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/hero_paladin.png"
-dest_files=["res://.godot/imported/hero_paladin.png-895ff4bd30071fbf3b253c0bc7926f9f.ctex"]
+source_file="res://assets/sprites/enemy_forge_spider_sheet.png"
+dest_files=["res://.godot/imported/enemy_forge_spider_sheet.png-144fc19dbebdb70af02069146c0239ff.ctex"]
 
 [params]
 

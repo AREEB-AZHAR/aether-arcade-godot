@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://d1gmmyn76byl1"
-path="res://.godot/imported/boss_colossus.png-35126f734bc90e8f72775d6797d54cfa.ctex"
+uid="uid://d0nf41cvyrvds"
+path="res://.godot/imported/hero_skyship_sheet.png-5cbc42c6fc6e8d46368d02f2ff2811a5.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/boss_colossus.png"
-dest_files=["res://.godot/imported/boss_colossus.png-35126f734bc90e8f72775d6797d54cfa.ctex"]
+source_file="res://assets/sprites/hero_skyship_sheet.png"
+dest_files=["res://.godot/imported/hero_skyship_sheet.png-5cbc42c6fc6e8d46368d02f2ff2811a5.ctex"]
 
 [params]
 

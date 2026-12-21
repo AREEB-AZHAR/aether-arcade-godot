@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://voh02i2jd0c6"
-path="res://.godot/imported/boss_shogun.png-92fad25e04d483496c1fa1df88980bb2.ctex"
+uid="uid://crfabj0ee2mi"
+path="res://.godot/imported/boss_eclipse_warden_sheet.png-a6479949797ed468ecfe1e9f1913eafc.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/boss_shogun.png"
-dest_files=["res://.godot/imported/boss_shogun.png-92fad25e04d483496c1fa1df88980bb2.ctex"]
+source_file="res://assets/sprites/boss_eclipse_warden_sheet.png"
+dest_files=["res://.godot/imported/boss_eclipse_warden_sheet.png-a6479949797ed468ecfe1e9f1913eafc.ctex"]
 
 [params]
 

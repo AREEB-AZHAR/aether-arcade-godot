@@ -19,10 +19,6 @@ var _fx := ParticleSystem.new()
 var _combo := CombatJuice.ComboTracker.new()
 var _pulse := CombatJuice.ScreenPulse.new()
 
-var _tex_hero: Texture2D
-var _tex_wraith: Texture2D
-var _tex_boss: Texture2D
-
 var _player: Dictionary = {}
 var _enemies: Array[Dictionary] = []
 var _gems: Array[Dictionary] = []
@@ -80,9 +76,6 @@ const RELIC_POOL: Array[Dictionary] = [
 ]
 
 func _ready() -> void:
-	_tex_hero = load("res://assets/sprites/hero_paladin.png") as Texture2D
-	_tex_wraith = load("res://assets/sprites/enemy_void_wraith.png") as Texture2D
-	_tex_boss = load("res://assets/sprites/boss_eclipse_warden.png") as Texture2D
 	_setup_layers()
 	_build_hud()
 	_seed_world()
@@ -218,19 +211,19 @@ func _spawn_wave_enemy(forced_type: String = "") -> void:
 	var sc := 1.0 + float(_wave - 1) * 0.22
 	if etype == "boss":
 		_enemies.append({
-			"type": "boss", "x": sx, "y": sy, "r": 50.0,
+			"type": "boss", "x": sx, "y": sy, "r": 62.5,
 			"hp": roundf(360.0 * sc), "max_hp": roundf(360.0 * sc),
 			"spd": 110.0, "dmg": 22.0, "xp": 35, "hit_flash": 0.0, "blade_cd": 0.0,
 		})
 	elif etype == "charger":
 		_enemies.append({
-			"type": "charger", "x": sx, "y": sy, "r": 22.0,
+			"type": "charger", "x": sx, "y": sy, "r": 27.5,
 			"hp": roundf(42.0 * sc), "max_hp": roundf(42.0 * sc),
 			"spd": 148.0, "dmg": 12.0, "xp": 12, "hit_flash": 0.0, "blade_cd": 0.0,
 		})
 	else:
 		_enemies.append({
-			"type": "wraith", "x": sx, "y": sy, "r": 18.0,
+			"type": "wraith", "x": sx, "y": sy, "r": 22.5,
 			"hp": roundf(24.0 * sc), "max_hp": roundf(24.0 * sc),
 			"spd": 102.0, "dmg": 8.0, "xp": 8, "hit_flash": 0.0, "blade_cd": 0.0,
 		})
@@ -555,19 +548,20 @@ class _WorldDraw extends Node2D:
 			draw_circle(gp, 5.2, gm["col"])
 			draw_circle(gp, 2.2, Color.WHITE)
 
-		# Enemies
+		# Enemies (6-frame animated sprite sheets!)
 		for e in game._enemies:
 			var ep := Vector2(float(e["x"]), float(e["y"]))
 			if not bounds.has_point(ep): continue
 			var is_boss := str(e["type"]) == "boss"
 			var mod := Color(2.0, 2.0, 2.0, 1.0) if float(e["hit_flash"]) > 0.0 else (Color("#f472b6") if str(e["type"]) == "charger" else Color.WHITE)
-			if is_boss and game._tex_boss != null:
-				draw_texture_rect(game._tex_boss, Rect2(ep - Vector2(68, 64), Vector2(136, 128)), false, mod)
+			var ef := 5 if float(e["hit_flash"]) > 0.0 else (2 + (int(floor(now * 6.5 + ep.x * 0.03)) % 2))
+			if is_boss:
+				SpriteAtlas.draw_sheet_frame_h(self, "boss_eclipse_warden", ep, 168.0, ef, false, mod)
 				var ratio := clampf(float(e["hp"]) / float(e["max_hp"]), 0.0, 1.0)
-				draw_rect(Rect2(ep.x - 46, ep.y - 62, 92, 5), Color(0.06, 0.09, 0.16, 0.85))
-				draw_rect(Rect2(ep.x - 46, ep.y - 62, 92 * ratio, 5), Color("#eab308"))
-			elif game._tex_wraith != null:
-				draw_texture_rect(game._tex_wraith, Rect2(ep - Vector2(24, 20), Vector2(48, 40)), false, mod)
+				draw_rect(Rect2(ep.x - 56, ep.y - 78, 112, 6), Color(0.06, 0.09, 0.16, 0.85))
+				draw_rect(Rect2(ep.x - 56, ep.y - 78, 112 * ratio, 6), Color("#eab308"))
+			else:
+				SpriteAtlas.draw_sheet_frame_h(self, "enemy_void_wraith", ep, 56.0, ef, false, mod)
 
 		# Player + Orbital Solar Blades
 		var p: Dictionary = game._player
@@ -580,11 +574,10 @@ class _WorldDraw extends Node2D:
 			draw_set_transform(bp, a + PI * 0.5, Vector2.ONE)
 			draw_colored_polygon(PackedVector2Array([Vector2(13, 0), Vector2(-7, -6), Vector2(-4, 0), Vector2(-7, 6)]), Color("#fde047"))
 			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-		if game._tex_hero != null:
-			var hmod := Color(2.0, 2.0, 2.0, 1.0) if float(p["hit_flash"]) > 0.0 else (Color(1, 1, 1, 0.55) if float(p["invuln"]) > 0.0 else Color.WHITE)
-			draw_set_transform(ppos, 0.0, Vector2(float(p["facing"]), 1.0))
-			draw_texture_rect(game._tex_hero, Rect2(Vector2(-30, -30), Vector2(60, 60)), false, hmod)
-			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		var hmod := Color(2.0, 2.0, 2.0, 1.0) if float(p["hit_flash"]) > 0.0 else (Color(1, 1, 1, 0.55) if float(p["invuln"]) > 0.0 else Color.WHITE)
+		var moving := absf(float(p["vx"])) > 24.0 or absf(float(p["vy"])) > 24.0
+		var hf := 5 if (float(p["hit_flash"]) > 0.0 or float(p["dash_timer"]) > 0.0) else ((2 + (int(floor(now * 8.0)) % 2)) if moving else (int(floor(now * 3.0)) % 2))
+		SpriteAtlas.draw_sheet_frame_h(self, "hero_paladin", ppos, 66.0, hf, float(p["facing"]) < 0.0, hmod)
 
 		# Arc Lightning
 		for arc in game._arcs:

@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://ckwa6d0xtitpm"
-path="res://.godot/imported/boss_dreadnought.png-8b7f99dafe9ff7b088ca32b220be71d7.ctex"
+uid="uid://cl32c1yf047dv"
+path="res://.godot/imported/hero_bathysphere_sheet.png-c8fb706ad49f1bffea98849c499478e6.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/boss_dreadnought.png"
-dest_files=["res://.godot/imported/boss_dreadnought.png-8b7f99dafe9ff7b088ca32b220be71d7.ctex"]
+source_file="res://assets/sprites/hero_bathysphere_sheet.png"
+dest_files=["res://.godot/imported/hero_bathysphere_sheet.png-c8fb706ad49f1bffea98849c499478e6.ctex"]
 
 [params]
 

@@ -25,10 +25,6 @@ var _orbs := CombatJuice.MagneticOrbPool.new()
 var _combo := CombatJuice.ComboTracker.new()
 var _pulse := CombatJuice.ScreenPulse.new()
 
-var _tex_hero: Texture2D
-var _tex_drone: Texture2D
-var _tex_boss: Texture2D
-
 var _player: Dictionary = {}
 var _enemies: Array[Dictionary] = []
 var _bullets: Array[Dictionary] = []
@@ -68,9 +64,6 @@ var _boss_hp_bar: ProgressBar
 var _hud_last_state: int = -1
 
 func _ready() -> void:
-	_tex_hero = load("res://assets/sprites/hero_skyship.png") as Texture2D
-	_tex_drone = load("res://assets/sprites/enemy_skydrone.png") as Texture2D
-	_tex_boss = load("res://assets/sprites/boss_dreadnought.png") as Texture2D
 	_seed_clouds()
 	_setup_layers()
 	_build_hud()
@@ -693,21 +686,14 @@ class _WorldDraw extends Node2D:
 			if etype == "boss":
 				if not game._boss_exposed:
 					draw_arc(ep, 82.0, now * 1.5, now * 1.5 + TAU, 36, Color(0.75, 0.52, 0.99, 0.72), 3.5)
-				if game._tex_boss != null:
-					var sz := Vector2(210, 108)
-					draw_texture_rect(game._tex_boss, Rect2(ep - sz * 0.5, sz), false, mod)
-				else:
-					draw_circle(ep, 62.0, Color("#f43f5e"))
+				var bf := 5 if flash else (4 if float(e["fire_cd"]) > 0.75 else (2 + (int(floor(now * 6.0)) % 2)))
+				SpriteAtlas.draw_sheet_frame_h(self, "boss_dreadnought", ep, 118.0, bf, false, mod)
 			else:
-				var tex: Texture2D = game._tex_drone
 				var sc := 1.25 if etype == "frigate" else 0.78
-				if tex != null:
-					var sz := Vector2(76.0 * sc, 57.0 * sc)
-					draw_set_transform(ep, float(e["angle"]) + PI, Vector2.ONE)
-					draw_texture_rect(tex, Rect2(-sz * 0.5, sz), false, Color(1.0, 0.75, 0.45, 1.0) if (etype == "frigate" and not flash) else mod)
-					draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-				else:
-					draw_circle(ep, float(e["r"]), Color("#fb923c") if etype == "frigate" else Color("#f43f5e"))
+				var ef := 5 if flash else (2 + (int(floor(now * 7.0 + ep.x * 0.04)) % 2))
+				draw_set_transform(ep, float(e["angle"]) + PI, Vector2.ONE)
+				SpriteAtlas.draw_sheet_frame_h(self, "enemy_skydrone", Vector2.ZERO, 62.0 * sc, ef, false, Color(1.0, 0.75, 0.45, 1.0) if (etype == "frigate" and not flash) else mod)
+				draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 				# Mini HP bar
 				var bw := 54.0 if etype == "frigate" else 34.0
 				var ratio := clampf(float(e["hp"]) / float(e["max_hp"]), 0.0, 1.0)
@@ -725,12 +711,10 @@ class _WorldDraw extends Node2D:
 		var fl := 14.0 + sin(now * 32.0) * 5.0
 		draw_circle(Vector2(-24.0, -7.0), fl * 0.42, Color(0.22, 0.74, 0.97, 0.75))
 		draw_circle(Vector2(-24.0, 7.0), fl * 0.42, Color(0.22, 0.74, 0.97, 0.75))
-		if game._tex_hero != null:
-			var hsz := Vector2(64, 58)
-			var hmod := Color(2.0, 2.0, 2.0, 1.0) if float(p["hit_flash"]) > 0.0 else (Color(1, 1, 1, 0.55) if float(p["invuln"]) > 0.0 else Color.WHITE)
-			draw_texture_rect(game._tex_hero, Rect2(-hsz * 0.5, hsz), false, hmod)
-		else:
-			draw_circle(Vector2.ZERO, 20.0, Color("#38bdf8"))
+		var hmod := Color(2.0, 2.0, 2.0, 1.0) if float(p["hit_flash"]) > 0.0 else (Color(1, 1, 1, 0.55) if float(p["invuln"]) > 0.0 else Color.WHITE)
+		var hf := 5 if (float(p["hit_flash"]) > 0.0 or float(p["boost_timer"]) > 0.0) else (4 if float(p["fire_cd"]) > 0.05 else (2 + (int(floor(now * 8.0)) % 2)))
+		draw_set_transform(ppos, pa, Vector2.ONE)
+		SpriteAtlas.draw_sheet_frame_h(self, "hero_skyship", Vector2.ZERO, 64.0, hf, false, hmod)
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 		# Bullets & Enemy Orbs

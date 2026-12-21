@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cke7p2k47r8q8"
-path="res://.godot/imported/enemy_skydrone.png-a1b221ac07b050e3b2c89927ccd5e937.ctex"
+uid="uid://cux60o1wf54wp"
+path="res://.godot/imported/boss_leviathan_sheet.png-19b434a663d2e25829fa20762b79edc2.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/enemy_skydrone.png"
-dest_files=["res://.godot/imported/enemy_skydrone.png-a1b221ac07b050e3b2c89927ccd5e937.ctex"]
+source_file="res://assets/sprites/boss_leviathan_sheet.png"
+dest_files=["res://.godot/imported/boss_leviathan_sheet.png-19b434a663d2e25829fa20762b79edc2.ctex"]
 
 [params]
 

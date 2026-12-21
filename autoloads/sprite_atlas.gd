@@ -58,12 +58,69 @@ var parallax_textures: Dictionary = {}
 var atlas_textures: Dictionary = {}
 var tile_cache: Dictionary = {}
 
+# Horizontal 6-frame character/enemy/boss sprite sheets: sheet_key -> Texture2D
+const SHEET_FRAME_COUNT: int = 6
+const SHEET_KEYS: Array[String] = [
+	"hero_skyship", "enemy_skydrone", "boss_dreadnought",
+	"hero_bathysphere", "enemy_kraken_drone", "boss_leviathan",
+	"hero_mech", "enemy_forge_spider", "boss_colossus",
+	"hero_ronin", "enemy_samurai", "boss_shogun",
+	"hero_paladin", "enemy_void_wraith", "boss_eclipse_warden",
+]
+var sheet_textures: Dictionary = {}
+
 func _ready() -> void:
 	_load_fonts()
 	_load_ui_textures()
 	_load_and_bake_heroes()
 	_load_and_bake_enemies()
 	_load_world_art()
+	_load_character_sheets()
+
+func _load_character_sheets() -> void:
+	for key in SHEET_KEYS:
+		var sheet_path := "res://assets/sprites/%s_sheet.png" % key
+		if ResourceLoader.exists(sheet_path):
+			sheet_textures[key] = load(sheet_path) as Texture2D
+
+func get_sheet_tex(sheet_key: String) -> Texture2D:
+	return sheet_textures.get(sheet_key, null) as Texture2D
+
+func draw_sheet_frame(ci: CanvasItem, sheet_key: String, pos: Vector2, dest_size: Vector2, frame_idx: int = 0, flip_x: bool = false, modulate: Color = Color.WHITE) -> bool:
+	var tex := sheet_textures.get(sheet_key, null) as Texture2D
+	if tex == null:
+		return false
+	var tw := float(tex.get_width())
+	var th := float(tex.get_height())
+	var is_strip := tw > th * 3.0
+	var src := Rect2(0.0, 0.0, tw, th)
+	if is_strip:
+		var fw := tw / float(SHEET_FRAME_COUNT)
+		var f := posmod(frame_idx, SHEET_FRAME_COUNT)
+		src = Rect2(fw * float(f), 0.0, fw, th)
+	var sx := -1.0 if flip_x else 1.0
+	ci.draw_set_transform(Vector2(roundf(pos.x), roundf(pos.y)), 0.0, Vector2(sx, 1.0))
+	ci.draw_texture_rect_region(tex, Rect2(-dest_size * 0.5, dest_size), src, modulate)
+	ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	return true
+
+func draw_sheet_frame_h(ci: CanvasItem, sheet_key: String, pos: Vector2, target_h: float, frame_idx: int = 0, flip_x: bool = false, modulate: Color = Color.WHITE, anchor_bottom: bool = false) -> bool:
+	var tex := sheet_textures.get(sheet_key, null) as Texture2D
+	if tex == null:
+		return false
+	var tw := float(tex.get_width())
+	var th := float(tex.get_height())
+	var is_strip := tw > th * 3.0
+	var fw := (tw / float(SHEET_FRAME_COUNT)) if is_strip else tw
+	var src := Rect2(fw * float(posmod(frame_idx, SHEET_FRAME_COUNT)), 0.0, fw, th) if is_strip else Rect2(0.0, 0.0, tw, th)
+	var dw := roundf(target_h * (fw / maxf(1.0, th)))
+	var dh := roundf(target_h)
+	var top_y := -dh if anchor_bottom else -dh * 0.5
+	var sx := -1.0 if flip_x else 1.0
+	ci.draw_set_transform(Vector2(roundf(pos.x), roundf(pos.y)), 0.0, Vector2(sx, 1.0))
+	ci.draw_texture_rect_region(tex, Rect2(-dw * 0.5, top_y, dw, dh), src, modulate)
+	ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	return true
 
 func _load_fonts() -> void:
 	font_cinzel_bold = load("res://assets/fonts/Cinzel-700.ttf") as Font

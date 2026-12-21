@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://q8v4s18qran5"
-path="res://.godot/imported/hero_skyship.png-921a6c984cd36989e4fd1753ff980472.ctex"
+uid="uid://bycyetxqlqqjn"
+path="res://.godot/imported/enemy_kraken_drone_sheet.png-cfabacb845fc0d8fed4549e1f7fedc28.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/hero_skyship.png"
-dest_files=["res://.godot/imported/hero_skyship.png-921a6c984cd36989e4fd1753ff980472.ctex"]
+source_file="res://assets/sprites/enemy_kraken_drone_sheet.png"
+dest_files=["res://.godot/imported/enemy_kraken_drone_sheet.png-cfabacb845fc0d8fed4549e1f7fedc28.ctex"]
 
 [params]
 

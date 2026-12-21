@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://di263bxssjjis"
-path="res://.godot/imported/hero_bathysphere.png-faaee1702cec29e23bd6aa40faa70d19.ctex"
+uid="uid://ua6nyhhu16pe"
+path="res://.godot/imported/hero_mech_sheet.png-0098f422eaa6fabc7b68f801cc5ce144.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/hero_bathysphere.png"
-dest_files=["res://.godot/imported/hero_bathysphere.png-faaee1702cec29e23bd6aa40faa70d19.ctex"]
+source_file="res://assets/sprites/hero_mech_sheet.png"
+dest_files=["res://.godot/imported/hero_mech_sheet.png-0098f422eaa6fabc7b68f801cc5ce144.ctex"]
 
 [params]
 
