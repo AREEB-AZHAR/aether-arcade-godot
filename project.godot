@@ -26,6 +26,12 @@ SettingsStore="*res://autoloads/settings_store.gd"
 SaveStore="*res://autoloads/save_store.gd"
 SpriteAtlas="*res://autoloads/sprite_atlas.gd"
 LeaderboardService="*res://autoloads/leaderboard_service.gd"
+AudioFX="*res://autoloads/audio_fx.gd"
+StoryDirector="*res://autoloads/story_director.gd"
+
+[audio]
+
+buses/default_bus_layout="res://default_bus_layout.tres"
 
 [display]
 

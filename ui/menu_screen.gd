@@ -10,6 +10,8 @@ signal launch_game(game_id: String)
 signal launch_gauntlet
 
 var _cards_scroll: ScrollContainer = null
+var _codex_overlay: CodexModal = null
+var _codex_btn: Button = null
 
 @onready var _brand: HBoxContainer = %Brand
 @onready var _lb_btn: Button = %LeaderboardButton
@@ -22,11 +24,28 @@ func _ready() -> void:
 	AetherTheme.fill_parent(self)
 	_brand.gui_input.connect(func(e: InputEvent) -> void:
 		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
+			AudioFX.play("ui_click")
 			back_home.emit()
 	)
-	_lb_btn.pressed.connect(func() -> void: open_leaderboard.emit())
-	_st_btn.pressed.connect(func() -> void: open_settings.emit())
-	_home_btn.pressed.connect(func() -> void: back_home.emit())
+	var actions := get_node_or_null("TopBar/Actions") as HBoxContainer
+	if actions != null:
+		var unlocked := StoryDirector.get_unlocked_count()
+		_codex_btn = AetherTheme.make_button("📖 Codex %d/8" % unlocked, "glass", "sm")
+		_codex_btn.pressed.connect(_open_codex)
+		actions.add_child(_codex_btn)
+		actions.move_child(_codex_btn, 0)
+	_lb_btn.pressed.connect(func() -> void:
+		AudioFX.play("ui_click")
+		open_leaderboard.emit()
+	)
+	_st_btn.pressed.connect(func() -> void:
+		AudioFX.play("ui_click")
+		open_settings.emit()
+	)
+	_home_btn.pressed.connect(func() -> void:
+		AudioFX.play("ui_click")
+		back_home.emit()
+	)
 	# Hide genre filter chips beside SELECT YOUR REALM (they overflowed mobile width)
 	if _chips_row != null:
 		_chips_row.visible = false
@@ -42,6 +61,19 @@ func _ready() -> void:
 	get_viewport().size_changed.connect(_fit_to_viewport)
 	_fit_to_viewport()
 	_rebuild_cards()
+
+func _open_codex() -> void:
+	if _codex_overlay != null:
+		return
+	AudioFX.play("ui_click")
+	var cm := CodexModal.new()
+	cm.closed.connect(func() -> void:
+		_codex_overlay = null
+		if _codex_btn != null:
+			_codex_btn.text = "📖 Codex %d/8" % StoryDirector.get_unlocked_count()
+	)
+	_codex_overlay = cm
+	add_child(cm)
 
 func _fit_to_viewport() -> void:
 	var vp := get_viewport().get_visible_rect().size

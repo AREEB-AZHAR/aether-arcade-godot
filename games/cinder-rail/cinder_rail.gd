@@ -27,6 +27,11 @@ var _corpses: Array[Dictionary] = []
 var _muzzle_flashes: Array[Dictionary] = []
 var _explosions: Array[Dictionary] = []
 var _shell_sparks: Array[Dictionary] = []
+var _pillars: Array[Dictionary] = []
+var _barrels: Array[Dictionary] = []
+var _scorch: Array[Dictionary] = []
+var _hazards: Array[Dictionary] = []
+var _boss_p2_warned: bool = false
 var _bullets: Array[Dictionary] = []
 var _magma_bolts: Array[Dictionary] = []
 
@@ -95,6 +100,7 @@ func _setup_layers() -> void:
 
 func _seed_world() -> void:
 	_bullets.clear(); _magma_bolts.clear(); _enemies.clear(); _corpses.clear(); _muzzle_flashes.clear(); _explosions.clear(); _shell_sparks.clear()
+	_pillars.clear(); _barrels.clear(); _scorch.clear(); _hazards.clear(); _boss_p2_warned = false
 	_fx.clear(); _orbs.clear(); _combo.reset(); _pulse.clear()
 	_over = false; _death_t = 0.0; _victory_slow_mo = false
 	_slow_mo_timer = 0.0; _hitstop_timer = 0.0
@@ -137,6 +143,12 @@ func _seed_world() -> void:
 		"detect_range": 860.0, "alerted": false, "hit_flash": 0.0, "phase_t": 0.0,
 		"recoil": 0.0, "anim_t": 0.0, "atk_anim": 0.0, "atk_dur": 0.28,
 	})
+	# Tactical Iron Barricades (real bullet/body cover)
+	for pp: Vector2 in [Vector2(-350.0, -195.0), Vector2(-350.0, 195.0), Vector2(40.0, -135.0), Vector2(40.0, 135.0), Vector2(360.0, -175.0), Vector2(360.0, 175.0)]:
+		_pillars.append({"x": pp.x, "y": pp.y, "r": 30.0})
+	# 6 Explosive Slag Barrels (chain-detonate for massive AoE & combo extend!)
+	for bp: Vector2 in [Vector2(-240.0, -340.0), Vector2(-210.0, 320.0), Vector2(180.0, -290.0), Vector2(160.0, 290.0), Vector2(470.0, -190.0), Vector2(470.0, 190.0)]:
+		_barrels.append({"x": bp.x, "y": bp.y, "r": 18.0, "hp": 22.0, "flash": 0.0})
 	_update_hud()
 
 func restart_run() -> void:
@@ -311,21 +323,38 @@ func _step(dt: float) -> void:
 	var mv := SettingsStore.get_move_vector("cinder-rail")
 	if float(_player["charge_timer"]) > 0.0:
 		_player["charge_timer"] = float(_player["charge_timer"]) - dt
-		# Ram damage while piston-charging!
+		# Ram damage + strong knockback while piston-charging!
 		for e in _enemies.duplicate():
-			if Vector2(float(e["x"]) - float(_player["x"]), float(e["y"]) - float(_player["y"])).length() < float(e["r"]) + 28.0:
+			var ev := Vector2(float(e["x"]) - float(_player["x"]), float(e["y"]) - float(_player["y"]))
+			if ev.length() < float(e["r"]) + 30.0:
+				var kn := ev.normalized() if ev.length_squared() > 1.0 else Vector2(cos(float(_player["angle"])), sin(float(_player["angle"])))
+				if str(e["type"]) == "spider":
+					e["x"] = clampf(float(e["x"]) + kn.x * 460.0 * dt, -HALF_W + 30.0, HALF_W - 30.0)
+					e["y"] = clampf(float(e["y"]) + kn.y * 460.0 * dt, -HALF_H + 30.0, HALF_H - 30.0)
+					e["stun"] = maxf(float(e["stun"]), 0.28)
 				if str(e["type"]) != "boss" or _boss_exposed:
-					_damage_enemy(e, 24.0 * dt * 10.0)
+					_damage_enemy(e, 26.0 * dt * 10.0)
+		for br in _barrels.duplicate():
+			if Vector2(float(br["x"]) - float(_player["x"]), float(br["y"]) - float(_player["y"])).length() < float(br["r"]) + 28.0:
+				_detonate_barrel(br)
 	else:
 		var spd := 310.0 * _combo.get_speed_mult()
 		_player["vx"] = lerpf(float(_player["vx"]), mv.x * spd, minf(1.0, dt * 10.0))
 		_player["vy"] = lerpf(float(_player["vy"]), mv.y * spd, minf(1.0, dt * 10.0))
-	_player["x"] = clampf(float(_player["x"]) + float(_player["vx"]) * dt, -HALF_W + 48.0, HALF_W - 48.0)
-	_player["y"] = clampf(float(_player["y"]) + float(_player["vy"]) * dt, -HALF_H + 48.0, HALF_H - 48.0)
+	var nx_p := clampf(float(_player["x"]) + float(_player["vx"]) * dt, -HALF_W + 48.0, HALF_W - 48.0)
+	var ny_p := clampf(float(_player["y"]) + float(_player["vy"]) * dt, -HALF_H + 48.0, HALF_H - 48.0)
+	for pl in _pillars:
+		var res := EnemyAI.resolve_circle_pillar(nx_p, ny_p, 22.0, float(pl["x"]), float(pl["y"]), float(pl["r"]))
+		nx_p = res.x; ny_p = res.y
+	_player["x"] = nx_p; _player["y"] = ny_p
+	# Molten Magma River Trenches along upper/lower edges (mild burn if player lingers off-charge)
+	if (ny_p < -462.0 or ny_p > 462.0) and float(_player["charge_timer"]) <= 0.0 and float(_player["invuln"]) <= 0.0:
+		_damage_player(10.0)
 
 	# 3-Pellet Molten Scatter-Cannon
 	if (_mouse_firing or SettingsStore.touch_shoot_held) and float(_player["fire_cd"]) <= 0.0 and not _over:
-		_player["fire_cd"] = 0.28
+		_player["fire_cd"] = 0.28 / _combo.get_fire_rate_mult()
+		AudioFX.play("shoot_scatter", randf_range(0.92, 1.08), -1.0, 75)
 		_player["atk_anim"] = 0.24
 		_player["atk_dur"] = 0.24
 		_player["recoil"] = 7.5
@@ -400,7 +429,11 @@ func _step(dt: float) -> void:
 
 	_update_bullets(dt, tight)
 	_update_magma_bolts(dt)
+	_update_hazards(dt)
 	_update_enemies(dt)
+	for br in _barrels:
+		if float(br["flash"]) > 0.0:
+			br["flash"] = maxf(0.0, float(br["flash"]) - dt)
 	_combo.update(dt); _pulse.update(dt); _fx.update(dt)
 	_orbs.update(dt, float(_player["x"]), float(_player["y"]), 165.0, 30.0, func(k: String, v: int) -> void:
 		if k == "hp":
@@ -420,6 +453,20 @@ func _update_bullets(dt: float, tight: Rect2) -> void:
 		var nx := float(b["x"]) + float(b["vx"]) * dt; var ny := float(b["y"]) + float(b["vy"]) * dt
 		b["x"] = nx; b["y"] = ny
 		if Vector2(nx - float(b["sx"]), ny - float(b["sy"])).length() > MAX_BULLET_RANGE or not tight.has_point(Vector2(nx, ny)):
+			_bullets.remove_at(i); i -= 1; continue
+		if EnemyAI.point_hits_pillar(nx, ny, float(b["r"]), _pillars):
+			_fx.spawn_burst(nx, ny, Color("#fde047"), 3, 90.0)
+			_bullets.remove_at(i); i -= 1; continue
+		var hit_br := false
+		for br in _barrels.duplicate():
+			var brr := float(br["r"]) + float(b["r"])
+			if Vector2(nx - float(br["x"]), ny - float(br["y"])).length_squared() <= brr * brr:
+				br["hp"] = float(br["hp"]) - float(b["dmg"])
+				br["flash"] = 0.09
+				if float(br["hp"]) <= 0.0:
+					_detonate_barrel(br)
+				hit_br = true; break
+		if hit_br:
 			_bullets.remove_at(i); i -= 1; continue
 		var hit := false
 		for e in _enemies.duplicate():
@@ -445,6 +492,9 @@ func _update_magma_bolts(dt: float) -> void:
 			_magma_bolts.remove_at(i); i -= 1; continue
 		m["x"] = float(m["x"]) + float(m["vx"]) * dt
 		m["y"] = float(m["y"]) + float(m["vy"]) * dt
+		if EnemyAI.point_hits_pillar(float(m["x"]), float(m["y"]), float(m["r"]), _pillars):
+			_fx.spawn_burst(float(m["x"]), float(m["y"]), Color("#f97316"), 4, 95.0)
+			_magma_bolts.remove_at(i); i -= 1; continue
 		if Vector2(float(m["x"]) - px, float(m["y"]) - py).length() < float(m["r"]) + 16.0:
 			if float(_player["invuln"]) <= 0.0 and float(_player["charge_timer"]) <= 0.0:
 				_damage_player(float(m["dmg"]))
@@ -476,17 +526,36 @@ func _update_enemies(dt: float) -> void:
 		var etype := str(e["type"]); var ta := atan2(dy, dx)
 		e["angle"] = ta
 		if etype == "spider":
-			var spd := 165.0 if dist > 160.0 else -40.0
-			e["x"] = float(e["x"]) + cos(ta) * spd * dt
-			e["y"] = float(e["y"]) + sin(ta) * spd * dt
+			var sep := EnemyAI.compute_separation(e, _enemies, 68.0, 125.0)
+			var flank_sign := 1.0 if int(float(e["phase_t"])) % 2 == 0 else -1.0
+			var spd := 165.0 if dist > 175.0 else -42.0
+			var steer_x := cos(ta) * spd + (-sin(ta) * flank_sign * 72.0 if dist < 340.0 else 0.0) + sep.x
+			var steer_y := sin(ta) * spd + (cos(ta) * flank_sign * 72.0 if dist < 340.0 else 0.0) + sep.y
+			var ex_n := clampf(float(e["x"]) + steer_x * dt, -HALF_W + 30.0, HALF_W - 30.0)
+			var ey_n := clampf(float(e["y"]) + steer_y * dt, -HALF_H + 30.0, HALF_H - 30.0)
+			for pl in _pillars:
+				var pres := EnemyAI.resolve_circle_pillar(ex_n, ey_n, float(e["r"]), float(pl["x"]), float(pl["y"]), float(pl["r"]))
+				ex_n = pres.x; ey_n = pres.y
+			e["x"] = ex_n; e["y"] = ey_n
+			# Environmental hazard kill bonus: knocking/luring spiders into upper/lower magma trenches melts them!
+			if ey_n < -456.0 or ey_n > 456.0:
+				e["burn_cd"] = float(e.get("burn_cd", 0.0)) - dt
+				if float(e["burn_cd"]) <= 0.0:
+					e["burn_cd"] = 0.45
+					_fx.spawn_text(ex_n, ey_n - 26.0, "🔥 MELTED!", Color("#fde047"), 1.05)
+					_combo.extend_timer(1.4)
+					_damage_enemy(e, 34.0)
+					continue
 			if float(e["fire_cd"]) <= 0.0 and dist < 480.0:
 				e["fire_cd"] = 1.45
 				e["atk_anim"] = 0.20; e["atk_dur"] = 0.20; e["recoil"] = 3.5
 				var ex := float(e["x"]); var ey := float(e["y"])
-				_magma_bolts.append({"x": ex + cos(ta) * 18.0, "y": ey + sin(ta) * 18.0, "vx": cos(ta) * 310.0, "vy": sin(ta) * 310.0, "r": 8.0, "dmg": 14.0, "life": 2.4, "col": Color("#f97316")})
+				var ldir := EnemyAI.lead_aim_dir(Vector2(ex, ey), Vector2(px, py), Vector2(float(_player["vx"]), float(_player["vy"])), 315.0, 0.45)
+				var la := ldir.angle()
+				_magma_bolts.append({"x": ex + cos(la) * 18.0, "y": ey + sin(la) * 18.0, "vx": ldir.x * 315.0, "vy": ldir.y * 315.0, "r": 8.0, "dmg": 14.0, "life": 2.4, "col": Color("#f97316")})
 				_muzzle_flashes.append({
-					"x": ex + cos(ta) * 20.0, "y": ey + sin(ta) * 20.0, "vx": cos(ta) * 45.0, "vy": sin(ta) * 45.0,
-					"a": ta, "life": 0.16, "max": 0.16, "s": 0.65, "style": "fire",
+					"x": ex + cos(la) * 20.0, "y": ey + sin(la) * 20.0, "vx": ldir.x * 45.0, "vy": ldir.y * 45.0,
+					"a": la, "life": 0.16, "max": 0.16, "s": 0.65, "style": "fire",
 					"outer": Color("#f97316"), "mid": Color("#fde047"), "core": Color.WHITE,
 				})
 		elif etype == "crucible":
@@ -503,12 +572,28 @@ func _update_enemies(dt: float) -> void:
 				})
 		elif etype == "boss":
 			var p2 := float(e["hp"]) < float(e["max_hp"]) * 0.5
-			e["y"] = clampf(float(e["y"]) + sin(float(e["phase_t"]) * (1.4 if p2 else 0.85)) * (110.0 if p2 else 68.0) * dt, -420.0, 420.0)
-			if float(e["fire_cd"]) <= 0.0 and dist < 840.0:
-				e["fire_cd"] = 0.90 if p2 else 1.25
+			if p2 and not _boss_p2_warned:
+				_boss_p2_warned = true
+				AudioFX.play("boss_warn")
+				_pulse.trigger(Color("#ef4444"), 0.35, 0.32)
+				_fx.spawn_text(float(e["x"]), float(e["y"]) - 92.0, "⚠ COLOSSUS OVERHEATED! ⚠", Color("#fde047"), 1.35)
+			e["y"] = clampf(float(e["y"]) + sin(float(e["phase_t"]) * (1.45 if p2 else 0.85)) * (115.0 if p2 else 68.0) * dt, -390.0, 390.0)
+			if float(e["fire_cd"]) <= 0.0 and dist < 860.0:
+				e["fire_cd"] = 0.92 if p2 else 1.25
 				e["atk_anim"] = 0.28; e["atk_dur"] = 0.28; e["recoil"] = 7.0
 				var vi := int(e["volley_idx"]); e["volley_idx"] = vi + 1
 				var bx0 := float(e["x"]); var by0 := float(e["y"])
+				if vi % 3 == 0:
+					# Telegraphed Hammer Slam / Shoulder Mortar Rain!
+					var drops := 3 if p2 else 2
+					for _dk in range(drops):
+						var tx := clampf(px + randf_range(-130.0, 130.0), -HALF_W + 80.0, HALF_W - 80.0)
+						var ty := clampf(py + randf_range(-110.0, 110.0), -420.0, 420.0)
+						_hazards.append({"kind": "slam", "x": tx, "y": ty, "r": 76.0, "t": 0.0, "dur": 0.82, "dmg": 22.0})
+					AudioFX.play("boss_warn", 1.25, -4.0)
+				if vi % 4 == 2 and p2:
+					# Phase 2 Rail-Track Bull Charge corridor warning!
+					_hazards.append({"kind": "beam", "x1": bx0, "y1": by0, "x2": -HALF_W + 40.0, "y2": by0, "hw": 36.0, "t": 0.0, "dur": 0.95, "dmg": 24.0})
 				if vi % 3 == 0 and _boss_exposed:
 					var cnt := 12 if p2 else 8
 					for k in range(cnt):
@@ -529,10 +614,65 @@ func _update_enemies(dt: float) -> void:
 						"outer": Color("#ef4444"), "mid": Color("#fde047"), "core": Color.WHITE,
 					})
 
+func _detonate_barrel(br: Dictionary) -> void:
+	if not _barrels.has(br): return
+	var bx := float(br["x"]); var by := float(br["y"])
+	_barrels.erase(br)
+	_scorch.append({"x": bx, "y": by, "r": 58.0, "life": 12.0})
+	_explosions.append({"x": bx, "y": by, "size": 195.0, "life": 0.42, "max": 0.42, "rot": randf() * TAU})
+	_cam.add_shake(14.0); _hitstop_timer = 0.045
+	_pulse.trigger(Color("#f97316"), 0.30, 0.22)
+	_fx.spawn_ring(bx, by, 175.0, Color("#f97316"), 0.34, 4.5)
+	_fx.spawn_burst(bx, by, Color("#fde047"), 18, 220.0)
+	_fx.spawn_text(bx, by - 28.0, "BOOM!", Color("#fde047"), 1.35)
+	AudioFX.play("barrel_boom")
+	CombatJuice.trigger_haptic("crit")
+	_combo.extend_timer(2.2)
+	for e in _enemies.duplicate():
+		if Vector2(float(e["x"]) - bx, float(e["y"]) - by).length() <= 175.0:
+			if str(e["type"]) != "boss" or _boss_exposed:
+				_damage_enemy(e, 105.0)
+	for o in _barrels.duplicate():
+		if Vector2(float(o["x"]) - bx, float(o["y"]) - by).length() <= 175.0:
+			_detonate_barrel(o)
+
+func _update_hazards(dt: float) -> void:
+	var px := float(_player["x"]); var py := float(_player["y"])
+	var sc_i := _scorch.size() - 1
+	while sc_i >= 0:
+		_scorch[sc_i]["life"] = float(_scorch[sc_i]["life"]) - dt
+		if float(_scorch[sc_i]["life"]) <= 0.0:
+			_scorch.remove_at(sc_i)
+		sc_i -= 1
+	var hi := _hazards.size() - 1
+	while hi >= 0:
+		var hz := _hazards[hi]
+		hz["t"] = float(hz["t"]) + dt
+		if float(hz["t"]) >= float(hz["dur"]):
+			if str(hz["kind"]) == "slam":
+				var hx := float(hz["x"]); var hy := float(hz["y"]); var hr := float(hz["r"])
+				_scorch.append({"x": hx, "y": hy, "r": hr * 0.72, "life": 8.0})
+				_explosions.append({"x": hx, "y": hy, "size": hr * 2.1, "life": 0.36, "max": 0.36, "rot": randf() * TAU})
+				AudioFX.play("barrel_boom", 1.15, -3.0)
+				_cam.add_shake(10.0)
+				if Vector2(px - hx, py - hy).length() <= hr and float(_player["charge_timer"]) <= 0.0:
+					_damage_player(float(hz["dmg"]))
+			else:
+				var y1 := float(hz["y1"]); var x1 := float(hz["x1"]); var x2 := float(hz["x2"])
+				var hw := float(hz["hw"])
+				_cam.add_shake(12.0); AudioFX.play("barrel_boom", 0.90, -2.0)
+				for k in range(5):
+					_explosions.append({"x": lerpf(x1, x2, float(k) / 4.0), "y": y1, "size": 120.0, "life": 0.30, "max": 0.30, "rot": randf() * TAU})
+				if py >= y1 - hw and py <= y1 + hw and px >= minf(x1, x2) and px <= maxf(x1, x2) and float(_player["charge_timer"]) <= 0.0:
+					_damage_player(float(hz["dmg"]))
+			_hazards.remove_at(hi)
+		hi -= 1
+
 func _damage_enemy(e: Dictionary, dmg: float) -> void:
 	if not _enemies.has(e): return
 	e["hp"] = float(e["hp"]) - dmg; e["hit_flash"] = 0.12; e["alerted"] = true
 	_fx.spawn_text(float(e["x"]), float(e["y"]) - float(e["r"]) - 10.0, str(int(roundf(dmg))), Color("#fde047"), 0.95)
+	AudioFX.play_hit(_combo.count)
 	CombatJuice.trigger_haptic("hit")
 	if float(e["hp"]) <= 0.0:
 		var ex := float(e["x"]); var ey := float(e["y"]); var etype := str(e["type"])
@@ -547,6 +687,12 @@ func _damage_enemy(e: Dictionary, dmg: float) -> void:
 				"t": 0.0, "dur": SpriteAtlas.get_entity_state_duration(death_key, "death", 0.65),
 			})
 		_enemies.erase(e); _combo.register_kill()
+		var ms := _combo.consume_milestone()
+		if not ms.is_empty():
+			AudioFX.play("overdrive_pop")
+			_fx.spawn_text(float(_player["x"]), float(_player["y"]) - 58.0, ms, Color("#fde047"), 1.35)
+		if etype != "spider":
+			AudioFX.play("barrel_boom", 0.95 if etype == "boss" else 1.1)
 		_cam.add_shake(16.0 if etype == "boss" else (10.0 if etype == "crucible" else 5.0))
 		_explosions.append({"x": ex, "y": ey, "size": 220.0 if etype == "boss" else (138.0 if etype == "crucible" else 92.0), "life": 0.44 if etype == "boss" else 0.30, "max": 0.44 if etype == "boss" else 0.30, "rot": randf() * TAU})
 		_fx.spawn_burst(ex, ey, Color("#f97316"), 28 if etype == "boss" else 16, 240.0)
@@ -681,7 +827,48 @@ class _WorldDraw extends Node2D:
 		game._cam.apply_to_transform(game._world_node, vs, alpha)
 		var bounds: Rect2 = game._cam.get_visible_bounds(vs, 140.0, alpha)
 		var now: float = game._now_sec
-		draw_rect(Rect2(-HALF_W, -HALF_H, ARENA_W, ARENA_H), Color(0.98, 0.45, 0.09, 0.28), false, 3.0)
+		# Foundry Rail-Yard Deck, Magma River Trenches, Rail Track & Anvil Platforms
+		draw_rect(Rect2(-HALF_W, -HALF_H, ARENA_W, ARENA_H), Color(0.11, 0.07, 0.08, 0.52))
+		var lava_p := 0.72 + sin(now * 3.8) * 0.18
+		draw_rect(Rect2(-HALF_W, -HALF_H, ARENA_W, 82.0), Color(0.95, 0.28, 0.05, 0.42 * lava_p))
+		draw_rect(Rect2(-HALF_W, HALF_H - 82.0, ARENA_W, 82.0), Color(0.95, 0.28, 0.05, 0.42 * lava_p))
+		draw_line(Vector2(-HALF_W, -458.0), Vector2(HALF_W, -458.0), Color("#fbbf24"), 3.5)
+		draw_line(Vector2(-HALF_W, 458.0), Vector2(HALF_W, 458.0), Color("#fbbf24"), 3.5)
+		# Central Steel Rail Track + Sleepers
+		draw_rect(Rect2(-HALF_W, -38.0, ARENA_W, 76.0), Color(0.16, 0.13, 0.14, 0.65))
+		var tx := -HALF_W + 24.0
+		while tx < HALF_W:
+			if tx >= bounds.position.x - 20.0 and tx <= bounds.end.x + 20.0:
+				draw_rect(Rect2(tx, -34.0, 10.0, 68.0), Color(0.28, 0.20, 0.16, 0.75))
+			tx += 52.0
+		draw_line(Vector2(-HALF_W, -24.0), Vector2(HALF_W, -24.0), Color("#94a3b8"), 3.5)
+		draw_line(Vector2(-HALF_W, 24.0), Vector2(HALF_W, 24.0), Color("#94a3b8"), 3.5)
+		# 3 Anvil Foundry Pads under Crucibles
+		for c_pad: Vector2 in [Vector2(-120.0, -410.0), Vector2(-70.0, 410.0), Vector2(400.0, -330.0)]:
+			draw_circle(c_pad, 62.0, Color(0.18, 0.14, 0.15, 0.72))
+			draw_arc(c_pad, 62.0, 0.0, TAU, 24, Color(0.98, 0.45, 0.09, 0.45), 2.5)
+		# Scorch Decals & Ground Hazard Telegraphs
+		for sc in game._scorch:
+			var sa := clampf(float(sc["life"]) / 8.0, 0.0, 1.0) * 0.45
+			draw_circle(Vector2(float(sc["x"]), float(sc["y"])), float(sc["r"]), Color(0.05, 0.03, 0.04, sa))
+		for hz in game._hazards:
+			var hp := clampf(float(hz["t"]) / float(hz["dur"]), 0.0, 1.0)
+			if str(hz["kind"]) == "slam":
+				EnemyAI.draw_impact_circle(self, Vector2(float(hz["x"]), float(hz["y"])), float(hz["r"]), hp, Color("#ef4444"))
+			else:
+				EnemyAI.draw_dash_corridor(self, Vector2(float(hz["x1"]), float(hz["y1"])), Vector2(float(hz["x2"]), float(hz["y2"])), float(hz["hw"]), hp, Color("#f97316"))
+		# Iron Cover Pillars & Explosive Slag Barrels
+		for pl in game._pillars:
+			EnemyAI.draw_cover_pillar(self, Vector2(float(pl["x"]), float(pl["y"])), float(pl["r"]), Color("#3b3538"), Color("#f59e0b"), Color(0.98, 0.45, 0.09, 0.16))
+		for br in game._barrels:
+			var bp := Vector2(float(br["x"]), float(br["y"]))
+			if not bounds.has_point(bp): continue
+			var bfl := float(br["flash"]) > 0.0
+			draw_circle(bp, 22.0, Color(0.98, 0.35, 0.08, 0.25 + sin(now * 6.0 + bp.x) * 0.08))
+			draw_circle(bp, float(br["r"]), Color.WHITE if bfl else Color("#991b1b"))
+			draw_arc(bp, float(br["r"]) - 3.0, 0.0, TAU, 14, Color("#fde047"), 2.4)
+			draw_circle(bp, 5.5, Color("#fb923c"))
+		draw_rect(Rect2(-HALF_W, -HALF_H, ARENA_W, ARENA_H), Color(0.98, 0.45, 0.09, 0.34), false, 3.0)
 		game._orbs.render(self, now, bounds)
 
 		var p: Dictionary = game._player

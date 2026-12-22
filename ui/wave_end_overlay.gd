@@ -23,6 +23,10 @@ func _ready() -> void:
 	AetherTheme.fill_parent(self)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	_result = LeaderboardService.submit_stage_completion(game_id, maxi(1, wave_reached))
+	if wave_reached >= 3:
+		StoryDirector.unlock_realm_codex(game_id)
+	AudioFX.play("victory_fanfare" if bool(_result.get("is_new_best", false)) else "portal_open", 1.0, -1.5, 200)
+	CombatJuice.trigger_haptic("overdrive", true)
 
 	var is_new_best := bool(_result.get("is_new_best", false))
 	var dim := ColorRect.new()
@@ -87,11 +91,21 @@ func _build_modal(is_new_best: bool) -> void:
 	pill_c.add_child(pill)
 	vb.add_child(pill_c)
 
-	# Title + subtitle
+	# Title + subtitle + Style Rank badge (S / A / B / C)
+	var rank_info := CombatJuice.compute_style_rank(true, maxi(1, wave_reached), int(run_stats.get("best_combo", 0)), int(run_stats.get("parries", 0)))
 	var title_txt := "★ NEW BEST WAVE!" if is_new_best else "DEFEATED — RUN SUMMARY"
 	vb.add_child(AetherTheme.make_label(title_txt, 24, AetherTheme.GOLD if is_new_best else Color("#fb7185"), "cinzel_black", HORIZONTAL_ALIGNMENT_CENTER))
-	if not subtitle.is_empty():
-		var sl := AetherTheme.make_label(subtitle, 11, AetherTheme.TEXT_SEC, "semibold", HORIZONTAL_ALIGNMENT_CENTER)
+	var rpill_c := CenterContainer.new()
+	var rpill := PanelContainer.new()
+	var rcol: Color = rank_info["col"]
+	rpill.add_theme_stylebox_override("panel", AetherTheme.box(Color(rcol.r, rcol.g, rcol.b, 0.16), rcol, 2, 12, 16, 4))
+	rpill.add_child(AetherTheme.make_label("RANK  %s  •  %s" % [str(rank_info["grade"]), str(rank_info["note"])], 13, rcol, "cinzel_black", HORIZONTAL_ALIGNMENT_CENTER))
+	rpill_c.add_child(rpill)
+	vb.add_child(rpill_c)
+	var ep := StoryDirector.get_epilogue(game_id)
+	if not subtitle.is_empty() or not ep.is_empty():
+		var txt := subtitle if ep.is_empty() else ((subtitle + "\n" + ep) if not subtitle.is_empty() else ep)
+		var sl := AetherTheme.make_label(txt, 11, AetherTheme.TEXT_SEC, "semibold", HORIZONTAL_ALIGNMENT_CENTER)
 		sl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		vb.add_child(sl)
 
@@ -142,7 +156,7 @@ func _build_modal(is_new_best: bool) -> void:
 	var brow := HBoxContainer.new()
 	brow.alignment = BoxContainer.ALIGNMENT_CENTER
 	brow.add_theme_constant_override("separation", 10)
-	var retry_btn := AetherTheme.make_button("↻ PLAY AGAIN", "primary", "md")
+	var retry_btn := AetherTheme.make_button("↻ PLAY AGAIN (R)", "primary", "md")
 	retry_btn.pressed.connect(func() -> void: play_again.emit())
 	var lb_btn := AetherTheme.make_button("🏆 Leaderboard", "glass", "md")
 	lb_btn.pressed.connect(func() -> void: open_leaderboard.emit(game_id))

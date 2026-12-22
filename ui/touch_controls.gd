@@ -163,6 +163,7 @@ func _input(event: InputEvent) -> void:
 					else:
 						_btn_touches[te.index] = act
 						_btn_pressed[act] = true
+						CombatJuice.trigger_haptic("tap")
 						action_triggered.emit(act, true)
 					get_viewport().set_input_as_handled()
 					queue_redraw()

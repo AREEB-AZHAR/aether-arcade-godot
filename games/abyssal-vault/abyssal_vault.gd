@@ -30,6 +30,11 @@ var _enemies: Array[Dictionary] = []
 var _muzzle_flashes: Array[Dictionary] = []
 var _explosions: Array[Dictionary] = []
 var _bubbles: Array[Dictionary] = []
+var _pillars: Array[Dictionary] = []
+var _sea_mines: Array[Dictionary] = []
+var _vents: Array[Dictionary] = []
+var _hazards: Array[Dictionary] = []
+var _boss_p2_warned: bool = false
 var _bullets: Array[Dictionary] = []
 var _mines: Array[Dictionary] = []
 
@@ -98,6 +103,7 @@ func _setup_layers() -> void:
 func _seed_world() -> void:
 	_bullets.clear(); _mines.clear(); _enemies.clear()
 	_muzzle_flashes.clear(); _explosions.clear(); _bubbles.clear()
+	_pillars.clear(); _sea_mines.clear(); _vents.clear(); _hazards.clear(); _boss_p2_warned = false
 	_fx.clear(); _orbs.clear(); _combo.reset(); _pulse.clear()
 	_over = false; _victory_slow_mo = false
 	_portal_active = false; _portal_entered_flag = false
@@ -141,6 +147,15 @@ func _seed_world() -> void:
 		"detect_range": 860.0, "alerted": false, "hit_flash": 0.0, "phase_t": 0.0,
 		"recoil": 0.0, "anim_t": 0.0, "atk_anim": 0.0, "atk_dur": 0.28,
 	})
+	# 5 Bullet-Blocking Sunken Cathedral Basalt Pillars
+	for pp: Vector2 in [Vector2(-360.0, -180.0), Vector2(-340.0, 190.0), Vector2(30.0, 0.0), Vector2(360.0, -185.0), Vector2(360.0, 185.0)]:
+		_pillars.append({"x": pp.x, "y": pp.y, "r": 32.0})
+	# 6 Tethered Naval Mines (shoot or Sonar-pulse to chain-detonate!)
+	for mp: Vector2 in [Vector2(-210.0, -320.0), Vector2(-190.0, 310.0), Vector2(180.0, -270.0), Vector2(170.0, 270.0), Vector2(480.0, -160.0), Vector2(480.0, 160.0)]:
+		_sea_mines.append({"x": mp.x, "y": mp.y, "r": 18.0, "hp": 22.0, "flash": 0.0})
+	# 4 Periodic Hydrothermal Steam Vents
+	for vp: Vector2 in [Vector2(-480.0, -310.0), Vector2(-460.0, 300.0), Vector2(210.0, 0.0), Vector2(510.0, 340.0)]:
+		_vents.append({"x": vp.x, "y": vp.y, "r": 56.0, "t": randf() * 4.0, "period": 4.8})
 	_update_hud()
 
 func restart_run() -> void:
@@ -207,6 +222,7 @@ func _trigger_jet() -> void:
 			"r": randf_range(2.6, 5.2), "life": 0.55, "max": 0.55,
 		})
 	_cam.add_shake(5.0)
+	AudioFX.play("dash_whoosh", 0.85, -2.0)
 	_fx.spawn_ring(float(_player["x"]), float(_player["y"]), 56.0, Color("#14b8a6"), 0.24, 3.0)
 	_fx.spawn_burst(float(_player["x"]), float(_player["y"]), Color("#5eead4"), 14, 190.0)
 	CombatJuice.trigger_haptic("dash")
@@ -225,11 +241,15 @@ func _trigger_sonar() -> void:
 			_fx.spawn_burst(float(m["x"]), float(m["y"]), Color("#5eead4"), 6, 120.0)
 			_mines.remove_at(i); cleared += 1
 		i -= 1
+	for sm in _sea_mines.duplicate():
+		if Vector2(float(sm["x"]) - px, float(sm["y"]) - py).length() <= 320.0:
+			_detonate_sea_mine(sm); cleared += 1
 	for e in _enemies.duplicate():
 		if Vector2(float(e["x"]) - px, float(e["y"]) - py).length() <= 300.0:
-			e["stun"] = 1.6 if str(e["type"]) != "boss" else 0.7
+			e["stun"] = 2.0 if str(e["type"]) != "boss" else 0.85
 			if str(e["type"]) != "boss" or _boss_exposed:
 				_damage_enemy(e, 58.0)
+	AudioFX.play("crit_shatter", 0.78, 0.5)
 	_player["atk_anim"] = 0.24
 	_player["atk_dur"] = 0.24
 	_player["recoil"] = 5.0
@@ -327,12 +347,17 @@ func _step(dt: float) -> void:
 		var spd := 305.0 * _combo.get_speed_mult()
 		_player["vx"] = lerpf(float(_player["vx"]), mv.x * spd, minf(1.0, dt * 7.5))
 		_player["vy"] = lerpf(float(_player["vy"]), mv.y * spd, minf(1.0, dt * 7.5))
-	_player["x"] = clampf(float(_player["x"]) + float(_player["vx"]) * dt, -HALF_W + 48.0, HALF_W - 48.0)
-	_player["y"] = clampf(float(_player["y"]) + float(_player["vy"]) * dt, -HALF_H + 48.0, HALF_H - 48.0)
+	var nx_p := clampf(float(_player["x"]) + float(_player["vx"]) * dt, -HALF_W + 48.0, HALF_W - 48.0)
+	var ny_p := clampf(float(_player["y"]) + float(_player["vy"]) * dt, -HALF_H + 48.0, HALF_H - 48.0)
+	for pl in _pillars:
+		var res := EnemyAI.resolve_circle_pillar(nx_p, ny_p, 22.0, float(pl["x"]), float(pl["y"]), float(pl["r"]))
+		nx_p = res.x; ny_p = res.y
+	_player["x"] = nx_p; _player["y"] = ny_p
 
 	# Plasma Harpoon Bolts
 	if (_mouse_firing or SettingsStore.touch_shoot_held) and float(_player["fire_cd"]) <= 0.0 and not _over:
-		_player["fire_cd"] = 0.16
+		_player["fire_cd"] = 0.16 / _combo.get_fire_rate_mult()
+		AudioFX.play("shoot_harpoon", randf_range(0.92, 1.08), -2.5, 70)
 		_player["atk_anim"] = 0.16
 		_player["atk_dur"] = 0.16
 		_player["recoil"] = 5.4
@@ -389,7 +414,11 @@ func _step(dt: float) -> void:
 
 	_update_bullets(dt, tight)
 	_update_mines(dt)
+	_update_hazards(dt)
 	_update_enemies(dt)
+	for sm in _sea_mines:
+		if float(sm["flash"]) > 0.0:
+			sm["flash"] = maxf(0.0, float(sm["flash"]) - dt)
 	if _portal_active and not _portal_entered_flag:
 		if Vector2(float(_player["x"]) - _portal_pos.x, float(_player["y"]) - _portal_pos.y).length() <= 52.0:
 			_portal_entered_flag = true; _over = true
@@ -416,6 +445,19 @@ func _update_bullets(dt: float, tight: Rect2) -> void:
 		b["x"] = nx; b["y"] = ny
 		if Vector2(nx - float(b["sx"]), ny - float(b["sy"])).length() > MAX_BULLET_RANGE or not tight.has_point(Vector2(nx, ny)):
 			_bullets.remove_at(i); i -= 1; continue
+		if EnemyAI.point_hits_pillar(nx, ny, float(b["r"]), _pillars):
+			_fx.spawn_burst(nx, ny, Color("#5eead4"), 4, 90.0)
+			_bullets.remove_at(i); i -= 1; continue
+		var hit_sm := false
+		for sm in _sea_mines.duplicate():
+			var smr := float(sm["r"]) + float(b["r"])
+			if Vector2(nx - float(sm["x"]), ny - float(sm["y"])).length_squared() <= smr * smr:
+				sm["hp"] = float(sm["hp"]) - float(b["dmg"]); sm["flash"] = 0.09
+				if float(sm["hp"]) <= 0.0:
+					_detonate_sea_mine(sm)
+				hit_sm = true; break
+		if hit_sm:
+			_bullets.remove_at(i); i -= 1; continue
 		var hit := false
 		for e in _enemies.duplicate():
 			var er := float(e["r"]) + float(b["r"])
@@ -440,6 +482,9 @@ func _update_mines(dt: float) -> void:
 			_mines.remove_at(i); i -= 1; continue
 		m["x"] = float(m["x"]) + float(m["vx"]) * dt
 		m["y"] = float(m["y"]) + float(m["vy"]) * dt
+		if EnemyAI.point_hits_pillar(float(m["x"]), float(m["y"]), float(m["r"]), _pillars):
+			_fx.spawn_burst(float(m["x"]), float(m["y"]), Color("#14b8a6"), 4, 90.0)
+			_mines.remove_at(i); i -= 1; continue
 		if Vector2(float(m["x"]) - px, float(m["y"]) - py).length() < float(m["r"]) + 15.0:
 			if float(_player["invuln"]) <= 0.0 and float(_player["jet_timer"]) <= 0.0:
 				_damage_player(float(m["dmg"]))
@@ -471,17 +516,25 @@ func _update_enemies(dt: float) -> void:
 		var etype := str(e["type"]); var ta := atan2(dy, dx)
 		e["angle"] = ta
 		if etype == "drone":
+			var sep := EnemyAI.compute_separation(e, _enemies, 72.0, 130.0)
+			var flank := 1.0 if int(float(e["phase_t"])) % 2 == 0 else -1.0
 			var spd := 135.0 if dist > 190.0 else -50.0
-			e["x"] = float(e["x"]) + (cos(ta) * spd + cos(ta + PI * 0.5) * 80.0) * dt
-			e["y"] = float(e["y"]) + (sin(ta) * spd + sin(ta + PI * 0.5) * 80.0) * dt
+			var ex_n := clampf(float(e["x"]) + (cos(ta) * spd + cos(ta + PI * 0.5 * flank) * 82.0 + sep.x) * dt, -HALF_W + 30.0, HALF_W - 30.0)
+			var ey_n := clampf(float(e["y"]) + (sin(ta) * spd + sin(ta + PI * 0.5 * flank) * 82.0 + sep.y) * dt, -HALF_H + 30.0, HALF_H - 30.0)
+			for pl in _pillars:
+				var pres := EnemyAI.resolve_circle_pillar(ex_n, ey_n, float(e["r"]), float(pl["x"]), float(pl["y"]), float(pl["r"]))
+				ex_n = pres.x; ey_n = pres.y
+			e["x"] = ex_n; e["y"] = ey_n
 			if float(e["fire_cd"]) <= 0.0 and dist < 500.0:
 				e["fire_cd"] = 1.6
 				e["atk_anim"] = 0.22; e["atk_dur"] = 0.22; e["recoil"] = 3.5
 				var ex := float(e["x"]); var ey := float(e["y"])
-				_mines.append({"x": ex + cos(ta) * 18.0, "y": ey + sin(ta) * 18.0, "vx": cos(ta) * 260.0, "vy": sin(ta) * 260.0, "r": 8.0, "dmg": 13.0, "life": 2.8, "col": Color("#a855f7")})
+				var ldir := EnemyAI.lead_aim_dir(Vector2(ex, ey), Vector2(px, py), Vector2(float(_player["vx"]), float(_player["vy"])), 265.0, 0.45)
+				var la := ldir.angle()
+				_mines.append({"x": ex + cos(la) * 18.0, "y": ey + sin(la) * 18.0, "vx": ldir.x * 265.0, "vy": ldir.y * 265.0, "r": 8.0, "dmg": 13.0, "life": 2.8, "col": Color("#a855f7")})
 				_muzzle_flashes.append({
-					"x": ex + cos(ta) * 20.0, "y": ey + sin(ta) * 20.0, "vx": cos(ta) * 40.0, "vy": sin(ta) * 40.0,
-					"a": ta, "life": 0.18, "max": 0.18, "s": 0.78, "style": "plasma",
+					"x": ex + cos(la) * 20.0, "y": ey + sin(la) * 20.0, "vx": ldir.x * 40.0, "vy": ldir.y * 40.0,
+					"a": la, "life": 0.18, "max": 0.18, "s": 0.78, "style": "plasma",
 					"outer": Color("#9333ea"), "mid": Color("#d8b4fe"), "core": Color.WHITE,
 				})
 		elif etype == "relay":
@@ -498,12 +551,20 @@ func _update_enemies(dt: float) -> void:
 				})
 		elif etype == "boss":
 			var p2 := float(e["hp"]) < float(e["max_hp"]) * 0.5
+			if p2 and not _boss_p2_warned:
+				_boss_p2_warned = true
+				AudioFX.play("boss_warn", 0.78)
+				_pulse.trigger(Color("#14b8a6"), 0.36, 0.32)
+				_fx.spawn_text(float(e["x"]), float(e["y"]) - 90.0, "⚠ THERMAL FRENZY! ⚠", Color("#5eead4"), 1.35)
 			e["y"] = clampf(float(e["y"]) + sin(float(e["phase_t"]) * (1.4 if p2 else 0.9)) * (120.0 if p2 else 75.0) * dt, -430.0, 430.0)
 			if float(e["fire_cd"]) <= 0.0 and dist < 840.0:
 				e["fire_cd"] = 0.95 if p2 else 1.3
 				e["atk_anim"] = 0.28; e["atk_dur"] = 0.28; e["recoil"] = 6.5
 				var vi := int(e["volley_idx"]); e["volley_idx"] = vi + 1
 				var bx0 := float(e["x"]); var by0 := float(e["y"])
+				if vi % 4 == 2:
+					_hazards.append({"x1": bx0, "y1": by0, "x2": -HALF_W + 40.0, "y2": by0, "hw": 32.0, "t": 0.0, "dur": 0.95, "dmg": 22.0})
+					AudioFX.play("boss_warn", 1.15, -4.0)
 				if vi % 3 == 0 and _boss_exposed:
 					var cnt := 12 if p2 else 8
 					for k in range(cnt):
@@ -524,14 +585,78 @@ func _update_enemies(dt: float) -> void:
 						"outer": Color("#0d9488"), "mid": Color("#5eead4"), "core": Color.WHITE,
 					})
 
+func _detonate_sea_mine(sm: Dictionary) -> void:
+	if not _sea_mines.has(sm): return
+	var mx := float(sm["x"]); var my := float(sm["y"])
+	_sea_mines.erase(sm)
+	_explosions.append({"x": mx, "y": my, "size": 185.0, "life": 0.40, "max": 0.40, "rot": randf() * TAU, "vfx": "vfx_plasma_burst"})
+	_cam.add_shake(13.0); _hitstop_timer = 0.04
+	_pulse.trigger(Color("#14b8a6"), 0.28, 0.22)
+	_fx.spawn_ring(mx, my, 175.0, Color("#5eead4"), 0.34, 4.5)
+	_fx.spawn_text(mx, my - 26.0, "DEPTH BLAST!", Color("#5eead4"), 1.25)
+	AudioFX.play("barrel_boom", 0.85)
+	CombatJuice.trigger_haptic("crit")
+	_combo.extend_timer(2.2)
+	for e in _enemies.duplicate():
+		if Vector2(float(e["x"]) - mx, float(e["y"]) - my).length() <= 175.0:
+			e["stun"] = maxf(float(e["stun"]), 1.2)
+			if str(e["type"]) != "boss" or _boss_exposed:
+				_damage_enemy(e, 105.0)
+	for o in _sea_mines.duplicate():
+		if Vector2(float(o["x"]) - mx, float(o["y"]) - my).length() <= 175.0:
+			_detonate_sea_mine(o)
+
+func _update_hazards(dt: float) -> void:
+	var px := float(_player["x"]); var py := float(_player["y"])
+	for v in _vents:
+		var old_t := float(v["t"])
+		var nt := fposmod(old_t + dt, float(v["period"]))
+		v["t"] = nt
+		# Erupt pulse on wrap past 3.9s
+		if old_t < 3.9 and nt >= 3.9:
+			var vx := float(v["x"]); var vy := float(v["y"]); var vr := float(v["r"])
+			_fx.spawn_ring(vx, vy, vr * 1.4, Color("#5eead4"), 0.36, 3.0)
+			if Vector2(px - vx, py - vy).length() <= vr and float(_player["jet_timer"]) <= 0.0:
+				_damage_player(9.0)
+			for e in _enemies.duplicate():
+				if str(e["type"]) == "drone" and Vector2(float(e["x"]) - vx, float(e["y"]) - vy).length() <= vr * 1.15:
+					_fx.spawn_text(float(e["x"]), float(e["y"]) - 24.0, "SCALDED!", Color("#5eead4"), 0.95)
+					_damage_enemy(e, 38.0)
+	var hi := _hazards.size() - 1
+	while hi >= 0:
+		var hz := _hazards[hi]
+		hz["t"] = float(hz["t"]) + dt
+		if float(hz["t"]) >= float(hz["dur"]):
+			var x1 := float(hz["x1"]); var x2 := float(hz["x2"]); var y1 := float(hz["y1"]); var hw := float(hz["hw"])
+			_cam.add_shake(12.0); AudioFX.play("barrel_boom", 0.92, -2.0)
+			for k in range(5):
+				_explosions.append({"x": lerpf(x1, x2, float(k) / 4.0), "y": y1, "size": 120.0, "life": 0.30, "max": 0.30, "rot": randf() * TAU, "vfx": "vfx_plasma_burst"})
+			if py >= y1 - hw and py <= y1 + hw and px >= minf(x1, x2) and px <= maxf(x1, x2) and float(_player["jet_timer"]) <= 0.0:
+				_damage_player(float(hz["dmg"]))
+			_hazards.remove_at(hi)
+		hi -= 1
+
 func _damage_enemy(e: Dictionary, dmg: float) -> void:
 	if not _enemies.has(e): return
-	e["hp"] = float(e["hp"]) - dmg; e["hit_flash"] = 0.12; e["alerted"] = true
-	_fx.spawn_text(float(e["x"]), float(e["y"]) - float(e["r"]) - 10.0, str(int(roundf(dmg))), Color("#5eead4"), 0.95)
-	CombatJuice.trigger_haptic("hit")
+	# Sonar-Stun Weak-Point Crit (1.75x!)
+	var is_crit := float(e.get("stun", 0.0)) > 0.0
+	var final_dmg := roundf(dmg * (1.75 if is_crit else 1.0))
+	e["hp"] = float(e["hp"]) - final_dmg; e["hit_flash"] = 0.12; e["alerted"] = true
+	_fx.spawn_text(float(e["x"]), float(e["y"]) - float(e["r"]) - 10.0, ("CRIT %d!" if is_crit else "%d") % int(roundf(final_dmg)), Color("#fde047") if is_crit else Color("#5eead4"), 1.2 if is_crit else 0.95)
+	if is_crit:
+		AudioFX.play("crit_shatter", 1.15, -1.5, 60)
+	else:
+		AudioFX.play_hit(_combo.count)
+	CombatJuice.trigger_haptic("crit" if is_crit else "hit")
 	if float(e["hp"]) <= 0.0:
 		var ex := float(e["x"]); var ey := float(e["y"]); var etype := str(e["type"])
 		_enemies.erase(e); _combo.register_kill()
+		var ms := _combo.consume_milestone()
+		if not ms.is_empty():
+			AudioFX.play("overdrive_pop")
+			_fx.spawn_text(float(_player["x"]), float(_player["y"]) - 58.0, ms, Color("#5eead4"), 1.35)
+		if etype != "drone":
+			AudioFX.play("barrel_boom", 0.88 if etype == "boss" else 1.08)
 		_cam.add_shake(16.0 if etype == "boss" else (10.0 if etype == "relay" else 5.0))
 		_explosions.append({"x": ex, "y": ey, "size": 210.0 if etype == "boss" else (130.0 if etype == "relay" else 88.0), "life": 0.42 if etype == "boss" else 0.30, "max": 0.42 if etype == "boss" else 0.30, "rot": randf() * TAU, "vfx": "vfx_plasma_burst" if etype != "boss" else "vfx_explosion"})
 		_fx.spawn_burst(ex, ey, Color("#14b8a6"), 26 if etype == "boss" else 16, 230.0)
@@ -671,7 +796,30 @@ class _WorldDraw extends Node2D:
 		game._cam.apply_to_transform(game._world_node, vs, alpha)
 		var bounds: Rect2 = game._cam.get_visible_bounds(vs, 140.0, alpha)
 		var now: float = game._now_sec
-		draw_rect(Rect2(-HALF_W, -HALF_H, ARENA_W, ARENA_H), Color(0.08, 0.72, 0.65, 0.25), false, 3.0)
+		# Sunken Cathedral Trench: Diagonal God-Rays, Hydrothermal Vents, Basalt Cover Pillars & Sea-Mines
+		for gx_i in range(4):
+			var rx := -680.0 + float(gx_i) * 440.0 + sin(now * 0.4 + float(gx_i)) * 28.0
+			draw_colored_polygon(PackedVector2Array([Vector2(rx - 50.0, -HALF_H), Vector2(rx + 65.0, -HALF_H), Vector2(rx + 260.0, HALF_H), Vector2(rx + 85.0, HALF_H)]), Color(0.20, 0.72, 0.78, 0.055))
+		for v in game._vents:
+			var vp := Vector2(float(v["x"]), float(v["y"]))
+			if not bounds.has_point(vp): continue
+			var vt := float(v["t"])
+			var warn := clampf((vt - 2.6) / 1.3, 0.0, 1.0)
+			draw_circle(vp, float(v["r"]) * 0.55, Color(0.06, 0.14, 0.18, 0.72))
+			draw_arc(vp, float(v["r"]) * (0.45 + warn * 0.55), 0.0, TAU, 20, Color(0.37, 0.92, 0.84, 0.25 + warn * 0.55), 2.2)
+		for hz in game._hazards:
+			EnemyAI.draw_dash_corridor(self, Vector2(float(hz["x1"]), float(hz["y1"])), Vector2(float(hz["x2"]), float(hz["y2"])), float(hz["hw"]), clampf(float(hz["t"]) / float(hz["dur"]), 0.0, 1.0), Color("#a855f7"))
+		for pl in game._pillars:
+			EnemyAI.draw_cover_pillar(self, Vector2(float(pl["x"]), float(pl["y"])), float(pl["r"]), Color("#1e2d3b"), Color("#14b8a6"), Color(0.08, 0.72, 0.65, 0.14))
+		for sm in game._sea_mines:
+			var mp := Vector2(float(sm["x"]), float(sm["y"]))
+			if not bounds.has_point(mp): continue
+			var sfl := float(sm["flash"]) > 0.0
+			draw_circle(mp, 22.0, Color(0.66, 0.33, 0.97, 0.22 + sin(now * 5.0 + mp.x) * 0.08))
+			draw_circle(mp, float(sm["r"]), Color.WHITE if sfl else Color("#1f2937"))
+			draw_arc(mp, float(sm["r"]) - 2.0, 0.0, TAU, 12, Color("#5eead4"), 2.4)
+			draw_circle(mp, 5.0, Color("#ef4444") if int(now * 4.0) % 2 == 0 else Color("#fbbf24"))
+		draw_rect(Rect2(-HALF_W, -HALF_H, ARENA_W, ARENA_H), Color(0.08, 0.72, 0.65, 0.32), false, 3.0)
 		game._orbs.render(self, now, bounds)
 
 		for e in game._enemies:
@@ -716,6 +864,9 @@ class _WorldDraw extends Node2D:
 		var ppos := Vector2(lerpf(float(p["prev_x"]), float(p["x"]), alpha), lerpf(float(p["prev_y"]), float(p["y"]), alpha))
 		var pa := float(p["angle"])
 		var fwd := Vector2(cos(pa), sin(pa))
+		# Atmospheric Submersible Headlight Cone
+		var side_l := Vector2(-fwd.y, fwd.x)
+		draw_colored_polygon(PackedVector2Array([ppos + fwd * 18.0, ppos + fwd * 250.0 + side_l * 72.0, ppos + fwd * 250.0 - side_l * 72.0]), Color(0.55, 0.95, 0.92, 0.09))
 		var prec := float(p["recoil"])
 		var sub_p := ppos - fwd * prec
 		var jetting := float(p["jet_timer"]) > 0.0

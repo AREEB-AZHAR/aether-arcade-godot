@@ -20,6 +20,8 @@ var _realm_node: Node = null
 var _paused: bool = false
 var _active_overlay: Control = null
 var _touch_controls: TouchControls = null
+var _story_hud: StoryHud = null
+var _story_poll_t: float = 0.0
 var _fps_accum: float = 0.0
 var _fps_frames: int = 0
 
@@ -48,8 +50,16 @@ func _ready() -> void:
 		_mount_gauntlet_pill()
 	_mount_realm(false)
 	_mount_touch_controls()
+	_mount_story_hud()
 	_show_loading_screen()
 	SettingsStore.settings_changed.connect(_sync_fps_visibility)
+
+func _mount_story_hud() -> void:
+	_story_hud = StoryHud.new()
+	_ui_layer.add_child(_story_hud)
+	_ui_layer.move_child(_story_hud, 1 if _touch_controls != null else 0)
+	_story_hud.setup_realm(game_id, _meta.get("accent_color", AetherTheme.CYAN))
+	StoryDirector.reset_run(game_id)
 
 func _mount_gauntlet_pill() -> void:
 	var pill_wrap := CenterContainer.new()
@@ -82,16 +92,35 @@ func _wire_shell_ui() -> void:
 	if _controls_bar != null:
 		_controls_bar.visible = false
 	_shell_settings_btn.pressed.connect(_open_settings)
-	_pause_btn.pressed.connect(func() -> void: _set_paused(not _paused))
-	_menu_btn.pressed.connect(func() -> void: exit_to_menu.emit())
-	_resume_btn.pressed.connect(func() -> void: _set_paused(false))
-	_pause_settings_btn.pressed.connect(_open_settings)
-	_restart_btn.pressed.connect(func() -> void:
+	_pause_btn.pressed.connect(func() -> void:
+		AudioFX.play("ui_click")
+		_set_paused(not _paused)
+	)
+	_menu_btn.pressed.connect(func() -> void:
+		AudioFX.play("ui_click")
+		exit_to_menu.emit()
+	)
+	_resume_btn.pressed.connect(func() -> void:
+		AudioFX.play("ui_click")
 		_set_paused(false)
+	)
+	_pause_settings_btn.pressed.connect(func() -> void:
+		AudioFX.play("ui_click")
+		_open_settings()
+	)
+	_restart_btn.pressed.connect(func() -> void:
+		AudioFX.play("ui_click")
+		_set_paused(false)
+		StoryDirector.reset_run(game_id)
+		if _story_hud != null:
+			_story_hud.clear_transmissions()
 		if _realm_node != null and _realm_node.has_method("restart_run"):
 			_realm_node.call("restart_run")
 	)
-	_exit_btn.pressed.connect(func() -> void: exit_to_menu.emit())
+	_exit_btn.pressed.connect(func() -> void:
+		AudioFX.play("ui_click")
+		exit_to_menu.emit()
+	)
 
 	_pause_card.add_theme_stylebox_override("panel", AetherTheme.box(AetherTheme.BG_MODAL, accent, 1, 22, 28, 24, 0.85, 32))
 	_pause_title.add_theme_color_override("font_color", accent)
@@ -132,6 +161,11 @@ func _mount_realm(auto_start_realm: bool = false) -> void:
 		return
 	_realm_node = packed.instantiate()
 	SpriteAtlas.load_realm_sheets(game_id)
+	AudioFX.play_for_realm(game_id)
+	StoryDirector.reset_run(game_id)
+	if _story_hud != null:
+		_story_hud.clear_transmissions()
+		_story_hud.setup_realm(game_id, _meta.get("accent_color", AetherTheme.CYAN))
 	var is_last_gauntlet := _gauntlet_idx >= GameRegistry.GAUNTLET_ORDER.size() - 1
 	if gauntlet_mode and not is_last_gauntlet:
 		_realm_node.set("gauntlet_mode", true)
@@ -153,7 +187,7 @@ func _on_gauntlet_portal_entered(realm_elapsed_ms: int) -> void:
 	_gauntlet_splits.append("%s %s" % [short_tag, LeaderboardService.format_duration_ms(realm_elapsed_ms)])
 	_gauntlet_idx += 1
 	if _gauntlet_idx >= GameRegistry.GAUNTLET_ORDER.size():
-		_on_realm_victory(realm_elapsed_ms, "All 4 Realms Conquered!")
+		_on_realm_victory(realm_elapsed_ms, "All %d Realms Conquered!" % GameRegistry.GAUNTLET_ORDER.size())
 		return
 	game_id = GameRegistry.GAUNTLET_ORDER[_gauntlet_idx]
 	_meta = GameRegistry.find_game_by_id(game_id)
@@ -202,9 +236,9 @@ func _on_realm_victory(elapsed_ms: int, subtitle: String) -> void:
 	var final_ms := maxi(3000, int(roundf(_gauntlet_elapsed_ms))) if gauntlet_mode else elapsed_ms
 	var final_sub := subtitle
 	if gauntlet_mode:
-		var short_tag: String = str({"runeslinger": "RS", "aether-clock": "AC", "chrono-siege": "CS", "sky-forge": "SF"}.get(game_id, game_id))
+		var short_tag: String = str({"runeslinger": "RS", "aether-clock": "AC", "chrono-siege": "CS", "sky-forge": "SF", "abyssal-vault": "AV", "cinder-rail": "CR"}.get(game_id, game_id))
 		_gauntlet_splits.append("%s %s" % [short_tag, LeaderboardService.format_duration_ms(elapsed_ms)])
-		final_sub = "4-Realm Gauntlet Cleared! (" + " • ".join(_gauntlet_splits) + ")"
+		final_sub = "%d-Realm Gauntlet Cleared! (" % GameRegistry.GAUNTLET_ORDER.size() + " • ".join(_gauntlet_splits) + ")"
 	var is_wave := LeaderboardService.is_wave_game(target_id)
 	var record_label := LeaderboardService.format_wave(final_ms) if is_wave else LeaderboardService.format_duration_ms(final_ms)
 	SaveStore.record_result(target_id, not is_wave, record_label, float(final_ms), not is_wave)
@@ -221,8 +255,12 @@ func _on_realm_victory(elapsed_ms: int, subtitle: String) -> void:
 		if _realm_node != null and _realm_node.has_method("get_run_stats"):
 			we.run_stats = _realm_node.call("get_run_stats")
 		we.play_again.connect(func() -> void:
+			AudioFX.play("ui_click")
 			we.queue_free()
 			_active_overlay = null
+			StoryDirector.reset_run(game_id)
+			if _story_hud != null:
+				_story_hud.clear_transmissions()
 			if _realm_node != null and _realm_node.has_method("restart_run"):
 				_realm_node.call("restart_run")
 		)
@@ -246,6 +284,10 @@ func _on_realm_victory(elapsed_ms: int, subtitle: String) -> void:
 	vo.accent_color = AetherTheme.GOLD if gauntlet_mode else _meta.get("accent_color", AetherTheme.GOLD)
 	vo.elapsed_ms = final_ms
 	vo.subtitle = final_sub
+	if _realm_node != null:
+		var cb_obj: Variant = _realm_node.get("_combo")
+		if cb_obj != null:
+			vo.best_combo = int(cb_obj.best_combo)
 	vo.play_again.connect(func() -> void:
 		vo.queue_free()
 		_active_overlay = null
@@ -259,6 +301,9 @@ func _on_realm_victory(elapsed_ms: int, subtitle: String) -> void:
 				_touch_controls.game_id = game_id
 			_mount_realm(false)
 		elif _realm_node != null and _realm_node.has_method("restart_run"):
+			StoryDirector.reset_run(game_id)
+			if _story_hud != null:
+				_story_hud.clear_transmissions()
 			_realm_node.call("restart_run")
 	)
 	vo.open_leaderboard.connect(func(gid: String) -> void:
@@ -273,6 +318,107 @@ func _on_realm_victory(elapsed_ms: int, subtitle: String) -> void:
 	)
 	_active_overlay = vo
 	_ui_layer.add_child(vo)
+
+func _poll_story_objective() -> void:
+	if _realm_node == null or _story_hud == null:
+		return
+	var accent: Color = _meta.get("accent_color", AetherTheme.CYAN)
+	var st := StoryDirector.get_story(game_id)
+	StoryDirector.fire_beat(game_id, "start", accent)
+
+	var portal_on := bool(_realm_node.get("_portal_active")) if _realm_node.get("_portal_active") != null else false
+	if portal_on:
+		_story_hud.set_objective(str(st.get("obj_portal", "ENTER THE RIFT")), "portal", true)
+		StoryDirector.fire_beat(game_id, "win", AetherTheme.GOLD)
+		return
+
+	match game_id:
+		"runeslinger":
+			var sh := int(_realm_node.get("_shrines_destroyed"))
+			if sh >= 3:
+				_story_hud.set_objective(str(st["obj_phase2"]), "p2", true)
+				StoryDirector.fire_beat(game_id, "boss", accent)
+			else:
+				_story_hud.set_objective("%s  %d/3" % [str(st["obj_phase1"]), sh], "p1", true)
+				if sh >= 2:
+					StoryDirector.fire_beat(game_id, "mid", accent)
+		"aether-clock":
+			var seals_var: Variant = _realm_node.get("_seals")
+			var got := 0
+			if typeof(seals_var) == TYPE_ARRAY:
+				for sl in (seals_var as Array):
+					if bool((sl as Dictionary).get("collected", false)):
+						got += 1
+			var tleft := float(_realm_node.get("_time_left"))
+			if got >= 3:
+				_story_hud.set_objective("%s  (%.0fs)" % [str(st["obj_phase1"]), maxf(0.0, tleft)], "p2", true)
+				StoryDirector.fire_beat(game_id, "boss", accent)
+			else:
+				_story_hud.set_objective("CHRONO-SEALS %d/4  •  %.0fs" % [got, maxf(0.0, tleft)], "p1", true)
+				if got >= 2:
+					StoryDirector.fire_beat(game_id, "mid", accent)
+		"chrono-siege":
+			var ops_var: Variant = _realm_node.get("_outposts")
+			var freed := 0
+			if typeof(ops_var) == TYPE_ARRAY:
+				for op in (ops_var as Array):
+					if bool((op as Dictionary).get("liberated", false)):
+						freed += 1
+			if freed >= 2:
+				_story_hud.set_objective(str(st["obj_phase2"]), "p2", true)
+				StoryDirector.fire_beat(game_id, "boss", accent)
+			else:
+				_story_hud.set_objective("%s  %d/3" % [str(st["obj_phase1"]), freed], "p1", true)
+				if freed >= 1:
+					StoryDirector.fire_beat(game_id, "mid", accent)
+		"sky-forge":
+			var fr := int(_realm_node.get("_frigates_destroyed"))
+			var ex := bool(_realm_node.get("_boss_exposed"))
+			var p2 := bool(_realm_node.get("_boss_p2_warned"))
+			if ex:
+				_story_hud.set_objective(str(st["obj_phase2"]), "p2", true)
+				StoryDirector.fire_beat(game_id, "boss", accent)
+				if p2:
+					StoryDirector.fire_beat(game_id, "phase2", Color("#fb7185"))
+			else:
+				_story_hud.set_objective("%s  %d/3" % [str(st["obj_phase1"]), fr], "p1", true)
+				if fr >= 2:
+					StoryDirector.fire_beat(game_id, "mid", accent)
+		"abyssal-vault":
+			var rl := int(_realm_node.get("_relays_broken"))
+			var ex := bool(_realm_node.get("_boss_exposed"))
+			var p2 := bool(_realm_node.get("_boss_p2_warned"))
+			if ex:
+				_story_hud.set_objective(str(st["obj_phase2"]), "p2", true)
+				StoryDirector.fire_beat(game_id, "boss", accent)
+				if p2:
+					StoryDirector.fire_beat(game_id, "phase2", Color("#fb7185"))
+			else:
+				_story_hud.set_objective("%s  %d/3" % [str(st["obj_phase1"]), rl], "p1", true)
+				if rl >= 2:
+					StoryDirector.fire_beat(game_id, "mid", accent)
+		"cinder-rail":
+			var cr := int(_realm_node.get("_crucibles_broken"))
+			var ex := bool(_realm_node.get("_boss_exposed"))
+			var p2 := bool(_realm_node.get("_boss_p2_warned"))
+			if ex:
+				_story_hud.set_objective(str(st["obj_phase2"]), "p2", true)
+				StoryDirector.fire_beat(game_id, "boss", accent)
+				if p2:
+					StoryDirector.fire_beat(game_id, "phase2", Color("#fb7185"))
+			else:
+				_story_hud.set_objective("%s  %d/3" % [str(st["obj_phase1"]), cr], "p1", true)
+				if cr >= 2:
+					StoryDirector.fire_beat(game_id, "mid", accent)
+		"rift-blade", "astral-survivor":
+			var w := int(_realm_node.get("_wave"))
+			if w >= 4 and w % 4 == 0:
+				_story_hud.set_objective("WAVE %d  •  %s" % [w, str(st["obj_phase2"])], "boss%d" % w, true)
+				StoryDirector.fire_beat(game_id, "boss", accent)
+			else:
+				_story_hud.set_objective("WAVE %d  •  %s" % [w, str(st["obj_phase1"])], "w%d" % w, true)
+				if w >= 2:
+					StoryDirector.fire_beat(game_id, "mid", accent)
 
 func _sync_fps_visibility() -> void:
 	if _fps_badge != null:
@@ -294,6 +440,14 @@ func _process(delta: float) -> void:
 		if playing:
 			_gauntlet_elapsed_ms += wdt
 			_gauntlet_lbl.text = "✦ GAUNTLET %d/%d • %s" % [_gauntlet_idx + 1, GameRegistry.GAUNTLET_ORDER.size(), LeaderboardService.format_duration_ms(int(roundf(_gauntlet_elapsed_ms)))]
+	if _story_hud != null:
+		if playing:
+			_story_poll_t += delta
+			if _story_poll_t >= 0.16:
+				_story_poll_t = 0.0
+				_poll_story_objective()
+		else:
+			_story_hud.set_objective("", "", false)
 	if _touch_controls != null:
 		var want_vis := SettingsStore.should_show_touch_controls() and playing
 		if _touch_controls.visible != want_vis:
@@ -321,8 +475,14 @@ func _exit_tree() -> void:
 	SpriteAtlas.unload_all_state_sheets()
 
 func _input(event: InputEvent) -> void:
-	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
-		if _active_overlay != null:
+	if event is InputEventKey and event.pressed and not event.echo:
+		var kc := (event as InputEventKey).keycode
+		if kc == KEY_R and _active_overlay != null and _active_overlay.has_signal("play_again"):
+			get_viewport().set_input_as_handled()
+			_active_overlay.emit_signal("play_again")
 			return
-		get_viewport().set_input_as_handled()
-		_set_paused(not _paused)
+		if kc == KEY_ESCAPE:
+			if _active_overlay != null:
+				return
+			get_viewport().set_input_as_handled()
+			_set_paused(not _paused)

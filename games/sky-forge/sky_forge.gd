@@ -30,6 +30,10 @@ var _enemies: Array[Dictionary] = []
 var _muzzle_flashes: Array[Dictionary] = []
 var _explosions: Array[Dictionary] = []
 var _shell_sparks: Array[Dictionary] = []
+var _barrels: Array[Dictionary] = []
+var _hazards: Array[Dictionary] = []
+var _fever_timer: float = 0.0
+var _boss_p2_warned: bool = false
 var _bullets: Array[Dictionary] = []
 var _enemy_orbs: Array[Dictionary] = []
 var _clouds: Array[Dictionary] = []
@@ -113,6 +117,7 @@ func _setup_layers() -> void:
 func _seed_world() -> void:
 	_bullets.clear(); _enemy_orbs.clear(); _enemies.clear()
 	_muzzle_flashes.clear(); _explosions.clear(); _shell_sparks.clear()
+	_barrels.clear(); _hazards.clear(); _fever_timer = 0.0; _boss_p2_warned = false
 	_fx.clear(); _orbs.clear(); _combo.reset(); _pulse.clear()
 	_over = false; _victory_slow_mo = false
 	_slow_mo_timer = 0.0; _hitstop_timer = 0.0
@@ -159,6 +164,9 @@ func _seed_world() -> void:
 		"hit_flash": 0.0, "phase_t": 0.0,
 		"recoil": 0.0, "anim_t": 0.0, "atk_anim": 0.0, "atk_dur": 0.28,
 	})
+	# 6 Floating Explosive Aether Fuel Canisters (chain-detonate enemy squadrons!)
+	for bp: Vector2 in [Vector2(-240.0, -290.0), Vector2(-210.0, 290.0), Vector2(140.0, -260.0), Vector2(150.0, 260.0), Vector2(460.0, -180.0), Vector2(460.0, 180.0)]:
+		_barrels.append({"x": bp.x, "y": bp.y, "r": 18.0, "hp": 22.0, "flash": 0.0})
 	_update_hud()
 
 func restart_run() -> void:
@@ -217,6 +225,7 @@ func _trigger_boost() -> void:
 	_player["vy"] = dir.y * 740.0
 	_player["boost_timer"] = 0.20
 	_player["boost_cd"] = 0.95
+	AudioFX.play("dash_whoosh", 1.1, -2.0)
 	_player["invuln"] = maxf(float(_player["invuln"]), 0.28)
 	_cam.add_shake(5.5)
 	_fx.spawn_ring(float(_player["x"]), float(_player["y"]), 56.0, Color("#38bdf8"), 0.24, 3.0)
@@ -229,12 +238,17 @@ func _trigger_nova() -> void:
 		return
 	_player["nova"] = 0.0
 	var px := float(_player["x"]); var py := float(_player["y"])
-	# Vaporize enemy plasma orbs within 340px
+	# Vaporize enemy plasma orbs (Graze Fever doubles radius & grants brief slow-mo!)
+	var fever_on := _fever_timer > 0.0
+	var blast_r := 520.0 if fever_on else 340.0
+	if fever_on:
+		_slow_mo_timer = maxf(_slow_mo_timer, 0.35); _slow_mo_scale = 0.45
+	AudioFX.play("crit_shatter", 0.92 if fever_on else 1.05, 1.5)
 	var cleared := 0
 	var i := _enemy_orbs.size() - 1
 	while i >= 0:
 		var o := _enemy_orbs[i]
-		if Vector2(float(o["x"]) - px, float(o["y"]) - py).length() <= 340.0:
+		if Vector2(float(o["x"]) - px, float(o["y"]) - py).length() <= blast_r:
 			_fx.spawn_burst(float(o["x"]), float(o["y"]), Color("#fde68a"), 5, 110.0)
 			_enemy_orbs.remove_at(i)
 			cleared += 1
@@ -344,7 +358,8 @@ func _step(dt: float) -> void:
 	if float(_player["boost_timer"]) > 0.0:
 		_player["boost_timer"] = float(_player["boost_timer"]) - dt
 	else:
-		var spd := 330.0 * _combo.get_speed_mult()
+		var in_slip := (absf(float(_player["y"]) + 210.0) < 34.0 or absf(float(_player["y"]) - 210.0) < 34.0)
+		var spd := 330.0 * _combo.get_speed_mult() * (1.30 if in_slip else 1.0)
 		_player["vx"] = lerpf(float(_player["vx"]), mv.x * spd, minf(1.0, dt * 10.0))
 		_player["vy"] = lerpf(float(_player["vy"]), mv.y * spd, minf(1.0, dt * 10.0))
 	_player["x"] = clampf(float(_player["x"]) + float(_player["vx"]) * dt, -HALF_W + 48.0, HALF_W - 48.0)
@@ -352,7 +367,8 @@ func _step(dt: float) -> void:
 
 	# Twin Aether Autocannons
 	if (_mouse_firing or SettingsStore.touch_shoot_held) and float(_player["fire_cd"]) <= 0.0 and not _over:
-		_player["fire_cd"] = 0.135
+		_player["fire_cd"] = 0.135 / _combo.get_fire_rate_mult()
+		AudioFX.play("shoot_cannon", randf_range(0.94, 1.08), -3.5, 65)
 		_player["atk_anim"] = 0.14
 		_player["atk_dur"] = 0.14
 		_player["recoil"] = 4.6
@@ -414,7 +430,13 @@ func _step(dt: float) -> void:
 
 	_update_bullets(dt, tight)
 	_update_enemy_orbs(dt)
+	_update_hazards(dt)
 	_update_enemies(dt)
+	if _fever_timer > 0.0:
+		_fever_timer = maxf(0.0, _fever_timer - dt)
+	for br in _barrels:
+		if float(br["flash"]) > 0.0:
+			br["flash"] = maxf(0.0, float(br["flash"]) - dt)
 	if _portal_active and not _portal_entered_flag:
 		if Vector2(float(_player["x"]) - _portal_pos.x, float(_player["y"]) - _portal_pos.y).length() <= 52.0:
 			_portal_entered_flag = true
@@ -448,6 +470,15 @@ func _update_bullets(dt: float, tight: Rect2) -> void:
 		if Vector2(nx - float(b["sx"]), ny - float(b["sy"])).length() > MAX_BULLET_RANGE or not tight.has_point(Vector2(nx, ny)):
 			_bullets.remove_at(i); i -= 1; continue
 		var hit := false
+		for br in _barrels.duplicate():
+			var brr := float(br["r"]) + float(b["r"])
+			if Vector2(nx - float(br["x"]), ny - float(br["y"])).length_squared() <= brr * brr:
+				br["hp"] = float(br["hp"]) - float(b["dmg"]); br["flash"] = 0.09
+				if float(br["hp"]) <= 0.0:
+					_detonate_canister(br)
+				hit = true; break
+		if hit:
+			_bullets.remove_at(i); i -= 1; continue
 		for e in _enemies.duplicate():
 			var er := float(e["r"]) + float(b["r"])
 			if Vector2(nx - float(e["x"]), ny - float(e["y"])).length_squared() <= er * er:
@@ -477,10 +508,14 @@ func _update_enemy_orbs(dt: float) -> void:
 			if float(_player["invuln"]) <= 0.0 and float(_player["boost_timer"]) <= 0.0:
 				_damage_player(float(o["dmg"]))
 				_enemy_orbs.remove_at(i)
-		elif d < 56.0 and not bool(o.get("grazed", false)):
+		elif d < 62.0 and not bool(o.get("grazed", false)):
 			o["grazed"] = true
-			_player["nova"] = minf(100.0, float(_player["nova"]) + 8.0)
-			_fx.spawn_burst(px, py, Color("#c084fc"), 4, 90.0)
+			_player["nova"] = minf(100.0, float(_player["nova"]) + 10.0)
+			_fever_timer = 4.0
+			_combo.extend_timer(0.8)
+			AudioFX.play("graze_spark", clampf(0.95 + float(_player["nova"]) * 0.008, 0.9, 1.8), -3.0, 55)
+			_fx.spawn_burst(px, py, Color("#38bdf8"), 5, 105.0)
+			_fx.spawn_text(px, py - 24.0, "GRAZE +10", Color("#7dd3fc"), 0.85)
 		i -= 1
 
 func _update_enemies(dt: float) -> void:
@@ -506,18 +541,22 @@ func _update_enemies(dt: float) -> void:
 		var ta := atan2(dy, dx)
 		e["angle"] = ta
 		if etype == "drone":
+			var sep := EnemyAI.compute_separation(e, _enemies, 72.0, 130.0)
 			var desired := 210.0
 			var spd := 155.0 if dist > desired else -60.0
-			e["x"] = float(e["x"]) + (cos(ta) * spd + cos(ta + PI * 0.5) * 95.0) * dt
-			e["y"] = float(e["y"]) + (sin(ta) * spd + sin(ta + PI * 0.5) * 95.0) * dt
+			var flank := 1.0 if int(float(e["phase_t"])) % 2 == 0 else -1.0
+			e["x"] = clampf(float(e["x"]) + (cos(ta) * spd + cos(ta + PI * 0.5 * flank) * 95.0 + sep.x) * dt, -HALF_W + 30.0, HALF_W - 30.0)
+			e["y"] = clampf(float(e["y"]) + (sin(ta) * spd + sin(ta + PI * 0.5 * flank) * 95.0 + sep.y) * dt, -HALF_H + 30.0, HALF_H - 30.0)
 			if float(e["fire_cd"]) <= 0.0 and dist < 520.0:
 				e["fire_cd"] = 1.45
 				e["atk_anim"] = 0.20; e["atk_dur"] = 0.20; e["recoil"] = 4.0
 				var ex := float(e["x"]); var ey := float(e["y"])
-				_enemy_orbs.append({"x": ex + cos(ta) * 20.0, "y": ey + sin(ta) * 20.0, "vx": cos(ta) * 320.0, "vy": sin(ta) * 320.0, "r": 7.5, "dmg": 12.0, "life": 2.4, "col": Color("#f43f5e")})
+				var ldir := EnemyAI.lead_aim_dir(Vector2(ex, ey), Vector2(px, py), Vector2(float(_player["vx"]), float(_player["vy"])), 320.0, 0.50)
+				var la := ldir.angle()
+				_enemy_orbs.append({"x": ex + cos(la) * 20.0, "y": ey + sin(la) * 20.0, "vx": ldir.x * 320.0, "vy": ldir.y * 320.0, "r": 7.5, "dmg": 12.0, "life": 2.4, "col": Color("#f43f5e")})
 				_muzzle_flashes.append({
-					"x": ex + cos(ta) * 24.0, "y": ey + sin(ta) * 24.0, "vx": cos(ta) * 50.0, "vy": sin(ta) * 50.0,
-					"a": ta, "life": 0.16, "max": 0.16, "s": 0.72, "style": "plasma",
+					"x": ex + cos(la) * 24.0, "y": ey + sin(la) * 24.0, "vx": ldir.x * 50.0, "vy": ldir.y * 50.0,
+					"a": la, "life": 0.16, "max": 0.16, "s": 0.72, "style": "plasma",
 					"outer": Color("#f43f5e"), "mid": Color("#fda4af"), "core": Color.WHITE,
 				})
 		elif etype == "frigate":
@@ -536,6 +575,11 @@ func _update_enemies(dt: float) -> void:
 				})
 		elif etype == "boss":
 			var p2 := float(e["hp"]) < float(e["max_hp"]) * 0.5
+			if p2 and not _boss_p2_warned:
+				_boss_p2_warned = true
+				AudioFX.play("boss_warn")
+				_pulse.trigger(Color("#c084fc"), 0.36, 0.32)
+				_fx.spawn_text(float(e["x"]), float(e["y"]) - 90.0, "⚠ DREADNOUGHT OVERDRIVE! ⚠", Color("#fde047"), 1.35)
 			e["y"] = clampf(float(e["y"]) + sin(float(e["phase_t"]) * (1.5 if p2 else 0.9)) * (110.0 if p2 else 70.0) * dt, -420.0, 420.0)
 			if float(e["fire_cd"]) <= 0.0 and dist < 840.0:
 				e["fire_cd"] = 0.95 if p2 else 1.25
@@ -543,6 +587,9 @@ func _update_enemies(dt: float) -> void:
 				var vi := int(e["volley_idx"])
 				e["volley_idx"] = vi + 1
 				var bx0 := float(e["x"]); var by0 := float(e["y"])
+				if vi % 4 == 2:
+					_hazards.append({"x1": bx0, "y1": by0, "x2": -HALF_W + 40.0, "y2": by0, "hw": 28.0, "t": 0.0, "dur": 0.95, "dmg": 22.0})
+					AudioFX.play("boss_warn", 1.35, -4.0)
 				if vi % 3 == 0 and _boss_exposed:
 					var count := 12 if p2 else 8
 					for k in range(count):
@@ -567,6 +614,42 @@ func _update_enemies(dt: float) -> void:
 							"outer": Color("#f43f5e"), "mid": Color("#fde047"), "core": Color.WHITE,
 						})
 
+func _detonate_canister(br: Dictionary) -> void:
+	if not _barrels.has(br): return
+	var bx := float(br["x"]); var by := float(br["y"])
+	_barrels.erase(br)
+	_explosions.append({"x": bx, "y": by, "size": 195.0, "life": 0.42, "max": 0.42, "rot": randf() * TAU})
+	_cam.add_shake(13.0); _hitstop_timer = 0.04
+	_pulse.trigger(Color("#38bdf8"), 0.28, 0.22)
+	_fx.spawn_ring(bx, by, 185.0, Color("#38bdf8"), 0.34, 4.5)
+	_fx.spawn_text(bx, by - 28.0, "FUEL BLAST!", Color("#7dd3fc"), 1.3)
+	AudioFX.play("barrel_boom")
+	CombatJuice.trigger_haptic("crit")
+	_combo.extend_timer(2.2)
+	for e in _enemies.duplicate():
+		if Vector2(float(e["x"]) - bx, float(e["y"]) - by).length() <= 185.0:
+			if str(e["type"]) != "boss" or _boss_exposed:
+				_damage_enemy(e, 100.0)
+	for o in _barrels.duplicate():
+		if Vector2(float(o["x"]) - bx, float(o["y"]) - by).length() <= 185.0:
+			_detonate_canister(o)
+
+func _update_hazards(dt: float) -> void:
+	var px := float(_player["x"]); var py := float(_player["y"])
+	var hi := _hazards.size() - 1
+	while hi >= 0:
+		var hz := _hazards[hi]
+		hz["t"] = float(hz["t"]) + dt
+		if float(hz["t"]) >= float(hz["dur"]):
+			var x1 := float(hz["x1"]); var x2 := float(hz["x2"]); var y1 := float(hz["y1"]); var hw := float(hz["hw"])
+			_cam.add_shake(12.0); AudioFX.play("barrel_boom", 1.15, -3.0)
+			for k in range(5):
+				_explosions.append({"x": lerpf(x1, x2, float(k) / 4.0), "y": y1, "size": 110.0, "life": 0.28, "max": 0.28, "rot": randf() * TAU})
+			if py >= y1 - hw and py <= y1 + hw and px >= minf(x1, x2) and px <= maxf(x1, x2) and float(_player["boost_timer"]) <= 0.0:
+				_damage_player(float(hz["dmg"]))
+			_hazards.remove_at(hi)
+		hi -= 1
+
 func _damage_enemy(e: Dictionary, dmg: float) -> void:
 	if not _enemies.has(e):
 		return
@@ -574,11 +657,18 @@ func _damage_enemy(e: Dictionary, dmg: float) -> void:
 	e["hit_flash"] = 0.12
 	e["alerted"] = true
 	_fx.spawn_text(float(e["x"]), float(e["y"]) - float(e["r"]) - 10.0, str(int(roundf(dmg))), Color("#fde68a"), 0.95)
+	AudioFX.play_hit(_combo.count)
 	CombatJuice.trigger_haptic("hit")
 	if float(e["hp"]) <= 0.0:
 		var ex := float(e["x"]); var ey := float(e["y"]); var etype := str(e["type"])
 		_enemies.erase(e)
 		_combo.register_kill()
+		var ms := _combo.consume_milestone()
+		if not ms.is_empty():
+			AudioFX.play("overdrive_pop")
+			_fx.spawn_text(float(_player["x"]), float(_player["y"]) - 58.0, ms, Color("#7dd3fc"), 1.35)
+		if etype != "drone":
+			AudioFX.play("barrel_boom", 0.95 if etype == "boss" else 1.12)
 		_player["nova"] = minf(100.0, float(_player["nova"]) + (28.0 if etype == "frigate" else 14.0))
 		_cam.add_shake(16.0 if etype == "boss" else (10.0 if etype == "frigate" else 5.0))
 		_explosions.append({"x": ex, "y": ey, "size": 210.0 if etype == "boss" else (130.0 if etype == "frigate" else 88.0), "life": 0.42 if etype == "boss" else 0.30, "max": 0.42 if etype == "boss" else 0.30, "rot": randf() * TAU})
@@ -779,8 +869,33 @@ class _WorldDraw extends Node2D:
 		var bounds: Rect2 = game._cam.get_visible_bounds(vs, 140.0, alpha)
 		var now: float = game._now_sec
 
-		# Arena boundary frame
-		draw_rect(Rect2(-HALF_W, -HALF_H, ARENA_W, ARENA_H), Color(0.96, 0.25, 0.37, 0.25), false, 3.0)
+		# 4 Floating Brass Sky-Docks, Tether Cables, Slipstream Boost Lanes & Fuel Canisters
+		var docks := [Vector2(-620.0, 0.0), Vector2(-120.0, -420.0), Vector2(-80.0, 420.0), Vector2(420.0, -340.0), Vector2(660.0, 0.0)]
+		for di in range(docks.size() - 1):
+			draw_line(docks[di], docks[di + 1], Color(0.22, 0.74, 0.97, 0.22), 2.5)
+		for dk: Vector2 in docks:
+			draw_circle(dk, 66.0, Color(0.11, 0.15, 0.26, 0.56))
+			draw_arc(dk, 66.0, 0.0, TAU, 24, Color(0.98, 0.75, 0.14, 0.36), 2.5)
+			draw_arc(dk, 46.0, now * 0.9, now * 0.9 + PI * 1.3, 18, Color(0.22, 0.74, 0.97, 0.28), 2.0)
+		for sy_lane: float in [-210.0, 210.0]:
+			draw_rect(Rect2(-HALF_W + 40.0, sy_lane - 34.0, ARENA_W - 80.0, 68.0), Color(0.06, 0.71, 0.83, 0.08))
+			var sx_w := -HALF_W + fposmod(now * 260.0, 140.0)
+			while sx_w < HALF_W - 60.0:
+				if sx_w >= bounds.position.x - 60.0 and sx_w <= bounds.end.x + 60.0:
+					draw_line(Vector2(sx_w, sy_lane - 16.0), Vector2(sx_w + 26.0, sy_lane), Color(0.49, 0.89, 0.99, 0.28), 2.2)
+					draw_line(Vector2(sx_w, sy_lane + 16.0), Vector2(sx_w + 26.0, sy_lane), Color(0.49, 0.89, 0.99, 0.28), 2.2)
+				sx_w += 140.0
+		for hz in game._hazards:
+			EnemyAI.draw_dash_corridor(self, Vector2(float(hz["x1"]), float(hz["y1"])), Vector2(float(hz["x2"]), float(hz["y2"])), float(hz["hw"]), clampf(float(hz["t"]) / float(hz["dur"]), 0.0, 1.0), Color("#f43f5e"))
+		for br in game._barrels:
+			var bp := Vector2(float(br["x"]), float(br["y"]))
+			if not bounds.has_point(bp): continue
+			var bfl := float(br["flash"]) > 0.0
+			draw_circle(bp, 22.0, Color(0.22, 0.74, 0.97, 0.24 + sin(now * 6.0 + bp.x) * 0.08))
+			draw_circle(bp, float(br["r"]), Color.WHITE if bfl else Color("#0369a1"))
+			draw_arc(bp, float(br["r"]) - 3.0, 0.0, TAU, 14, Color("#fde047"), 2.4)
+			draw_circle(bp, 5.5, Color("#7dd3fc"))
+		draw_rect(Rect2(-HALF_W, -HALF_H, ARENA_W, ARENA_H), Color(0.96, 0.25, 0.37, 0.32), false, 3.0)
 
 		# Orbs
 		game._orbs.render(self, now, bounds)

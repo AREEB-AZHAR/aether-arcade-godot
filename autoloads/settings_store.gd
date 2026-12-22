@@ -134,6 +134,8 @@ var show_enemy_range: bool = true
 var show_fps_counter: bool = true
 var aim_assist: bool = true
 var haptics_enabled: bool = true
+var sfx_enabled: bool = true
+var music_enabled: bool = true
 var graphics_quality: String = "auto" # auto | low | balanced | high
 var parallax_motion: String = "full" # full | reduced | static
 var effects_level: String = "full" # full | reduced | minimal
@@ -315,6 +317,18 @@ func set_haptics_enabled(val: bool) -> void:
 	if haptics_enabled == val:
 		return
 	haptics_enabled = val
+	_save_settings()
+
+func set_sfx_enabled(val: bool) -> void:
+	if sfx_enabled == val:
+		return
+	sfx_enabled = val
+	_save_settings()
+
+func set_music_enabled(val: bool) -> void:
+	if music_enabled == val:
+		return
+	music_enabled = val
 	_save_settings()
 
 func set_graphics_quality(mode: String) -> void:
@@ -525,6 +539,8 @@ func _load_settings() -> void:
 	show_fps_counter = bool(d.get("show_fps_counter", true))
 	aim_assist = bool(d.get("aim_assist", true))
 	haptics_enabled = bool(d.get("haptics_enabled", true))
+	sfx_enabled = bool(d.get("sfx_enabled", true))
+	music_enabled = bool(d.get("music_enabled", true))
 	var q: String = str(d.get("graphics_quality", "auto"))
 	graphics_quality = q if ["auto", "low", "balanced", "high"].has(q) else "auto"
 	var pm: String = str(d.get("parallax_motion", "full"))
@@ -555,6 +571,8 @@ func _save_settings() -> void:
 		"show_fps_counter": show_fps_counter,
 		"aim_assist": aim_assist,
 		"haptics_enabled": haptics_enabled,
+		"sfx_enabled": sfx_enabled,
+		"music_enabled": music_enabled,
 		"graphics_quality": graphics_quality,
 		"parallax_motion": parallax_motion,
 		"effects_level": effects_level,

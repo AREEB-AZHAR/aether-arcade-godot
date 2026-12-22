@@ -140,7 +140,17 @@ func _rebuild_content() -> void:
 	)
 	_add_toggle("Show Enemy Detection Range", "Display aggro range circles & guard sight cones", SettingsStore.show_enemy_range, func(v: bool) -> void: SettingsStore.set_show_enemy_range(v))
 	_add_toggle("Mobile Aim Assist", "Auto-lock onto visible enemies and magnetize aim", SettingsStore.aim_assist, func(v: bool) -> void: SettingsStore.set_aim_assist(v))
-	_add_toggle("Haptic Feedback", "Subtle vibration on hits, critical strikes & dashes", SettingsStore.haptics_enabled, func(v: bool) -> void: SettingsStore.set_haptics_enabled(v))
+	_add_toggle("Music", "Looping atmospheric realm soundtracks", SettingsStore.music_enabled, func(v: bool) -> void: SettingsStore.set_music_enabled(v))
+	_add_toggle("Sound Effects (SFX)", "Layered combat, parry, explosion & XP audio", SettingsStore.sfx_enabled, func(v: bool) -> void:
+		SettingsStore.set_sfx_enabled(v)
+		if v:
+			AudioFX.play("ui_click")
+	)
+	_add_toggle("Haptic Feedback", "Phone vibration on hits, crits, parries & dashes", SettingsStore.haptics_enabled, func(v: bool) -> void:
+		SettingsStore.set_haptics_enabled(v)
+		if v:
+			CombatJuice.trigger_haptic("test", true)
+	)
 	_add_toggle("Show FPS Counter", "Display live frame rate in the bottom-right corner", SettingsStore.show_fps_counter, func(v: bool) -> void: SettingsStore.set_show_fps_counter(v))
 
 	var names := {"runeslinger": "Runeslinger", "aether-clock": "Aether-Clock", "chrono-siege": "Chrono-Siege", "sky-forge": "Sky-Forge", "abyssal-vault": "Abyssal", "cinder-rail": "Cinder-Rail", "rift-blade": "Rift-Blade", "astral-survivor": "Astral"}

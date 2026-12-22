@@ -24,6 +24,10 @@ var _enemies: Array[Dictionary] = []
 var _solar_flares: Array[Dictionary] = []
 var _gems: Array[Dictionary] = []
 var _arcs: Array[Dictionary] = []
+var _urns: Array[Dictionary] = []
+var _enemy_orbs: Array[Dictionary] = []
+var _shrine: Dictionary = {}
+var _shrine_spawn_cd: float = 12.0
 var _spatial: Dictionary = {}
 
 var _started: bool = false
@@ -105,6 +109,10 @@ func _setup_layers() -> void:
 
 func _seed_world() -> void:
 	_enemies.clear(); _gems.clear(); _arcs.clear(); _spatial.clear(); _solar_flares.clear()
+	_urns.clear(); _enemy_orbs.clear(); _shrine = {}; _shrine_spawn_cd = 12.0
+	for ui in range(8):
+		var ua := float(ui) * (TAU / 8.0) + 0.35
+		_urns.append({"x": cos(ua) * 340.0, "y": sin(ua) * 280.0, "r": 18.0, "hp": 1.0})
 	_fx.clear(); _combo.reset(); _pulse.clear()
 	_over = false; _leveling = false
 	_run_elapsed = 0.0; _last_wall_msec = 0
@@ -214,9 +222,22 @@ func _spawn_wave_enemy(forced_type: String = "") -> void:
 	var sy := clampf(py + sin(a) * d, -HALF_H + 48.0, HALF_H - 48.0)
 	var etype := forced_type
 	if etype.is_empty():
-		etype = "charger" if (_wave >= 2 and randf() < 0.28) else "wraith"
+		var rr := randf()
+		if _wave >= 3 and rr < 0.20:
+			etype = "caster"
+		elif _wave >= 2 and rr < 0.44:
+			etype = "charger"
+		else:
+			etype = "wraith"
 	var sc := 1.0 + float(_wave - 1) * 0.22
-	if etype == "boss":
+	if etype == "caster":
+		_enemies.append({
+			"type": "caster", "x": sx, "y": sy, "r": 24.0,
+			"hp": roundf(34.0 * sc), "max_hp": roundf(34.0 * sc),
+			"spd": 96.0, "dmg": 10.0, "xp": 15, "hit_flash": 0.0, "blade_cd": 0.0, "fire_cd": 2.1,
+			"anim_t": randf() * 8.0, "phase_t": randf() * TAU,
+		})
+	elif etype == "boss":
 		_enemies.append({
 			"type": "boss", "x": sx, "y": sy, "r": 62.5,
 			"hp": roundf(360.0 * sc), "max_hp": roundf(360.0 * sc),
@@ -315,6 +336,7 @@ func _step(dt: float) -> void:
 	_nova_cd -= dt
 	if _nova_cd <= 0.0:
 		_nova_cd = 3.8
+		AudioFX.play("crit_shatter", 0.90, -2.5)
 		_player["atk_anim"] = 0.26
 		_player["atk_dur"] = 0.26
 		_fx.spawn_ring(px, py, _nova_radius, Color("#eab308"), 0.36, 4.5)
@@ -332,6 +354,9 @@ func _step(dt: float) -> void:
 				"outer": Color("#fb923c"), "mid": Color("#fef08a"), "style": "solar",
 			})
 		var nr2 := _nova_radius * _nova_radius
+		for u in _urns.duplicate():
+			if Vector2(float(u["x"]) - px, float(u["y"]) - py).length_squared() <= nr2:
+				_break_urn(u)
 		for e in _enemies.duplicate():
 			var dx := float(e["x"]) - px; var dy := float(e["y"]) - py
 			if dx * dx + dy * dy <= nr2:
@@ -340,7 +365,7 @@ func _step(dt: float) -> void:
 				e["x"] = float(e["x"]) + (dx / d) * 32.0
 				e["y"] = float(e["y"]) + (dy / d) * 32.0
 
-	# Move enemies & contact damage (distance-squared!)
+	# Move enemies with spatial-hash Boids separation + Caster orbs + Boss vortex!
 	var i := _enemies.size() - 1
 	while i >= 0:
 		var e := _enemies[i]
@@ -351,15 +376,88 @@ func _step(dt: float) -> void:
 		e["anim_t"] = float(e["anim_t"]) + dt
 		var dx := px - float(e["x"]); var dy := py - float(e["y"])
 		var d2 := dx * dx + dy * dy
-		if d2 > 4.0:
+		var ety := str(e["type"])
+		var sep_x := 0.0; var sep_y := 0.0
+		var ecx := int(floor(float(e["x"]) / CELL_SIZE))
+		var ecy := int(floor(float(e["y"]) / CELL_SIZE))
+		var nlist: Variant = _spatial.get(Vector2i(ecx, ecy), null)
+		if nlist != null:
+			for nidx: int in nlist:
+				if nidx >= _enemies.size(): continue
+				var ne := _enemies[nidx]
+				if ne == e: continue
+				var ndx := float(e["x"]) - float(ne["x"]); var ndy := float(e["y"]) - float(ne["y"])
+				var nd2 := ndx * ndx + ndy * ndy
+				if nd2 > 0.5 and nd2 < 46.0 * 46.0:
+					var nd := sqrt(nd2)
+					sep_x += (ndx / nd) * 62.0; sep_y += (ndy / nd) * 62.0
+		if ety == "caster":
+			if d2 > 280.0 * 280.0:
+				var d := maxf(1.0, sqrt(d2))
+				e["x"] = float(e["x"]) + ((dx / d) * float(e["spd"]) + sep_x) * dt
+				e["y"] = float(e["y"]) + ((dy / d) * float(e["spd"]) + sep_y) * dt
+			else:
+				e["x"] = float(e["x"]) + sep_x * dt
+				e["y"] = float(e["y"]) + sep_y * dt
+			e["fire_cd"] = float(e.get("fire_cd", 2.0)) - dt
+			if float(e["fire_cd"]) <= 0.0 and d2 < 520.0 * 520.0:
+				e["fire_cd"] = 2.4
+				var d := maxf(1.0, sqrt(d2))
+				_enemy_orbs.append({"x": float(e["x"]), "y": float(e["y"]), "vx": (dx / d) * 210.0, "vy": (dy / d) * 210.0, "r": 8.0, "dmg": 12.0, "life": 3.0})
+		elif d2 > 4.0:
 			var d := sqrt(d2)
-			e["x"] = float(e["x"]) + (dx / d) * float(e["spd"]) * dt
-			e["y"] = float(e["y"]) + (dy / d) * float(e["spd"]) * dt
+			e["x"] = float(e["x"]) + ((dx / d) * float(e["spd"]) + sep_x) * dt
+			e["y"] = float(e["y"]) + ((dy / d) * float(e["spd"]) + sep_y) * dt
+			if ety == "boss" and float(e["hp"]) < float(e["max_hp"]) * 0.5 and d2 < 360.0 * 360.0 and d2 > 80.0 * 80.0:
+				_player["x"] = clampf(px - (dx / d) * 58.0 * dt, -HALF_W + 30.0, HALF_W - 30.0)
+				_player["y"] = clampf(py - (dy / d) * 58.0 * dt, -HALF_H + 30.0, HALF_H - 30.0)
 		var cr := float(e["r"]) + 18.0
 		if d2 <= cr * cr:
 			_damage_player(float(e["dmg"]))
 			if _over: return
 		i -= 1
+
+	# Enemy Orb-Caster projectiles
+	var oi := _enemy_orbs.size() - 1
+	while oi >= 0:
+		var eo := _enemy_orbs[oi]
+		eo["life"] = float(eo["life"]) - dt
+		if float(eo["life"]) <= 0.0:
+			_enemy_orbs.remove_at(oi); oi -= 1; continue
+		eo["x"] = float(eo["x"]) + float(eo["vx"]) * dt
+		eo["y"] = float(eo["y"]) + float(eo["vy"]) * dt
+		if Vector2(float(eo["x"]) - px, float(eo["y"]) - py).length() <= float(eo["r"]) + 16.0:
+			_damage_player(float(eo["dmg"]))
+			_enemy_orbs.remove_at(oi)
+			if _over: return
+		oi -= 1
+
+	# Periodic Solar Shrine World Event (hold 2.5s -> Meteor Wipe + Full-Map XP Vacuum!)
+	if _shrine.is_empty():
+		_shrine_spawn_cd -= dt
+		if _shrine_spawn_cd <= 0.0:
+			var sa := randf() * TAU
+			_shrine = {"x": clampf(px + cos(sa) * 260.0, -HALF_W + 120.0, HALF_W - 120.0), "y": clampf(py + sin(sa) * 220.0, -HALF_H + 120.0, HALF_H - 120.0), "r": 76.0, "prog": 0.0}
+			_fx.spawn_text(px, py - 52.0, "✦ SOLAR SHRINE APPEARED! ✦", Color("#fde047"), 1.15)
+	else:
+		var sx_s := float(_shrine["x"]); var sy_s := float(_shrine["y"]); var sr := float(_shrine["r"])
+		if Vector2(px - sx_s, py - sy_s).length() <= sr:
+			_shrine["prog"] = float(_shrine["prog"]) + dt / 2.5
+			if float(_shrine["prog"]) >= 1.0:
+				_shrine = {}
+				_shrine_spawn_cd = 18.0
+				AudioFX.play("shrine_done")
+				_pulse.trigger(Color("#fde047"), 0.42, 0.35)
+				_cam.add_shake(14.0)
+				_fx.spawn_ring(px, py, 540.0, Color("#fde047"), 0.52, 6.0)
+				_fx.spawn_text(px, py - 56.0, "☀ SOLAR JUDGMENT! XP VACUUM!", Color("#fde047"), 1.4)
+				for e in _enemies.duplicate():
+					_damage_enemy(e, roundf(95.0 * _dmg_mult), Color("#fde047"))
+				for gm in _gems:
+					gm["x"] = px + randf_range(-16.0, 16.0)
+					gm["y"] = py + randf_range(-16.0, 16.0)
+		else:
+			_shrine["prog"] = maxf(0.0, float(_shrine["prog"]) - dt * 0.15)
 
 	# Vacuum XP Gems
 	var g := _gems.size() - 1
@@ -443,18 +541,34 @@ func _damage_enemy(e: Dictionary, dmg: float, col: Color) -> void:
 		var ex := float(e["x"]); var ey := float(e["y"])
 		_kills += 1
 		_combo.register_kill()
+		var ms := _combo.consume_milestone()
+		if not ms.is_empty():
+			AudioFX.play("overdrive_pop")
+			_fx.spawn_text(float(_player["x"]), float(_player["y"]) - 52.0, ms, Color("#fde047"), 1.35)
 		_gems.append({"x": ex, "y": ey, "xp": float(e["xp"]), "col": Color("#fde047") if str(e["type"]) == "boss" else Color("#06b6d4")})
 		_fx.spawn_burst(ex, ey, col, 14 if str(e["type"]) == "boss" else 5, 160.0)
 		if str(e["type"]) == "boss":
 			_cam.add_shake(14.0)
 			_fx.spawn_text(ex, ey - 42.0, "ECLIPSE WARDEN BANISHED!", Color("#fde047"), 1.3)
 
+func _break_urn(u: Dictionary) -> void:
+	if not _urns.has(u): return
+	var ux := float(u["x"]); var uy := float(u["y"])
+	_urns.erase(u)
+	_fx.spawn_burst(ux, uy, Color("#fde047"), 10, 165.0)
+	_gems.append({"x": ux, "y": uy, "xp": 22.0, "col": Color("#fde047")})
+	_gems.append({"x": ux + 12.0, "y": uy - 8.0, "xp": 14.0, "col": Color("#38bdf8")})
+	_player["hp"] = minf(float(_player["max_hp"]), float(_player["hp"]) + 8.0)
+	AudioFX.play("crit_shatter", 1.38, -3.0)
+
 func _gain_xp(amt: float) -> void:
+	AudioFX.play_xp()
 	_xp += amt
 	if _xp >= _xp_next:
 		_xp -= _xp_next
 		_level += 1
 		_xp_next = roundf(_xp_next * 1.32 + 15.0)
+		AudioFX.play("level_up")
 		_open_relic_picker()
 
 var _active_relics: Array[Dictionary] = []
@@ -518,7 +632,7 @@ func _damage_player(dmg: float) -> void:
 		victory_triggered.emit(_wave, "Survived to Wave %d • Lv.%d • %d Void Wraiths Banished" % [_wave, _level, _kills])
 
 func get_run_stats() -> Dictionary:
-	return {"level": _level, "kills": _kills, "blades": _blade_count, "elapsed_sec": _run_elapsed}
+	return {"level": _level, "kills": _kills, "blades": _blade_count, "elapsed_sec": _run_elapsed, "best_combo": _combo.best_combo}
 
 func _build_hud() -> void:
 	var vit := PanelContainer.new()
@@ -609,8 +723,36 @@ class _WorldDraw extends Node2D:
 		game._cam.apply_to_transform(game._world_node, vs, alpha)
 		var bounds: Rect2 = game._cam.get_visible_bounds(vs, 140.0, alpha)
 		var now: float = game._now_sec
-		draw_rect(Rect2(-HALF_W, -HALF_H, ARENA_W, ARENA_H), Color(0.92, 0.70, 0.03, 0.25), false, 3.0)
+		# Celestial Sanctuary Plaza: 3 Concentric Runic Rings, Rotating Astrolabe Sundial & 8 Starlight Pillars
+		draw_circle(Vector2.ZERO, 440.0, Color(0.08, 0.08, 0.22, 0.25))
+		for r_idx: float in [170.0, 320.0, 460.0]:
+			draw_arc(Vector2.ZERO, r_idx, 0.0, TAU, 48, Color(0.92, 0.70, 0.03, 0.16), 2.0)
+		draw_arc(Vector2.ZERO, 118.0, now * 0.4, now * 0.4 + PI * 1.4, 32, Color(0.22, 0.74, 0.97, 0.26), 2.5)
+		for pi in range(8):
+			var pa_r := float(pi) * (TAU / 8.0)
+			var pp := Vector2(cos(pa_r) * 460.0, sin(pa_r) * 460.0)
+			draw_circle(pp, 26.0, Color(0.92, 0.70, 0.03, 0.15 + sin(now * 3.0 + float(pi)) * 0.05))
+			draw_circle(pp, 14.0, Color("#1e293b"))
+			draw_circle(pp, 5.5, Color("#fde047"))
+		if not game._shrine.is_empty():
+			var sp_s := Vector2(float(game._shrine["x"]), float(game._shrine["y"]))
+			var sr_s := float(game._shrine["r"])
+			var spr := float(game._shrine["prog"])
+			draw_circle(sp_s, sr_s, Color(0.98, 0.80, 0.08, 0.12 + spr * 0.18))
+			draw_arc(sp_s, sr_s, 0.0, TAU, 36, Color("#fde047"), 3.0)
+			draw_arc(sp_s, sr_s + 8.0, -PI * 0.5, -PI * 0.5 + TAU * spr, 36, Color("#38bdf8"), 4.5)
+		for u in game._urns:
+			var up := Vector2(float(u["x"]), float(u["y"]))
+			if not bounds.has_point(up): continue
+			CombatJuice.draw_pixel_urn(self, up.x, up.y, false, now)
+		draw_rect(Rect2(-HALF_W, -HALF_H, ARENA_W, ARENA_H), Color(0.92, 0.70, 0.03, 0.30), false, 3.0)
 
+		# Enemy Orb-Caster projectiles
+		for eo in game._enemy_orbs:
+			var eop := Vector2(float(eo["x"]), float(eo["y"]))
+			draw_circle(eop, float(eo["r"]) * 1.8, Color(0.02, 0.71, 0.83, 0.28))
+			draw_circle(eop, float(eo["r"]), Color("#38bdf8"))
+			draw_circle(eop, float(eo["r"]) * 0.45, Color.WHITE)
 		# XP Gems
 		for gm in game._gems:
 			var gp := Vector2(float(gm["x"]), float(gm["y"]))

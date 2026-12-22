@@ -20,9 +20,18 @@ signal settings_pressed
 
 func _ready() -> void:
 	AetherTheme.fill_parent(self)
-	_play_btn.pressed.connect(func() -> void: play_pressed.emit())
-	_lb_btn.pressed.connect(func() -> void: leaderboard_pressed.emit())
-	_settings_btn.pressed.connect(func() -> void: settings_pressed.emit())
+	_play_btn.pressed.connect(func() -> void:
+		AudioFX.play("ui_click")
+		play_pressed.emit()
+	)
+	_lb_btn.pressed.connect(func() -> void:
+		AudioFX.play("ui_click")
+		leaderboard_pressed.emit()
+	)
+	_settings_btn.pressed.connect(func() -> void:
+		AudioFX.play("ui_click")
+		settings_pressed.emit()
+	)
 	_rand_btn.pressed.connect(func() -> void:
 		_name_input.text = GameRegistry.pick_random_game_id()
 		_err_lbl.text = ""

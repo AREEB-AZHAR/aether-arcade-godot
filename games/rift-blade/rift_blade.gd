@@ -24,6 +24,7 @@ var _pulse := CombatJuice.ScreenPulse.new()
 var _player: Dictionary = {}
 var _enemies: Array[Dictionary] = []
 var _gems: Array[Dictionary] = []
+var _props: Array[Dictionary] = []
 var _waves_proj: Array[Dictionary] = []
 var _slash_trails: Array[Dictionary] = []
 var _flash_arcs: Array[Dictionary] = []
@@ -136,8 +137,11 @@ func _setup_layers() -> void:
 	AetherTheme.fill_parent(_overlay_draw)
 
 func _seed_world() -> void:
-	_enemies.clear(); _gems.clear(); _waves_proj.clear(); _slash_trails.clear(); _flash_arcs.clear()
+	_enemies.clear(); _gems.clear(); _props.clear(); _waves_proj.clear(); _slash_trails.clear(); _flash_arcs.clear()
 	_fx.clear(); _orbs.clear(); _combo.reset(); _pulse.clear()
+	# Breakable Shrine Lanterns / Crates along the upper curb
+	for lx_p: float in [-760.0, -420.0, -80.0, 260.0, 620.0]:
+		_props.append({"x": lx_p, "y": LANE_TOP + 6.0, "hp": 1.0, "r": 20.0, "flash": 0.0})
 	_over = false; _leveling = false; _hitstop_timer = 0.0
 	_run_elapsed = 0.0; _last_wall_msec = 0
 	_wave = 1; _best_wave_cleared = 0
@@ -192,7 +196,13 @@ func _spawn_enemy(forced_type: String = "") -> void:
 	var sy := randf_range(LANE_TOP + 22.0, LANE_BOTTOM - 16.0)
 	var etype := forced_type
 	if etype.is_empty():
-		etype = "slicer" if (_wave >= 2 and randf() < 0.35) else "ashigaru"
+		var r_roll := randf()
+		if _wave >= 3 and r_roll < 0.22:
+			etype = "brute"
+		elif _wave >= 2 and r_roll < 0.50:
+			etype = "slicer"
+		else:
+			etype = "ashigaru"
 	var scale_hp := 1.0 + float(_wave - 1) * 0.16
 	var start_facing := -1.0 if sx > float(_player["x"]) else 1.0
 	match etype:
@@ -203,6 +213,14 @@ func _spawn_enemy(forced_type: String = "") -> void:
 				"spd": 158.0, "state": "APPROACH", "timer": 0.9, "windup_max": 0.62,
 				"atk_dir": start_facing, "atk_anim": 0.0, "atk_dur": 0.26, "lunge": 0.0, "stun": 0.0, "hit_flash": 0.0,
 				"facing": start_facing, "xp": 42.0, "anim_t": randf() * 10.0,
+			})
+		"brute":
+			_enemies.append({
+				"type": "brute", "x": sx, "y": sy, "r": 30.0,
+				"hp": roundf(92.0 * scale_hp), "max_hp": roundf(92.0 * scale_hp),
+				"spd": 132.0, "state": "APPROACH", "timer": 0.95, "windup_max": 0.68,
+				"atk_dir": start_facing, "atk_anim": 0.0, "atk_dur": 0.30, "lunge": 0.0, "stun": 0.0, "hit_flash": 0.0,
+				"facing": start_facing, "xp": 22.0, "anim_t": randf() * 10.0, "has_slot": false,
 			})
 		"slicer":
 			_enemies.append({
@@ -274,6 +292,7 @@ func _trigger_parry() -> void:
 		return
 	_player["parry_timer"] = 0.30 + _parry_window_bonus
 	_player["parry_cd"] = 0.58
+	AudioFX.play("slash_swing", 1.35, -3.0)
 	_fx.spawn_ring(float(_player["x"]), float(_player["y"]) - 28.0, 58.0, Color("#fde047"), 0.26, 3.0)
 	CombatJuice.trigger_haptic("light")
 
@@ -326,6 +345,18 @@ func _execute_combo_slash() -> void:
 
 	var killed := 0
 	var hit_any := false
+	AudioFX.play("slash_swing", 1.25 if is_finisher else randf_range(0.95, 1.12), -2.5, 60)
+	# Smash nearby breakable Shrine Lanterns for bonus HP/XP!
+	for pr in _props.duplicate():
+		var pdx := (float(pr["x"]) - px) * face
+		var pdy := absf(float(pr["y"]) - py)
+		if pdx >= -36.0 and pdx <= reach + 24.0 and pdy <= _lane_tol + 28.0:
+			_props.erase(pr)
+			_fx.spawn_burst(float(pr["x"]), float(pr["y"]) - 18.0, Color("#fbbf24"), 12, 180.0)
+			_fx.spawn_text(float(pr["x"]), float(pr["y"]) - 42.0, "+XP & ORB!", Color("#fde68a"), 1.0)
+			_gems.append({"x": float(pr["x"]), "y": float(pr["y"]), "xp": 20.0, "col": Color("#fde047")})
+			_orbs.spawn(float(pr["x"]), float(pr["y"]), "hp", 14)
+			AudioFX.play("crit_shatter", 1.35, -2.5)
 	for e in _enemies.duplicate():
 		var dx := (float(e["x"]) - px) * face
 		var dy := absf(float(e["y"]) - py)
@@ -345,7 +376,8 @@ func _execute_combo_slash() -> void:
 	if killed > 0:
 		_player["slash_cd"] = 0.0
 		_blink_resets += killed
-		_hitstop_timer = 0.042
+		_hitstop_timer = 0.048
+		AudioFX.play("crit_shatter", 1.1, -1.0)
 		_cam.add_shake(9.5)
 		_pulse.trigger(Color("#ec4899"), 0.20, 0.16)
 		_fx.spawn_text(nx, py - 66.0, "✦ SLASH RESET! x%d" % killed if killed > 1 else "✦ SLASH RESET!", Color("#fde047"), 1.15)
@@ -364,11 +396,19 @@ func _damage_enemy(e: Dictionary, dmg: float, is_crit: bool = false) -> bool:
 	e["hit_flash"] = 0.14
 	_fx.spawn_text(float(e["x"]), float(e["y"]) - float(e["r"]) - 42.0, ("CRIT %d!" if is_crit else "%d") % int(roundf(dmg)), Color("#fde047") if is_crit else Color("#f9a8d4"), 1.2 if is_crit else 1.0)
 	_fx.spawn_burst(float(e["x"]), float(e["y"]) - 28.0, Color("#ec4899"), 10, 190.0)
+	if is_crit:
+		AudioFX.play("crit_shatter", 1.05, -2.0, 50)
+	else:
+		AudioFX.play_hit(_combo.count)
 	if float(e["hp"]) <= 0.0:
 		var ex := float(e["x"]); var ey := float(e["y"]); var is_boss := str(e["type"]) == "shogun"
 		_enemies.erase(e)
 		_kills += 1
 		_combo.register_kill()
+		var ms := _combo.consume_milestone()
+		if not ms.is_empty():
+			AudioFX.play("overdrive_pop")
+			_fx.spawn_text(float(_player["x"]), float(_player["y"]) - 86.0, ms, Color("#fde047"), 1.35)
 		_gems.append({"x": ex, "y": ey, "xp": float(e["xp"]), "col": Color("#fde047") if is_boss else Color("#38bdf8")})
 		if is_boss or randf() < 0.24:
 			_orbs.spawn(ex + randf_range(-16.0, 16.0), ey, "hp", 22 if is_boss else 8)
@@ -400,14 +440,16 @@ func _damage_player(dmg: float) -> void:
 		victory_triggered.emit(score_wave, "Wave %d • Lv.%d • %d Kills • %d Parries" % [score_wave, _level, _kills, _parries])
 
 func get_run_stats() -> Dictionary:
-	return {"level": _level, "kills": _kills, "parries": _parries, "resets": _blink_resets, "elapsed_sec": _run_elapsed}
+	return {"level": _level, "kills": _kills, "parries": _parries, "resets": _blink_resets, "elapsed_sec": _run_elapsed, "best_combo": _combo.best_combo}
 
 func _gain_xp(amt: float) -> void:
+	AudioFX.play_xp()
 	_xp += amt
 	if _xp >= _xp_next:
 		_xp -= _xp_next
 		_level += 1
 		_xp_next = roundf(_xp_next * 1.30 + 14.0)
+		AudioFX.play("level_up")
 		_open_relic_picker()
 
 func _open_relic_picker() -> void:
@@ -551,9 +593,10 @@ func _step(dt: float) -> void:
 		_player["hp"] = minf(float(_player["max_hp"]), float(_player["hp"]) + 18.0)
 		_begin_wave(_wave + 1)
 
-	# Enemies (horizontal lane brawlers from both left & right sides)
+	# Enemies (Combat Director slot cap + Boids lane separation from both sides!)
 	var px := float(_player["x"]); var py := float(_player["y"])
 	var parrying := float(_player["parry_timer"]) > 0.0
+	EnemyAI.assign_attack_slots(_enemies, px, py, mini(3, 2 + int(_wave / 3)))
 	for e in _enemies:
 		e["hit_flash"] = maxf(0.0, float(e["hit_flash"]) - dt)
 		e["atk_anim"] = maxf(0.0, float(e["atk_anim"]) - dt)
@@ -567,15 +610,19 @@ func _step(dt: float) -> void:
 		var face_e := 1.0 if dx >= 0.0 else -1.0
 		e["facing"] = face_e
 		var st := str(e["state"]); var etype := str(e["type"])
+		var has_slot := bool(e.get("has_slot", true))
+		var sep := EnemyAI.compute_separation(e, _enemies, 68.0, 95.0, 1.9)
 		e["timer"] = float(e["timer"]) - dt
 		if st == "APPROACH":
-			var target_x := 270.0 if etype == "slicer" else 62.0
+			var target_x := 270.0 if etype == "slicer" else (62.0 if has_slot else 185.0)
 			if abs_x > target_x:
-				e["x"] = float(e["x"]) + face_e * float(e["spd"]) * dt
+				e["x"] = clampf(float(e["x"]) + (face_e * float(e["spd"]) + sep.x) * dt, -HALF_W + 30.0, HALF_W - 30.0)
+			else:
+				e["x"] = clampf(float(e["x"]) + sep.x * dt, -HALF_W + 30.0, HALF_W - 30.0)
 			if abs_y > 18.0:
-				e["y"] = clampf(float(e["y"]) + signf(dy) * float(e["spd"]) * 0.62 * dt, LANE_TOP, LANE_BOTTOM)
-			var can_range := (abs_x <= 420.0 and abs_y <= 46.0) if etype != "ashigaru" else (abs_x <= 125.0 and abs_y <= 38.0)
-			if float(e["timer"]) <= 0.0 and can_range:
+				e["y"] = clampf(float(e["y"]) + (signf(dy) * float(e["spd"]) * 0.62 + sep.y) * dt, LANE_TOP, LANE_BOTTOM)
+			var can_range := (abs_x <= 420.0 and abs_y <= 46.0) if etype in ["slicer", "shogun"] else (abs_x <= 125.0 and abs_y <= 38.0)
+			if has_slot and float(e["timer"]) <= 0.0 and can_range:
 				e["state"] = "WINDUP"
 				e["timer"] = float(e["windup_max"])
 				e["atk_dir"] = face_e
@@ -638,10 +685,12 @@ func _step(dt: float) -> void:
 				wp["dmg"] = roundf(145.0 * (1.0 + _crit_mult_bonus) * _dmg_mult)
 				wp["vx"] = -float(wp["vx"]) * 2.1
 				_parries += 1
+				_combo.extend_timer(2.4)
 				_player["slash_cd"] = 0.0
 				_player["parry_cd"] = 0.12
-				_hitstop_timer = 0.055
-				_cam.add_shake(11.0)
+				_hitstop_timer = 0.088
+				AudioFX.play("parry_clang", 1.05, 1.5)
+				_cam.add_shake(12.0)
 				_pulse.trigger(Color("#fde047"), 0.28, 0.22)
 				_fx.spawn_ring(wx, wy - 28.0, 90.0, Color("#fde047"), 0.28, 4.0)
 				_fx.spawn_text(wx, wy - 62.0, "⚡ DEFLECTED!", Color("#fde047"), 1.25)
@@ -812,6 +861,20 @@ class _WorldDraw extends Node2D:
 				draw_circle(Vector2(px_post, deck_y - 64.0), 18.0, Color(0.98, 0.35, 0.65, 0.16))
 			px_post += 360.0
 
+		# Rain-slick Neon Puddle Reflections & Breakable Shrine Lanterns
+		var puddle_x := -HALF_W + 220.0
+		while puddle_x < HALF_W - 140.0:
+			if puddle_x >= bounds.position.x - 100.0 and puddle_x <= bounds.end.x + 100.0:
+				draw_rect(Rect2(puddle_x, mid_y + 18.0, 74.0, 14.0), Color(0.93, 0.28, 0.60, 0.14 + sin(now * 2.5 + puddle_x) * 0.04))
+				draw_rect(Rect2(puddle_x + 90.0, mid_y - 34.0, 56.0, 10.0), Color(0.22, 0.74, 0.97, 0.13))
+			puddle_x += 340.0
+		for pr in game._props:
+			var prp := Vector2(float(pr["x"]), float(pr["y"]))
+			if not bounds.has_point(prp): continue
+			draw_circle(prp + Vector2(0.0, -14.0), 22.0, Color(0.98, 0.75, 0.14, 0.18 + sin(now * 4.5 + prp.x) * 0.06))
+			draw_rect(Rect2(prp.x - 10.0, prp.y - 26.0, 20.0, 26.0), Color("#7f1d1d"))
+			draw_rect(Rect2(prp.x - 12.0, prp.y - 28.0, 24.0, 5.0), Color("#fbbf24"))
+			draw_rect(Rect2(prp.x - 6.0, prp.y - 20.0, 12.0, 14.0), Color("#fde68a"))
 		# Spirit XP Gems on lane floor
 		for gm in game._gems:
 			var gp := Vector2(float(gm["x"]), float(gm["y"]))
@@ -906,6 +969,8 @@ class _WorldDraw extends Node2D:
 			var prog := clampf(1.0 - float(e["timer"]) / float(e["windup_max"]), 0.0, 1.0)
 			SpriteRenderer.draw_telegraph_ring(self, ep.x, ep.y - 32.0, float(e["r"]) + 24.0, prog, Color("#ef4444"))
 			draw_circle(ep + Vector2(0.0, -float(e["r"]) - 28.0), 6.0 + prog * 5.0, Color("#fde047"))
+			if str(e["type"]) == "slicer":
+				EnemyAI.draw_danger_line(self, ep + Vector2(0.0, -28.0), ep + Vector2(float(e["atk_dir"]) * 380.0, -28.0), prog, Color("#ec4899"), 3.0)
 		var eat := float(e["anim_t"])
 		var moving := str(e["state"]) == "APPROACH"
 		var hurt_stun := float(e["hit_flash"]) > 0.0 or float(e["stun"]) > 0.0
@@ -927,10 +992,11 @@ class _WorldDraw extends Node2D:
 		else:
 			var br := sin(eat * 3.6)
 			sc_xy = Vector2(1.0 - br * 0.012, 1.0 + br * 0.016)
-		var mod := Color(2.0, 2.0, 2.0, 1.0) if float(e["hit_flash"]) > 0.0 else (Color("#fde047") if float(e["stun"]) > 0.0 else Color.WHITE)
+		var mod := Color(2.0, 2.0, 2.0, 1.0) if float(e["hit_flash"]) > 0.0 else (Color("#fde047") if float(e["stun"]) > 0.0 else (Color("#fbbf24") if str(e["type"]) == "brute" else Color.WHITE))
 		var est := "hurt" if hurt_stun else ("attack" if atk_t > 0.0 else ("move" if moving else "idle"))
 		var et := maxf(0.0, float(e["atk_dur"]) - atk_t) if atk_t > 0.0 else eat
-		SpriteAtlas.draw_entity_state(self, "enemy_samurai", est, et, ep + Vector2(face * lunge, 6.0 - bob_y), 88.0, face < 0.0, 0.0, sc_xy, mod, true)
+		var eth := 102.0 if str(e["type"]) == "brute" else 88.0
+		SpriteAtlas.draw_entity_state(self, "enemy_samurai", est, et, ep + Vector2(face * lunge, 6.0 - bob_y), eth, face < 0.0, 0.0, sc_xy, mod, true)
 		var bw := 44.0
 		var ratio := clampf(float(e["hp"]) / float(e["max_hp"]), 0.0, 1.0)
 		var bar_y := ep.y - 94.0

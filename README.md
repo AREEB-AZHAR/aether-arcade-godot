@@ -1,6 +1,6 @@
 # Aether Arcade — Godot 4.8 Edition (`v1.6.3`)
 
-A **1:1 visual, mechanical, and UI recreation** of **Aether Arcade** built in **Godot 4.8 (`GL Compatibility`)**, expanded to **eight** distinct playable pixel-art fantasy realms — the **6-Realm Shattered Realms Gauntlet** (`runeslinger`, `aether-clock`, `chrono-siege`, `sky-forge`, `abyssal-vault`, `cinder-rail`) **plus two standalone wave-survival arenas** (**Rift-Blade: Neon Ronin** and **Astral Survivor: Solar Vanguard**) scored by **Highest Wave** on dedicated Firebase leaderboards — with **high-craft AI 16-bit pixel art & crisp mirror-wrapped parallax backdrops**, editable `.tscn` Hub & HUD scene trees with `%UniqueName` bindings, **zero warnings and zero errors** across all 16 scenes, custom Android launcher & adaptive app icons, and signed APK export support.
+A **1:1 visual, mechanical, and UI recreation** of **Aether Arcade** built in **Godot 4.8 (`GL Compatibility`)**, expanded to **eight** distinct playable pixel-art fantasy realms — the **6-Realm Shattered Realms Gauntlet** (`runeslinger`, `aether-clock`, `chrono-siege`, `sky-forge`, `abyssal-vault`, `cinder-rail`) **plus two standalone wave-survival arenas** (**Rift-Blade: Neon Ronin** and **Astral Survivor: Solar Vanguard**) scored by **Highest Wave** on dedicated Firebase leaderboards — now featuring **26 real studio `.wav` audio files** (21 layered SFX + 5 seamless looping soundtracks on a 4-bus mixer), ***The Shattered Meridian* story & dynamic objective system with Story Codex**, **overhauled interactive arenas & smart Enemy AI**, **fixed Android haptics**, **0 errors / 0 warnings** across all 16 scenes, custom launcher icons, and signed APK export support.
 
 ---
 
@@ -30,6 +30,25 @@ A **1:1 visual, mechanical, and UI recreation** of **Aether Arcade** built in **
 - **Settings & Controls (`ui/settings_modal.tscn` + `ui/touch_layout_editor.gd`)**: Game ID editor, granular **Graphics & Motion** controls (**Graphics Quality** preset, **Background Parallax Motion** `Full`/`Reduced`/`Static`, **Particle & Combat Effects** `Full`/`Reduced`/`Minimal`, **Ambient & UI Animations** `Full`/`Reduced`/`Off`, **Target Frame Rate** `Auto`/`30 FPS`/`60 FPS`, and **Screen Shake & Hit Flash** toggle), **UI Scale** (`Auto` 1.30× on mobile / `100%` / `120%` / `135%`), **On-Screen Touch Controls** (`Auto` / `Always On` / `Off`), **Touch Controls Opacity** (`50%` / `75%` / `86%` / `100%`), mobile Joystick/D-Pad preference, gameplay toggles, interactive **Customize Touch Layout** drag-and-resize editor for **all 8 realms** (`70%`–`140%` scale + Reset), and desktop-only rebindable Keyboard Keybinds (automatically hidden on Android/iOS).
 - **In-Game Shell (`ui/game_shell.tscn`)**: Minimalist single top-right `⏸ Pause` button shown **only** during active gameplay (hidden on Intro, Pause, Settings, Victory, and Game Over modals; Settings and Back to Menu live cleanly inside the Pause menu), live bottom-right FPS & frame-time badge, Pause modal (`Esc`), and Two-Phase Victory flow supporting both time clears and wave records.
 - **Touch Controls Overlay (`ui/touch_controls.gd`)**: Multi-touch gameplay-only virtual controls that read live custom positions & scales from `SettingsStore`, redraw only on input/state changes (zero idle CPU overhead), and ignore synthesized touch-to-mouse clicks inside realms so moving the joystick never triggers weapon fire. Switches live between floating **Joystick** and **4-Way D-Pad**, with Brawl-style 1-tap auto-aim + hold/drag manual aim override and per-realm action clusters (`CAST`/`DASH`, `SHOOT`/`JUMP`/`DASH`/`SLASH`/`R`, `FIRE`/`YANK!`/`RECALL`/`ROLL`/`TRAP`, `FIRE`/`BOOST`/`NOVA`, `HARPOON`/`JET`/`SONAR`, `FIRE`/`RAM`/`QUAKE`, `SLASH`/`PARRY`/`STEP` for Rift-Blade, and `DASH` for Astral Survivor).
+- **Studio Audio Asset Library (`assets/audio/`, 26 real `.wav` files + `default_bus_layout.tres`)**:
+  - Offline Python DSP generator (`tools/build_studio_audio.py`, `numpy` + `scipy`) producing **21 multi-layered SFX** (`assets/audio/sfx/*.wav`: autocannon, harpoon, slag scatter, katana slash, dash, hit thud, crit shatter, parry clang, graze spark, barrel boom, player hurt, XP chime, level-up arpeggio, overdrive stab, shrine swell, boss foghorn, portal open, victory fanfare, UI click/hover, story radio chirp) and **5 seamless Forward-looping soundtracks** (`assets/audio/music/*.wav`: `bgm_hub`, `bgm_arcane`, `bgm_clockwork`, `bgm_abyss`, `bgm_neon_ronin`).
+  - Imported with Godot 4.8 **QOA (`compress/mode=2`)** for tiny APK footprint and ultra-low Android CPU decode overhead.
+  - Managed by **`autoloads/audio_fx.gd`** across a clean 4-bus hierarchy (`Master` → `Music`, `SFX`, `UI`) with 12-voice pooling, combo-escalating hit pitch, pentatonic XP chime chains, realm crossfades, automatic music ducking on boss warnings / story transmissions / victory fanfares, and independent **Music** & **SFX** toggles in Settings.
+- **Narrative, Dynamic Objectives & Story Codex (`autoloads/story_director.gd` — *The Shattered Meridian*)**:
+  - Unifies all 8 realms + Gauntlet under a lean indie-arcade chronicle: recover fractured **Meridian Shards** across sky, stone, time, storm, trench, ember, and neon rift.
+  - **`ui/story_hud.gd`**: Non-blocking diegetic overlay mounted in `GameShell` featuring a compact **top-right live Objective Tracker pill** (pulses gold on phase advance, clear of HP bars & touch controls) and a **bottom-center auto-fading Chronicle Transmission strip** with speaker emblem + `story_radio.wav` chirp (never halts 60 FPS gameplay!).
+  - **`LoadingScreen`**, **`VictoryOverlay`**, & **`WaveEndOverlay`** integrate each realm's **Act tag, briefing hook, and epilogue quote**.
+  - **`ui/codex_modal.gd` (`📖 Codex X/8` on Realm Selection)**: Scrollable *Chrono-Archive* dossier unlocking realm lore persistently in `SaveStore.unlocked_codex` upon realm clear (or Wave 3+ in standalone wave arenas).
+- **Android Haptics Fix & Combat Juice (`engine/combat_juice.gd` + `ui/touch_controls.gd`)**:
+  - Tuned motor-effective Android durations (`22–92ms`) with explicit **`amplitude` (`0.52–1.0`)**, a `55ms` debounce guard so rapid hits don't cancel each other, tactile tap pulses on mobile ability buttons, an instant **test vibration pulse** when toggling Haptic Feedback ON in Settings, and verified `android.permission.VIBRATE` in exported APK manifests.
+  - Added **Overdrive combo milestones** (`5×` Hot Streak / `10×` Blazing / `15×` Unstoppable / `25×` Godlike), combo fire-rate scaling, **`S`/`A`/`B`/`C` Style Ranks** on Victory & Wave End cards, and **`R` instant retry** (safely guarded so Settings modal never triggers retry).
+- **Shared Enemy AI & Arena Overhaul (`engine/enemy_ai.gd`)**:
+  - Boids separation steering, predictive lead-aiming, Combat Director active attacker slot caps (`2–3` active), bullet-blocking cover pillar collisions, and high-contrast telegraph primitives (`draw_danger_line`, `draw_impact_circle`, `draw_dash_corridor`).
+  - **Cinder-Rail**: Central rail track, 3 anvil pads, magma river trenches (`MELTED!` burn + combo extend), 6 iron cover pillars, 6 chain-detonating slag barrels, Colossus Phase 2 overheat & slam/charge telegraphs.
+  - **Sky-Forge**: 4 brass sky-docks, 2 cyan slipstream boost lanes (`+30%` speed), 6 floating explosive fuel canisters, Dreadnought Phase 2 laser corridor, and **Graze Fever** (`2×` Nova blast + slow-mo).
+  - **Abyssal Vault**: God-rays, 5 basalt cover pillars, 6 tethered chain sea-mines, 4 periodic hydrothermal steam vents, headlight cone, **Sonar-Stun `1.75×` Weak-Point Crits**, and Leviathan Phase 2 Thermal Frenzy.
+  - **Rift-Blade**: Rain-slick puddle reflections, 5 breakable Shrine Lanterns, Combat Director slot cap, Wave 3+ **Armored Brute**, Slicer aim-laser telegraph, and `0.088s` Parry Riposte hitstop.
+  - **Astral Survivor**: Celestial Sanctuary Plaza, 8 destructible Astral Urns, Wave 3+ **Void Orb-Caster**, **Solar Shrine capture event** (global meteor wipe + full-map XP vacuum), and Eclipse Warden **Phase 2 Vortex Pull** (while keeping `+25%` enemy radii).
 - **Zero-Warning Codebase & Mobile 60 FPS Performance Architecture**:
   - **0 Errors / 0 Warnings, Per-State High-Res Pipeline & 6 Animated VFX Sheets**: Zero GDScript errors or warnings across all 16 scenes. `SpriteAtlas` now supports manifest-driven per-state `cols × rows` grids (`assets/sprites/state_manifest.json`, `≤ 2048px`, `4px` RGB-extruded alpha-bleed padding, `0.5px` UV inset, **ETC2 + mipmaps** for HD sheets, lazy per-realm loading/unloading) with automatic fallback to all **18** unified `6 × 1` `*_sheet.png` strips.
   - **Per-Entity Texture Filtering & Split Draw Layers**: Classic pixel-art realms (`runeslinger`, `aether-clock`, `chrono-siege`) stay `TEXTURE_FILTER_NEAREST`; HD AI Studio realms (`sky-forge`, `abyssal-vault`, `cinder-rail`, `astral-survivor`) render on `TEXTURE_FILTER_LINEAR_WITH_MIPMAPS`; mixed `rift-blade` splits `_world_draw` (`NEAREST` for Felo Ronin/Samurai) and `_hd_draw` (`LINEAR_WITH_MIPMAPS` for HD Shogun & animated VFX).
@@ -167,19 +186,25 @@ new-game-project/
 ├── main.tscn / main_router.gd       # Root scene router instantiating .tscn screens
 ├── project.godot                    # 1280×720, Nearest filter, GL Compatibility, custom icon
 ├── export_presets.cfg               # Android arm64-v8a export preset & adaptive icons
+├── default_bus_layout.tres          # 4-bus mixer: Master -> Music / SFX / UI
+├── tools/
+│   └── build_studio_audio.py        # Offline numpy/scipy DSP generator for 26 WAV files
 ├── autoloads/
 │   ├── game_registry.gd             # Realm metadata & HEROIC_PRESETS ID generator
-│   ├── settings_store.gd            # user://settings.json, keybinds, quality tiers
-│   ├── save_store.gd                # user://save.json plays/wins/best times
+│   ├── settings_store.gd            # user://settings.json, keybinds, audio & quality tiers
+│   ├── save_store.gd                # user://save.json plays/wins/bests & unlocked_codex
 │   ├── sprite_atlas.gd              # Fonts, atlases, 6-frame sheet playback & zero-alloc live VFX helpers
-│   └── leaderboard_service.gd       # Local cache + optional Firestore REST sync
+│   ├── leaderboard_service.gd       # Local cache + optional Firestore REST sync
+│   ├── audio_fx.gd                  # Real WAV SFX pool, looping music crossfade & auto-ducking
+│   └── story_director.gd            # Shattered Meridian lore, objectives, beats & Codex
 ├── theme/
 │   └── aether_theme.gd              # StyleBoxFlat / Control styling helper factory
 ├── engine/
 │   ├── aether_camera.gd             # Follow camera, shake, screen/world projection
 │   ├── aether_physics.gd            # Segment/rect LOS, circle-wall & platformer solver
+│   ├── enemy_ai.gd                  # Boids steering, lead-aim, Combat Director slots & telegraphs
 │   ├── combat_utils.gd              # Target acquisition, aim assist, lock reticles
-│   ├── combat_juice.gd              # Ghost trails, magnetic orbs, combo tracker, hit pulse
+│   ├── combat_juice.gd              # Ghost trails, magnetic orbs, Overdrive, Style Ranks & Android haptics
 │   ├── particle_system.gd           # Burst sparks, shockwave rings, floating text
 │   ├── world_art_renderer.gd        # Parallax skies, gears, citadel/valley backdrops
 │   └── sprite_renderer.gd           # Characters, enemies, telegraphs, dashed shapes
@@ -189,8 +214,10 @@ new-game-project/
 │   ├── leaderboard_screen.{tscn,gd}
 │   ├── loading_screen.{tscn,gd}
 │   ├── settings_modal.{tscn,gd}
-│   ├── victory_overlay.{tscn,gd}
-│   ├── wave_end_overlay.gd            # Dedicated wave-survival end screen (RUN ENDED / stats)
+│   ├── victory_overlay.{tscn,gd}    # Two-phase victory + Style Rank + epilogue quote
+│   ├── wave_end_overlay.gd          # Dedicated wave-survival end screen + Style Rank + epilogue
+│   ├── story_hud.gd                 # Top-right live Objective Tracker + bottom Chronicle transmissions
+│   ├── codex_modal.gd               # Scrollable Chrono-Archive Story Codex (X/8 Shards)
 │   ├── game_shell.{tscn,gd}
 │   ├── splash_screen.gd             # Animated widescreen startup splash
 │   ├── touch_controls.gd            # Multi-touch Joystick/D-Pad + action buttons
@@ -206,6 +233,7 @@ new-game-project/
 │   ├── rift-blade/rift_blade.{tscn,gd}
 │   └── astral-survivor/astral_survivor.{tscn,gd}
 ├── assets/
+│   ├── audio/                       # 26 real QOA-compressed WAV files (21 sfx/ + 5 music/ loops)
 │   ├── art/                         # Tile atlases, seamless parallax skies, loading art, icons
 │   ├── sprites/                     # 18 fallback 6×1 sheets, state_manifest.json & vfx/ (6 HD animated sheets)
 │   └── fonts/                       # Cinzel (700, 900) & Inter (400, 600, 700, 800, 900)

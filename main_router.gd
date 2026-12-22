@@ -49,6 +49,7 @@ func show_home() -> void:
 	_clear_current()
 	_hub_layer.visible = true
 	_hub_bg.visible = true
+	AudioFX.play_for_realm("hub")
 	var scr := (load("res://ui/home_screen.tscn") as PackedScene).instantiate() as HomeScreen
 	scr.play_pressed.connect(show_menu)
 	scr.leaderboard_pressed.connect(func() -> void: show_leaderboard("runeslinger"))
@@ -60,6 +61,7 @@ func show_menu() -> void:
 	_clear_current()
 	_hub_layer.visible = true
 	_hub_bg.visible = true
+	AudioFX.play_for_realm("hub")
 	var scr := (load("res://ui/menu_screen.tscn") as PackedScene).instantiate() as MenuScreen
 	scr.back_home.connect(show_home)
 	scr.open_leaderboard.connect(func() -> void: show_leaderboard("runeslinger"))

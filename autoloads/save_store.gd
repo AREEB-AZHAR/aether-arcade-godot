@@ -5,6 +5,7 @@ const SAVE_PATH: String = "user://save.json"
 
 var last_game_id: String = ""
 var records: Dictionary = {}
+var unlocked_codex: Dictionary = {}
 
 func _ready() -> void:
 	_load_save()
@@ -42,6 +43,16 @@ func get_total_wins() -> int:
 		total += int((records[k] as Dictionary).get("wins", 0))
 	return total
 
+func unlock_codex(game_id: String) -> bool:
+	if bool(unlocked_codex.get(game_id, false)):
+		return false
+	unlocked_codex[game_id] = true
+	_persist()
+	return true
+
+func is_codex_unlocked(game_id: String) -> bool:
+	return bool(unlocked_codex.get(game_id, false))
+
 func _load_save() -> void:
 	if not FileAccess.file_exists(SAVE_PATH):
 		return
@@ -55,8 +66,10 @@ func _load_save() -> void:
 	last_game_id = str(d.get("last_game_id", ""))
 	if typeof(d.get("records")) == TYPE_DICTIONARY:
 		records = d["records"]
+	if typeof(d.get("unlocked_codex")) == TYPE_DICTIONARY:
+		unlocked_codex = d["unlocked_codex"]
 
 func _persist() -> void:
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if f != null:
-		f.store_string(JSON.stringify({"last_game_id": last_game_id, "records": records}, "\t"))
+		f.store_string(JSON.stringify({"last_game_id": last_game_id, "records": records, "unlocked_codex": unlocked_codex}, "\t"))

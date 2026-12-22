@@ -10,18 +10,45 @@ const ORB_PALETTES := {
 	"trap": {"outer": Color("#34d399"), "core": Color("#d1fae5"), "outline": Color("#064e3b"), "glow": Color(52.0/255.0, 211.0/255.0, 153.0/255.0, 0.24)},
 }
 
-static func trigger_haptic(kind: String) -> void:
+static var _last_haptic_ms: int = 0
+
+static func trigger_haptic(kind: String, force: bool = false) -> void:
 	if not SettingsStore.haptics_enabled:
 		return
-	var ms := 10
+	var is_mob := OS.get_name() == "Android" or OS.get_name() == "iOS" or OS.has_feature("mobile")
+	if not is_mob:
+		return
+	var ms := 28
+	var amp := 0.72
+	var high_prio := force
 	match kind:
-		"light": ms = 8
-		"hit": ms = 14
-		"crit": ms = 24
-		"dash": ms = 12
-		"damage": ms = 28
-	if OS.has_feature("mobile"):
-		Input.vibrate_handheld(ms)
+		"light":
+			ms = 22; amp = 0.52
+		"tap":
+			ms = 26; amp = 0.62
+		"dash":
+			ms = 32; amp = 0.70
+		"hit":
+			ms = 34; amp = 0.74
+		"overdrive":
+			ms = 44; amp = 0.85; high_prio = true
+		"parry":
+			ms = 52; amp = 0.92; high_prio = true
+		"crit":
+			ms = 56; amp = 0.95; high_prio = true
+		"damage":
+			ms = 68; amp = 1.00; high_prio = true
+		"boom":
+			ms = 84; amp = 1.00; high_prio = true
+		"victory":
+			ms = 92; amp = 0.95; high_prio = true
+		"test":
+			ms = 75; amp = 0.92; high_prio = true
+	var now_ms := Time.get_ticks_msec()
+	if not high_prio and now_ms - _last_haptic_ms < 55:
+		return
+	_last_haptic_ms = now_ms
+	Input.vibrate_handheld(ms, amp)
 
 static func draw_pixel_urn(ci: CanvasItem, x: float, y: float, hit_flash: bool, now_sec: float) -> void:
 	var px := roundf(x)
@@ -210,6 +237,7 @@ class ComboTracker:
 	var timer: float = 0.0
 	var best_combo: int = 0
 	var pop_timer: float = 0.0
+	var last_milestone: int = 0
 
 	func register_kill() -> int:
 		count += 1
@@ -218,6 +246,28 @@ class ComboTracker:
 		timer = DECAY_WINDOW
 		pop_timer = 0.24
 		return count
+
+	func extend_timer(bonus_sec: float = 2.0) -> void:
+		if count > 0:
+			timer = minf(DECAY_WINDOW + 1.5, timer + bonus_sec)
+
+	func consume_milestone() -> String:
+		var ms := 0
+		var lbl := ""
+		if count >= 25 and last_milestone < 25:
+			ms = 25; lbl = "★ GODLIKE! 25x"
+		elif count >= 15 and last_milestone < 15:
+			ms = 15; lbl = "⚡ UNSTOPPABLE! 15x"
+		elif count >= 10 and last_milestone < 10:
+			ms = 10; lbl = "🔥 BLAZING! 10x"
+		elif count >= 5 and last_milestone < 5:
+			ms = 5; lbl = "▲ HOT STREAK! 5x"
+		if ms > 0:
+			last_milestone = ms
+		return lbl
+
+	func get_fire_rate_mult() -> float:
+		return 1.0 + minf(0.18, maxf(0.0, float(count - 2)) * 0.018)
 
 	func update(dt: float) -> void:
 		if pop_timer > 0.0:
@@ -228,12 +278,14 @@ class ComboTracker:
 		if timer <= 0.0:
 			count = 0
 			timer = 0.0
+			last_milestone = 0
 
 	func reset() -> void:
 		count = 0
 		timer = 0.0
 		best_combo = 0
 		pop_timer = 0.0
+		last_milestone = 0
 
 	func get_damage_mult() -> float:
 		return 1.0 + minf(0.25, maxf(0.0, float(count - 1)) * 0.05)
@@ -316,6 +368,28 @@ class ScreenPulse:
 	func clear() -> void:
 		life = 0.0
 
+
+static func compute_style_rank(is_wave: bool, score_val: int, best_combo: int = 0, bonus_stat: int = 0) -> Dictionary:
+	var pts := 0
+	if is_wave:
+		pts = score_val * 12 + best_combo * 3 + bonus_stat * 4
+		if pts >= 110:
+			return {"grade": "S", "col": Color("#fde047"), "note": "MASTER RUN"}
+		elif pts >= 72:
+			return {"grade": "A", "col": Color("#38bdf8"), "note": "SHARP BLADE"}
+		elif pts >= 40:
+			return {"grade": "B", "col": Color("#34d399"), "note": "SOLID STAND"}
+		return {"grade": "C", "col": Color("#94a3b8"), "note": "WARM-UP"}
+	else:
+		# Time clear (lower ms = better!)
+		var sec := float(score_val) / 1000.0
+		if sec <= 45.0 or (sec <= 62.0 and best_combo >= 8):
+			return {"grade": "S", "col": Color("#fde047"), "note": "LEGENDARY PACE"}
+		elif sec <= 78.0:
+			return {"grade": "A", "col": Color("#38bdf8"), "note": "CLEAN CLEAR"}
+		elif sec <= 115.0:
+			return {"grade": "B", "col": Color("#34d399"), "note": "VICTORIOUS"}
+		return {"grade": "C", "col": Color("#94a3b8"), "note": "CONQUERED"}
 
 static func draw_rift_portal(ci: CanvasItem, pos: Vector2, now: float, label: String, accent: Color = Color("#38bdf8")) -> void:
 	var pulse := 0.72 + 0.28 * sin(now * 5.2)

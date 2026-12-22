@@ -12,6 +12,7 @@ var realm_title: String = ""
 var accent_color: Color = Color("#fbbf24")
 var elapsed_ms: int = 10000
 var subtitle: String = ""
+var best_combo: int = 0
 var _result: Dictionary = {}
 
 @onready var _banner_layer: CenterContainer = %BannerLayer
@@ -39,6 +40,9 @@ func _ready() -> void:
 	AetherTheme.fill_parent(self)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_result = LeaderboardService.submit_stage_completion(game_id, elapsed_ms)
+	StoryDirector.unlock_realm_codex(game_id)
+	AudioFX.play("victory_fanfare", 1.0, 0.0, 200)
+	CombatJuice.trigger_haptic("victory", true)
 
 	_play_again_btn.pressed.connect(func() -> void: play_again.emit())
 	_lb_btn.pressed.connect(func() -> void: open_leaderboard.emit(game_id))
@@ -76,10 +80,13 @@ func _show_phase_2() -> void:
 	_realm_pill_lbl.add_theme_color_override("font_color", accent_color)
 	_player_lbl.text = str(_result.get("player_name", "Wanderer"))
 	_title_lbl.add_theme_color_override("font_color", accent_color)
-	_sub_lbl.visible = not subtitle.is_empty()
-	_sub_lbl.text = subtitle
-
 	var wave_mode := LeaderboardService.is_wave_game(game_id)
+	var rank_info := CombatJuice.compute_style_rank(wave_mode, int(_result.get("wave_reached", elapsed_ms)) if wave_mode else elapsed_ms, best_combo, 0)
+	_sub_lbl.visible = true
+	var ep := StoryDirector.get_epilogue(game_id)
+	var sub_core := ("RANK %s • %s" % [str(rank_info["grade"]), str(rank_info["note"])])
+	var full_sub := sub_core if subtitle.is_empty() else ("%s  —  %s" % [sub_core, subtitle])
+	_sub_lbl.text = (full_sub + "\n" + ep) if not ep.is_empty() else full_sub
 	if wave_mode:
 		_time_val.text = LeaderboardService.format_wave(int(_result.get("wave_reached", elapsed_ms)))
 		if bool(_result.get("is_new_best", false)):
