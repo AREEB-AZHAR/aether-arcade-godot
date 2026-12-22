@@ -1,5 +1,80 @@
 {
-  "entities": {},
+  "entities": {
+    "hero_mech": {
+      "anchor_bottom": true,
+      "filter": "linear_mip",
+      "native_dir": 1,
+      "realm": "cinder-rail",
+      "states": {
+        "attack": {
+          "cols": 2,
+          "fh": 320,
+          "fps": 20.0,
+          "frames": 6,
+          "fw": 320,
+          "loop": false,
+          "pad": 4,
+          "path": "res://assets/sprites/states/hero_mech/attack.png",
+          "rows": 3
+        },
+        "dash": {
+          "cols": 2,
+          "fh": 320,
+          "fps": 16.0,
+          "frames": 4,
+          "fw": 320,
+          "loop": false,
+          "pad": 4,
+          "path": "res://assets/sprites/states/hero_mech/dash.png",
+          "rows": 2
+        },
+        "death": {
+          "cols": 2,
+          "fh": 320,
+          "fps": 12.0,
+          "frames": 6,
+          "fw": 320,
+          "loop": false,
+          "pad": 4,
+          "path": "res://assets/sprites/states/hero_mech/death.png",
+          "rows": 3
+        },
+        "hurt": {
+          "cols": 2,
+          "fh": 320,
+          "fps": 14.0,
+          "frames": 4,
+          "fw": 320,
+          "loop": false,
+          "pad": 4,
+          "path": "res://assets/sprites/states/hero_mech/hurt.png",
+          "rows": 2
+        },
+        "idle": {
+          "cols": 2,
+          "fh": 320,
+          "fps": 7.0,
+          "frames": 6,
+          "fw": 320,
+          "loop": true,
+          "pad": 4,
+          "path": "res://assets/sprites/states/hero_mech/idle.png",
+          "rows": 3
+        },
+        "move": {
+          "cols": 3,
+          "fh": 320,
+          "fps": 15.0,
+          "frames": 8,
+          "fw": 320,
+          "loop": true,
+          "pad": 4,
+          "path": "res://assets/sprites/states/hero_mech/move.png",
+          "rows": 3
+        }
+      }
+    }
+  },
   "vfx": {
     "vfx_explosion": {
       "cols": 2,

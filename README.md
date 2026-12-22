@@ -74,6 +74,7 @@ All sheets pass `width % 6 == 0`, true RGBA transparency (`corners=[0,0,0,0]`, `
 
 | Source Tier | Sheets | Status |
 | :--- | :--- | :--- |
+| **Hero Per-State High-Res (`assets/sprites/states/hero_mech/`)** | `idle.png` (6f `656×984`), `move.png` (8f `984×984`, stitched `4+4`), `attack.png` (6f `656×984`), `dash.png` (4f `656×656`), `hurt.png` (4f `656×656`), `death.png` (6f `656×984`) | **Live — `34/34` frames (`320×320` cells, `ETC2` + Mipmaps, death collapse!)** |
 | **Animated HD VFX (`assets/sprites/vfx/`)** | `vfx_muzzle_fire.png` (`672×792`), `vfx_explosion.png` (`612×792`), `vfx_plasma_burst.png` (`652×792`), `vfx_slash_arc.png` (`528×792`), `vfx_solar_nova.png` (`696×984`), `vfx_harpoon_splash.png` (`632×792`) | **Live — `6/6` loaded (`ETC2` + Mipmaps, `2×3` padded grids)** |
 | **Felo AI** | `hero_ronin_sheet.png` (`1044×128`), `enemy_samurai_sheet.png` (`960×128`) | Production-clean (`NEAREST` fallback) |
 | **Google AI Studio (Nano Banana 3, 21:9 2K)** | `boss_shogun_sheet.png`, `hero_paladin_sheet.png`, `enemy_void_wraith_sheet.png`, `boss_eclipse_warden_sheet.png`, `hero_skyship_sheet.png`, `enemy_skydrone_sheet.png`, `subboss_frigate_sheet.png` (`900×150`), `boss_dreadnought_sheet.png`, `hero_bathysphere_sheet.png`, `enemy_kraken_drone_sheet.png`, `subboss_relay_sheet.png` (`960×160`), `boss_leviathan_sheet.png`, `hero_mech_sheet.png`, `enemy_forge_spider_sheet.png`, `subboss_crucible_sheet.png` (`960×160`), `boss_colossus_sheet.png` | Production-clean (16/16 bespoke transparent 2K sheets) |

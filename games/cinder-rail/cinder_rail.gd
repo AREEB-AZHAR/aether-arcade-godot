@@ -23,6 +23,7 @@ var _pulse := CombatJuice.ScreenPulse.new()
 
 var _player: Dictionary = {}
 var _enemies: Array[Dictionary] = []
+var _corpses: Array[Dictionary] = []
 var _muzzle_flashes: Array[Dictionary] = []
 var _explosions: Array[Dictionary] = []
 var _shell_sparks: Array[Dictionary] = []
@@ -31,6 +32,7 @@ var _magma_bolts: Array[Dictionary] = []
 
 var _started: bool = false
 var _over: bool = false
+var _death_t: float = 0.0
 var _shell_paused: bool = false
 var _victory_slow_mo: bool = false
 var _slow_mo_timer: float = 0.0
@@ -92,9 +94,9 @@ func _setup_layers() -> void:
 	AetherTheme.fill_parent(_overlay_draw)
 
 func _seed_world() -> void:
-	_bullets.clear(); _magma_bolts.clear(); _enemies.clear(); _muzzle_flashes.clear(); _explosions.clear(); _shell_sparks.clear()
+	_bullets.clear(); _magma_bolts.clear(); _enemies.clear(); _corpses.clear(); _muzzle_flashes.clear(); _explosions.clear(); _shell_sparks.clear()
 	_fx.clear(); _orbs.clear(); _combo.reset(); _pulse.clear()
-	_over = false; _victory_slow_mo = false
+	_over = false; _death_t = 0.0; _victory_slow_mo = false
 	_slow_mo_timer = 0.0; _hitstop_timer = 0.0
 	_run_elapsed = 0.0; _last_wall_msec = 0
 	_crucibles_broken = 0; _boss_exposed = false; _hud_last_state = -1
@@ -261,6 +263,8 @@ func _process(_delta: float) -> void:
 		return
 	if _started and not _over and not _victory_slow_mo:
 		_run_elapsed += wall_dt
+	if _over and float(_player.get("hp", 1.0)) <= 0.0:
+		_death_t += wall_dt
 	_bg_canvas.queue_redraw()
 	_world_draw.queue_redraw()
 	_overlay_draw.queue_redraw()
@@ -387,6 +391,12 @@ func _step(dt: float) -> void:
 		if float(_explosions[ex_i]["life"]) <= 0.0:
 			_explosions.remove_at(ex_i)
 		ex_i -= 1
+	var cp_i := _corpses.size() - 1
+	while cp_i >= 0:
+		_corpses[cp_i]["t"] = float(_corpses[cp_i]["t"]) + dt
+		if float(_corpses[cp_i]["t"]) >= float(_corpses[cp_i]["dur"]) + 0.25:
+			_corpses.remove_at(cp_i)
+		cp_i -= 1
 
 	_update_bullets(dt, tight)
 	_update_magma_bolts(dt)
@@ -526,6 +536,16 @@ func _damage_enemy(e: Dictionary, dmg: float) -> void:
 	CombatJuice.trigger_haptic("hit")
 	if float(e["hp"]) <= 0.0:
 		var ex := float(e["x"]); var ey := float(e["y"]); var etype := str(e["type"])
+		var death_key := "boss_colossus" if etype == "boss" else ("subboss_crucible" if etype == "crucible" else "enemy_forge_spider")
+		if SpriteAtlas.has_entity_state(death_key, "death"):
+			var ea_d := float(e["angle"])
+			_corpses.append({
+				"key": death_key, "x": ex, "y": ey,
+				"h": 160.0 if etype == "boss" else (96.0 if etype == "crucible" else 64.0),
+				"flip": (ex < float(_player["x"])) if etype == "boss" else false,
+				"rot": (ea_d + PI * 0.5) if etype == "spider" else 0.0,
+				"t": 0.0, "dur": SpriteAtlas.get_entity_state_duration(death_key, "death", 0.65),
+			})
 		_enemies.erase(e); _combo.register_kill()
 		_cam.add_shake(16.0 if etype == "boss" else (10.0 if etype == "crucible" else 5.0))
 		_explosions.append({"x": ex, "y": ey, "size": 220.0 if etype == "boss" else (138.0 if etype == "crucible" else 92.0), "life": 0.44 if etype == "boss" else 0.30, "max": 0.44 if etype == "boss" else 0.30, "rot": randf() * TAU})
@@ -667,6 +687,12 @@ class _WorldDraw extends Node2D:
 		var p: Dictionary = game._player
 		var ppos := Vector2(lerpf(float(p["prev_x"]), float(p["x"]), alpha), lerpf(float(p["prev_y"]), float(p["y"]), alpha))
 
+		for cp in game._corpses:
+			var cp_pos := Vector2(float(cp["x"]), float(cp["y"]))
+			if not bounds.has_point(cp_pos): continue
+			var fade := clampf((float(cp["dur"]) + 0.25 - float(cp["t"])) / 0.25, 0.0, 1.0)
+			SpriteAtlas.draw_entity_state(self, str(cp["key"]), "death", float(cp["t"]), cp_pos, float(cp["h"]), bool(cp["flip"]), float(cp["rot"]), Vector2.ONE, Color(1, 1, 1, fade), false, Transform2D.IDENTITY, true)
+
 		for e in game._enemies:
 			var ep := Vector2(float(e["x"]), float(e["y"]))
 			if not bounds.has_point(ep): continue
@@ -722,10 +748,11 @@ class _WorldDraw extends Node2D:
 			SpriteAtlas.draw_thruster_flare(self, mech_p + Vector2(jdir * 26.0, -10.0), PI if not flip_mech else 0.0, 32.0, 7.5, now, COL_ORANGE, COL_JET_IN, 0.0)
 			SpriteAtlas.draw_thruster_flare(self, mech_p + Vector2(jdir * 26.0, 6.0), PI if not flip_mech else 0.0, 28.0, 6.5, now, COL_ORANGE, COL_JET_IN, 1.8)
 		var hmod := COL_FLASH if float(p["hit_flash"]) > 0.0 else (COL_INVULN if float(p["invuln"]) > 0.0 else Color.WHITE)
-		var hst := "hurt" if float(p["hit_flash"]) > 0.0 else ("dash" if charging else ("attack" if float(p["atk_anim"]) > 0.0 else ("move" if moving else "idle")))
-		var ht := maxf(0.0, float(p["atk_dur"]) - float(p["atk_anim"])) if hst == "attack" else pat
-		var h_sc := Vector2(1.10, 0.92) if charging else Vector2(1.0 - prec * 0.011, 1.0 + prec * 0.008)
-		SpriteAtlas.draw_entity_state(self, "hero_mech", hst, ht, mech_p + Vector2(0.0, -m_bob), 76.0, flip_mech, 0.0, h_sc, hmod)
+		var p_dead := float(p["hp"]) <= 0.0
+		var hst := "death" if p_dead else ("hurt" if float(p["hit_flash"]) > 0.0 else ("dash" if charging else ("attack" if float(p["atk_anim"]) > 0.0 else ("move" if moving else "idle"))))
+		var ht := float(game._death_t) if p_dead else (maxf(0.0, float(p["atk_dur"]) - float(p["atk_anim"])) if hst == "attack" else pat)
+		var h_sc := Vector2.ONE if p_dead else (Vector2(1.10, 0.92) if charging else Vector2(1.0 - prec * 0.011, 1.0 + prec * 0.008))
+		SpriteAtlas.draw_entity_state(self, "hero_mech", hst, ht, mech_p + Vector2(0.0, 0.0 if p_dead else -m_bob), 76.0, flip_mech, 0.0, h_sc, Color.WHITE if p_dead else hmod, false, Transform2D.IDENTITY, p_dead)
 
 		# Separate live VFX layers: spinning shell casings + multi-stage fire plumes!
 		for sp in game._shell_sparks:
