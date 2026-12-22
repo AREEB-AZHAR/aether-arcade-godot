@@ -685,9 +685,11 @@ class _WorldDraw extends Node2D:
 				var b_sc := Vector2(1.0 + sin(now * 3.8) * 0.025, 1.0 - sin(now * 3.8) * 0.02)
 				SpriteAtlas.draw_sheet_frame_ex(self, "boss_leviathan", draw_p, 124.0, bf, false, sin(now * 1.9) * 0.045, b_sc, mod)
 			elif etype == "relay":
-				draw_circle(ep, 32.0, COL_TEAL_GLOW)
-				draw_arc(ep, 30.0, now * 2.0, now * 2.0 + PI * 1.5, 24, COL_TEAL, 3.5)
-				draw_circle(ep, 14.0 + sin(now * 5.0) * 1.8, COL_JET_IN)
+				var rf := SpriteAtlas.pick_sheet_frame(eat, true, float(e["atk_anim"]), float(e["atk_dur"]), flash or stunned, 3.6, 8.5, 14.0)
+				if not SpriteAtlas.draw_sheet_frame_ex(self, "subboss_relay", draw_p, 96.0, rf, false, 0.0, Vector2.ONE, mod):
+					draw_circle(ep, 32.0, COL_TEAL_GLOW)
+					draw_arc(ep, 30.0, now * 2.0, now * 2.0 + PI * 1.5, 24, COL_TEAL, 3.5)
+					draw_circle(ep, 14.0 + sin(now * 5.0) * 1.8, COL_JET_IN)
 			else:
 				draw_p.y += sin(now * 3.0 + float(e["phase_t"])) * 4.5
 				var ef := SpriteAtlas.pick_sheet_frame(eat, bool(e["alerted"]), float(e["atk_anim"]), float(e["atk_dur"]), flash or stunned, 3.8, 10.0, 14.0)
@@ -712,7 +714,9 @@ class _WorldDraw extends Node2D:
 		var hmod := COL_FLASH if float(p["hit_flash"]) > 0.0 else (COL_INVULN if float(p["invuln"]) > 0.0 else Color.WHITE)
 		var hf := SpriteAtlas.pick_sheet_frame(float(p["anim_t"]), p_moving, float(p["atk_anim"]), float(p["atk_dur"]), float(p["hit_flash"]) > 0.0 or jetting, 3.8, 10.0, 14.0)
 		var h_sc := Vector2(1.10, 0.92) if jetting else Vector2(1.0 - prec * 0.012, 1.0 + prec * 0.009)
-		SpriteAtlas.draw_sheet_frame_ex(self, "hero_bathysphere", sub_p, 60.0, hf, false, pa, h_sc, hmod)
+		var b_flip := cos(pa) < 0.0
+		var b_rot := clampf(atan2(sin(pa), absf(cos(pa))), -0.45, 0.45) * (-1.0 if b_flip else 1.0)
+		SpriteAtlas.draw_sheet_frame_ex(self, "hero_bathysphere", sub_p, 60.0, hf, b_flip, b_rot, h_sc, hmod)
 
 		# Live VFX layers: cavitation bubbles + harpoon/sonar/maw flashes!
 		for bb in game._bubbles:

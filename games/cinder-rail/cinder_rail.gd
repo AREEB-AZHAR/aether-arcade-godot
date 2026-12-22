@@ -680,13 +680,17 @@ class _WorldDraw extends Node2D:
 				var b_sc := Vector2(1.0 + sin(eat * 3.6) * 0.015 - rec * 0.008, 1.0 - sin(eat * 3.6) * 0.012 + rec * 0.006)
 				SpriteAtlas.draw_sheet_frame_ex(self, "boss_colossus", draw_p + Vector2(0.0, -bob_b), 160.0, bf, flip_boss, 0.0, b_sc, mod)
 			elif etype == "crucible":
-				draw_circle(ep, 34.0, COL_ORANGE_GLOW)
-				draw_arc(ep, 32.0, -now * 2.0, -now * 2.0 + PI * 1.5, 24, COL_ORANGE, 3.5)
-				draw_circle(ep, 16.0 + sin(now * 6.0) * 1.6, COL_STUN)
+				var cf := SpriteAtlas.pick_sheet_frame(eat, true, float(e["atk_anim"]), float(e["atk_dur"]), flash or stunned, 3.6, 8.5, 14.0)
+				if not SpriteAtlas.draw_sheet_frame_ex(self, "subboss_crucible", draw_p, 96.0, cf, false, 0.0, Vector2.ONE, mod):
+					draw_circle(ep, 34.0, COL_ORANGE_GLOW)
+					draw_arc(ep, 32.0, -now * 2.0, -now * 2.0 + PI * 1.5, 24, COL_ORANGE, 3.5)
+					draw_circle(ep, 16.0 + sin(now * 6.0) * 1.6, COL_STUN)
 			else:
 				var ef := SpriteAtlas.pick_sheet_frame(eat, bool(e["alerted"]), float(e["atk_anim"]), float(e["atk_dur"]), flash or stunned, 3.8, 11.0, 14.0)
 				var s_bob := absf(sin(eat * 11.0)) * 2.0 if bool(e["alerted"]) else 0.0
-				SpriteAtlas.draw_sheet_frame_ex(self, "enemy_forge_spider", draw_p + Vector2(0.0, -s_bob), 64.0, ef, false, sin(eat * 11.0) * 0.05, Vector2.ONE, mod)
+				# enemy_forge_spider faces UP (-PI/2) natively -> rotate by ea + PI/2 so mandibles face the player!
+				var spider_rot := ea + PI * 0.5 + (sin(eat * 11.0) * 0.06 if bool(e["alerted"]) else 0.0)
+				SpriteAtlas.draw_sheet_frame_ex(self, "enemy_forge_spider", draw_p + Vector2(0.0, -s_bob), 64.0, ef, false, spider_rot, Vector2.ONE, mod)
 			if etype != "boss":
 				var bw := 52.0 if etype == "crucible" else 34.0
 				var ratio := clampf(float(e["hp"]) / float(e["max_hp"]), 0.0, 1.0)

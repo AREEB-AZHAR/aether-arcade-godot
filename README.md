@@ -31,13 +31,13 @@ A **1:1 visual, mechanical, and UI recreation** of **Aether Arcade** built in **
 - **In-Game Shell (`ui/game_shell.tscn`)**: Minimalist single top-right `⏸ Pause` button shown **only** during active gameplay (hidden on Intro, Pause, Settings, Victory, and Game Over modals; Settings and Back to Menu live cleanly inside the Pause menu), live bottom-right FPS & frame-time badge, Pause modal (`Esc`), and Two-Phase Victory flow supporting both time clears and wave records.
 - **Touch Controls Overlay (`ui/touch_controls.gd`)**: Multi-touch gameplay-only virtual controls that read live custom positions & scales from `SettingsStore`, redraw only on input/state changes (zero idle CPU overhead), and ignore synthesized touch-to-mouse clicks inside realms so moving the joystick never triggers weapon fire. Switches live between floating **Joystick** and **4-Way D-Pad**, with Brawl-style 1-tap auto-aim + hold/drag manual aim override and per-realm action clusters (`CAST`/`DASH`, `SHOOT`/`JUMP`/`DASH`/`SLASH`/`R`, `FIRE`/`YANK!`/`RECALL`/`ROLL`/`TRAP`, `FIRE`/`BOOST`/`NOVA`, `HARPOON`/`JET`/`SONAR`, `FIRE`/`RAM`/`QUAKE`, `SLASH`/`PARRY`/`STEP` for Rift-Blade, and `DASH` for Astral Survivor).
 - **Zero-Warning Codebase & Mobile 60 FPS Performance Architecture**:
-  - **0 Errors / 0 Warnings & Unified `6 × 1` Sprite Sheets**: Zero GDScript errors or warnings across all 16 scenes. All 15 entity sprite sheets follow the strict `6 × 1` horizontal frame contract (`IDLE_0`, `IDLE_1`, `MOVE_0`, `MOVE_1`, `ATTACK`, `HURT/DASH`), QA-verified with uniform `width % 6 == 0` cell dimensions, true RGBA transparency (`dirtyRGB=0`), zero stray frame-bleed/chroma pockets, and crisp `flip_x` horizontal facing (never rotating side-view units upside-down).
+  - **0 Errors / 0 Warnings & Unified `6 × 1` Sprite Sheets**: Zero GDScript errors or warnings across all 16 scenes. All **18** entity & sub-boss sprite sheets follow the strict `6 × 1` horizontal frame contract (`IDLE_0`, `IDLE_1`, `MOVE_0`, `MOVE_1`, `ATTACK`, `HURT/DASH`), QA-verified with uniform `width % 6 == 0` cell dimensions, true RGBA transparency (`dirtyRGB=0`), zero stray frame-bleed/chroma pockets, and crisp `flip_x` horizontal facing (never rotating side-view units upside-down).
   - **Smooth 6-Frame Animation Playback & Separate Live VFX**: `SpriteAtlas.pick_sheet_frame()` drives cyclic playback across gameplay and `CardArtwork` carousel previews (`IDLE` `3.8 FPS`, `MOVE` `~8.5–10.5 FPS`, play-once `ATTACK` `14 FPS`, `HURT/DASH` pose lock) with micro squash/stretch, lunge/recoil offsets, and zero-allocation scratch-buffered `draw_muzzle_plume()` / `draw_thruster_flare()` / `draw_shell_spark()` layers. All gunfire plumes, muzzle flashes, plasma/harpoon blasts, thruster flares, cavitation bubbles, shell sparks, and impact arcs render **live and separately** over clean character sprites instead of relying on baked fire.
   - **Single-Call GPU Tile Batching & Crisp Mirror-Wrapped Parallax**: `SpriteAtlas.draw_tiled_rect()` batches arena tile grids into single GPU draws, and `draw_parallax_backdrop()` uses GLES3-safe `draw_set_transform` mirror-wrapped ping-pong tiling so AI pixel-art skies scroll seamlessly with zero blur or seams.
   - **Wall-Clock Stage Timers & Spatial Hash Grid**: Real-time `Time.get_ticks_msec()` clocks prevent slow-mo drift during frame hitches, and Astral Survivor uses an `O(1)` spatial hash grid with distance-squared checks for dense horde waves.
   - **Zero-Allocation HUD & World Draws**: Dirty-checked HUD `StyleBoxFlat` overrides, cached combo/world StyleBoxes, throttled minimap/radar redraws (`5 Hz` on mobile Performance tier), off-screen unalerted enemy sleep, and zero-cost hidden background/touch overlays.
 - **Loading Screen (`ui/loading_screen.tscn`)**: 900ms Ken Burns zoom transition with stage text and progress bar.
-- **Victory Overlay (`ui/victory_overlay.tscn`)**: Phase 1 slow-motion `victory-conquered.png` banner → Phase 2 summary card with elapsed time or `Wave X` (`★ NEW BEST WAVE`), rank progression, standings slice, and Play Again / Full Leaderboard / Back to Menu actions.
+- **Victory & Wave Run End Overlays (`ui/victory_overlay.tscn` & `ui/wave_end_overlay.gd`)**: Time-trial realms run the Phase 1 slow-motion `victory-conquered.png` banner → Phase 2 summary card; standalone wave realms (`rift-blade` and `astral-survivor`) freeze **all** movement immediately at `0 HP` and present a dedicated **`RUN ENDED` / `★ NEW RECORD!`** summary card with 4 stat cards (`WAVE`, `LEVEL`, `SLAIN`, `PARRIES`/`SURVIVED`), rank line, compact standings slice, `↻ PLAY AGAIN`, `🏆 Leaderboard`, and `← Menu`.
 
 ### The Eight Realms & 6-Realm Gauntlet Mode
 1. **Runeslinger: Shattered Isles (`games/runeslinger/runeslinger.tscn`)** — *Action RPG*
@@ -51,14 +51,14 @@ A **1:1 visual, mechanical, and UI recreation** of **Aether Arcade** built in **
    - Inverted-T highland fortress valley with 23 walls, 22 corner towers, 3 circular outposts, 12 braziers, 9 banners, 9 explosive barrels, 6 crates, 36 trees with overhead canopies, and 13 enemies including shielded Bulwark Knights & the Siege Golem.
    - **Single-Bolt Tether Crossbow** (`LOADED` / `FLYING` / `PINNED` / `RECALLING`), `1.5×` backstab yank crits with live `⚡ YANK CRIT!` badge, Outpost Blueprints (Lightning Tether / Detonator Yank), Spike Traps, and rim compass chevrons.
 4. **Sky-Forge: Aether Dreadnought (`games/sky-forge/sky_forge.tscn`)** — *Sky Shooter (AI 16-bit Pixel Art + Mirror-Wrapped Parallax)*
-   - Unified 6-frame sheets (`hero_skyship_sheet.png`, `enemy_skydrone_sheet.png`, `boss_dreadnought_sheet.png` — chroma pockets stripped, `enemy_skydrone` flips upright via `flip_x`), live twin-cannon muzzle plumes, ejecting shell sparks, dual thruster flares, Aether Nova solar bursts, recoil kickback, and upgraded storm-cloud citadel backdrop (`bg_skyforge_far.png` with clean particle mid/near layers).
-   - **360° Cloud-Sea Free-Flight**: Twin Aether Autocannons, invulnerable Afterburner Boost, **Graze-to-Charge Aether Nova**, 3 Escort Sky-Frigates, and the multi-phase **Aether Dreadnought** boss.
+   - Unified 6-frame AI Studio 2K sheets (`hero_skyship_sheet.png`, `enemy_skydrone_sheet.png`, `subboss_frigate_sheet.png`, `boss_dreadnought_sheet.png` — chroma pockets stripped, `enemy_skydrone` & Escort Frigates flip upright via `flip_x`), live twin-cannon muzzle plumes, ejecting shell sparks, dual thruster flares, Aether Nova solar bursts, recoil kickback, and upgraded storm-cloud citadel backdrop (`bg_skyforge_far.png` with clean particle mid/near layers).
+   - **360° Cloud-Sea Free-Flight**: Twin Aether Autocannons, invulnerable Afterburner Boost, **Graze-to-Charge Aether Nova**, 3 Escort Sky-Frigates (bespoke armored corvette sheet), and the multi-phase **Aether Dreadnought** boss.
 5. **Abyssal Vault: Leviathan's Wake (`games/abyssal-vault/abyssal_vault.tscn`)** — *Abyssal Action (AI 16-bit Pixel Art + Mirror-Wrapped Parallax)*
-   - Unified 6-frame sheets (`hero_bathysphere_sheet.png`, `enemy_kraken_drone_sheet.png`, `boss_leviathan_sheet.png` — outer ring/chroma bleed stripped), live harpoon/sonar/bio-plasma muzzle VFX, rising cavitation bubbles, hydro-jet thruster flare, recoil kickback, sinuous bob/sway, and sunken cathedral backdrop (`bg_abyssal_far.png`).
-   - **Deep-Sea Submersible Combat**: Plasma Harpoons, invulnerable Hydro-Jet Dash, **Sonar Depth-Charge** (stuns enemies & detonates mines), 3 Sunken Pressure Relays, and the **Abyssal Clockwork Leviathan** boss.
+   - Unified 6-frame AI Studio 2K sheets (`hero_bathysphere_sheet.png`, `enemy_kraken_drone_sheet.png`, `subboss_relay_sheet.png`, `boss_leviathan_sheet.png` — outer ring/chroma bleed stripped, upright `flip_x` with clamped pitch on Bathysphere), live harpoon/sonar/bio-plasma muzzle VFX, rising cavitation bubbles, hydro-jet thruster flare, recoil kickback, sinuous bob/sway, and sunken cathedral backdrop (`bg_abyssal_far.png`).
+   - **Deep-Sea Submersible Combat**: Plasma Harpoons, invulnerable Hydro-Jet Dash, **Sonar Depth-Charge** (stuns enemies & detonates mines), 3 Sunken Pressure Relays (bespoke relay tower sheet), and the **Abyssal Clockwork Leviathan** boss.
 6. **Cinder-Rail: Magma Foundry (`games/cinder-rail/cinder_rail.tscn`)** — *Mech Brawler (AI 16-bit Pixel Art + Mirror-Wrapped Parallax)*
-   - Unified 6-frame sheets (`hero_mech_sheet.png`, `enemy_forge_spider_sheet.png`, `boss_colossus_sheet.png` — dirty RGB & arc bleed stripped, upright `flip_x` facing on mech & boss), polished multi-stage drifting cannon fire plumes, side-vent flame tongues, spinning ejected shell sparks, piston-charge furnace thrusters, Anvil Quake solar bursts, and volcanic cavern foundry backdrop (`bg_cinder_far.png`).
-   - **Heavy Clockwork Mech Combat**: 3-Pellet Molten Scatter-Cannon, ramming Piston Charge, **Anvil Quake** shockwave, 3 Magma Crucibles, and the **Molten Anvil Colossus** boss.
+   - Unified 6-frame AI Studio 2K sheets (`hero_mech_sheet.png`, `enemy_forge_spider_sheet.png`, `subboss_crucible_sheet.png`, `boss_colossus_sheet.png` — dirty RGB & arc bleed stripped, upright `flip_x` facing on mech & boss, Forge Spider rotated by `ea + PI * 0.5` so mandibles always track the player), polished multi-stage drifting cannon fire plumes, side-vent flame tongues, spinning ejected shell sparks, piston-charge furnace thrusters, Anvil Quake solar bursts, and volcanic cavern foundry backdrop (`bg_cinder_far.png`).
+   - **Heavy Clockwork Mech Combat**: 3-Pellet Molten Scatter-Cannon, ramming Piston Charge, **Anvil Quake** shockwave, 3 Magma Crucibles (bespoke furnace turret sheet), and the **Molten Anvil Colossus** boss.
 7. **Rift-Blade: Neon Ronin (`games/rift-blade/rift_blade.tscn`)** — *2.5D Horizontal Street-Fighter Wave Brawler (Scored by Highest Wave)*
    - **Felo AI 6-frame `hero_ronin_sheet.png` & `enemy_samurai_sheet.png` + native-transparent 2K AI Studio `boss_shogun_sheet.png`** (connected-component sliced to `1080×180`, exact `foot_y=175`, zero bleed) over the moonlit neon shrine street lane (`bg_riftblade_far.png`), Y-sorted depth rendering, live slash-impact flash arcs, micro squash/stretch + lunge offset, foot drop shadows, and drifting sakura petals.
    - **Both-Sides Pincer Combat & XP Progression**: Enemies spawn off-screen from **both the Left and Right edges** with pulsing `←` / `→` alerts. Chain a **3-hit katana combo ending in Blink-Slash** (kills reset cooldown!), deflect energy waves with **Katana Parry**, **Shadow-Step** through crowds, and vacuum Spirit XP gems to pick **1-tap 3-card Neon Technique Upgrades** (*Void Edge*, *Phantom Blink*, *Echo Wave*, *Gale Footwork*, *Spirit Ward*, *Tempest Parry*).
@@ -68,15 +68,13 @@ A **1:1 visual, mechanical, and UI recreation** of **Aether Arcade** built in **
 9. **✦ Shattered Realms Gauntlet (`gauntlet`)** — *6-Realm Continuous Speedrun*
    - Featured as a gold-bordered card at the front of the Realm Selection deck. Conquer **Runeslinger → Aether-Clock → Chrono-Siege → Sky-Forge → Abyssal Vault → Cinder-Rail** in one unbroken run via swirling **Boss Rift Portals** and dedicated **`★ Gauntlet (All 6)`** Firebase leaderboard. *(Standalone wave modes `rift-blade` and `astral-survivor` are kept separate from Gauntlet.)*
 
-### Sprite Sheet Status (15 Unified `6 × 1` Sheets — QA Passed `15/15`)
-All sheets pass `width % 6 == 0`, true RGBA transparency (`corners=[0,0,0,0]`, `dirtyRGB=0`), and zero edge bleed.
+### Sprite Sheet Status (18 Unified `6 × 1` Sheets — QA Passed `18/18`)
+All sheets pass `width % 6 == 0`, true RGBA transparency (`corners=[0,0,0,0]`, `dirtyRGB=0`), and zero baked fire/text/edge bleed.
 
 | Source Tier | Sheets | Status |
 | :--- | :--- | :--- |
 | **Felo AI** | `hero_ronin_sheet.png` (`1044×128`), `enemy_samurai_sheet.png` (`960×128`) | Production-clean |
-| **Google AI Studio (Nano Banana 3, 21:9 2K)** | `boss_shogun_sheet.png` (`1080×180`, `foot_y=175`, zero bleed) | Production-clean |
-| **Google AI Studio (Redo Queued)** | `hero_mech_sheet.png` (`888×148`, `dirtyRGB=0`) | Working — redo prompt #12 queued (Frame 3 missing gatling cannons, Frame 5/6 baked fire) |
-| **Synthesized Fallbacks (AI Studio Prompts Queued)** | `hero_paladin_sheet`, `enemy_void_wraith_sheet`, `boss_eclipse_warden_sheet`, `hero_skyship_sheet`, `enemy_skydrone_sheet`, `boss_dreadnought_sheet`, `hero_bathysphere_sheet`, `enemy_kraken_drone_sheet`, `boss_leviathan_sheet`, `enemy_forge_spider_sheet`, `boss_colossus_sheet` | QA-cleaned fallbacks live in-game; bespoke transparent replacement prompts queued |
+| **Google AI Studio (Nano Banana 3, 21:9 2K)** | `boss_shogun_sheet.png`, `hero_paladin_sheet.png`, `enemy_void_wraith_sheet.png`, `boss_eclipse_warden_sheet.png`, `hero_skyship_sheet.png`, `enemy_skydrone_sheet.png`, `subboss_frigate_sheet.png` (`900×150`), `boss_dreadnought_sheet.png`, `hero_bathysphere_sheet.png`, `enemy_kraken_drone_sheet.png`, `subboss_relay_sheet.png` (`960×160`), `boss_leviathan_sheet.png`, `hero_mech_sheet.png`, `enemy_forge_spider_sheet.png`, `subboss_crucible_sheet.png` (`960×160`), `boss_colossus_sheet.png` | Production-clean (16/16 bespoke transparent 2K sheets) |
 
 > **AI Studio Prompt Pack:** Full copy-paste prompts (no baked muzzle fire/sparks, Nano Banana 3 `Background = Transparent`, `21:9`, `2K`, `Thinking = High`, `Images only`) and `slice_any_sheet.py` slicing commands live locally in the workspace session scratch directory:
 > `C:\Users\areeb\.gemini\antigravity\brain\1d85592f-67c8-4d93-ad5a-624c0db96365\scratch\ai_studio_prompts.md`
@@ -189,6 +187,7 @@ new-game-project/
 │   ├── loading_screen.{tscn,gd}
 │   ├── settings_modal.{tscn,gd}
 │   ├── victory_overlay.{tscn,gd}
+│   ├── wave_end_overlay.gd            # Dedicated wave-survival end screen (RUN ENDED / stats)
 │   ├── game_shell.{tscn,gd}
 │   ├── splash_screen.gd             # Animated widescreen startup splash
 │   ├── touch_controls.gd            # Multi-touch Joystick/D-Pad + action buttons
@@ -205,7 +204,7 @@ new-game-project/
 │   └── astral-survivor/astral_survivor.{tscn,gd}
 ├── assets/
 │   ├── art/                         # Tile atlases, seamless parallax skies, loading art, icons
-│   ├── sprites/                     # 15 unified 6×1 animated sprite sheets (*_sheet.png)
+│   ├── sprites/                     # 18 unified 6×1 animated sprite sheets (*_sheet.png)
 │   └── fonts/                       # Cinzel (700, 900) & Inter (400, 600, 700, 800, 900)
 └── docs/screenshots/                # Verified in-game & hub captures
 ```

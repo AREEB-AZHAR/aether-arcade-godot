@@ -386,8 +386,17 @@ func _damage_player(dmg: float) -> void:
 	CombatJuice.trigger_haptic("damage")
 	if float(_player["hp"]) <= 0.0:
 		_over = true
+		_player["vx"] = 0.0; _player["vy"] = 0.0
+		_player["prev_x"] = float(_player["x"]); _player["prev_y"] = float(_player["y"])
+		_player["step_timer"] = 0.0; _player["atk_anim"] = 0.0; _player["slash_buffer"] = 0.0
+		_hitstop_timer = 0.0
+		_update_hud()
+		_bg_canvas.queue_redraw(); _world_draw.queue_redraw(); _overlay_draw.queue_redraw()
 		var score_wave := maxi(1, maxi(_best_wave_cleared, _wave))
 		victory_triggered.emit(score_wave, "Wave %d • Lv.%d • %d Kills • %d Parries" % [score_wave, _level, _kills, _parries])
+
+func get_run_stats() -> Dictionary:
+	return {"level": _level, "kills": _kills, "parries": _parries, "resets": _blink_resets, "elapsed_sec": _run_elapsed}
 
 func _gain_xp(amt: float) -> void:
 	_xp += amt
@@ -473,7 +482,7 @@ func _process(_delta: float) -> void:
 	var wall_dt := clampf(float(now_ms - _last_wall_msec) / 1000.0, 0.0, 0.5)
 	_last_wall_msec = now_ms
 	_now_sec += wall_dt
-	if _shell_paused or _leveling:
+	if _shell_paused or _leveling or _over:
 		return
 	if _started and not _over:
 		_run_elapsed += wall_dt
@@ -588,12 +597,16 @@ func _step(dt: float) -> void:
 					e["x"] = clampf(float(e["x"]) + ad * 145.0, -HALF_W + 40.0, HALF_W - 40.0)
 					if absf(float(e["x"]) - px) <= 88.0 and absf(float(e["y"]) - py) <= 46.0:
 						if parrying: _trigger_parry_success(e, px, py)
-						else: _damage_player(24.0)
+						else:
+							_damage_player(24.0)
+							if _over: return
 				else:
 					e["x"] = clampf(float(e["x"]) + ad * 68.0, -HALF_W + 34.0, HALF_W - 34.0)
 					if absf(float(e["x"]) - px) <= 72.0 and absf(float(e["y"]) - py) <= 40.0:
 						if parrying: _trigger_parry_success(e, px, py)
-						else: _damage_player(16.0)
+						else:
+							_damage_player(16.0)
+							if _over: return
 
 	# Horizontal energy waves (parryable!)
 	var i := _waves_proj.size() - 1
@@ -631,6 +644,7 @@ func _step(dt: float) -> void:
 			elif absf(wx - px) <= float(wp["r"]) + 22.0 and absf(wy - py) <= 32.0:
 				_damage_player(float(wp["dmg"]))
 				_waves_proj.remove_at(i)
+				if _over: return
 		i -= 1
 
 	# Vacuum Spirit XP Gems

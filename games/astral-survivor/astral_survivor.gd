@@ -180,7 +180,7 @@ func _process(_delta: float) -> void:
 	var wall_dt := clampf(float(now_ms - _last_wall_msec) / 1000.0, 0.0, 0.5)
 	_last_wall_msec = now_ms
 	_now_sec += wall_dt
-	if _shell_paused or _leveling:
+	if _shell_paused or _leveling or _over:
 		return
 	if _started and not _over:
 		_run_elapsed += wall_dt
@@ -358,6 +358,7 @@ func _step(dt: float) -> void:
 		var cr := float(e["r"]) + 18.0
 		if d2 <= cr * cr:
 			_damage_player(float(e["dmg"]))
+			if _over: return
 		i -= 1
 
 	# Vacuum XP Gems
@@ -509,7 +510,15 @@ func _damage_player(dmg: float) -> void:
 	CombatJuice.trigger_haptic("damage")
 	if float(_player["hp"]) <= 0.0:
 		_over = true
+		_player["vx"] = 0.0; _player["vy"] = 0.0
+		_player["prev_x"] = float(_player["x"]); _player["prev_y"] = float(_player["y"])
+		_player["dash_timer"] = 0.0; _player["atk_anim"] = 0.0
+		_update_hud()
+		_bg_canvas.queue_redraw(); _world_draw.queue_redraw(); _overlay_draw.queue_redraw()
 		victory_triggered.emit(_wave, "Survived to Wave %d • Lv.%d • %d Void Wraiths Banished" % [_wave, _level, _kills])
+
+func get_run_stats() -> Dictionary:
+	return {"level": _level, "kills": _kills, "blades": _blade_count, "elapsed_sec": _run_elapsed}
 
 func _build_hud() -> void:
 	var vit := PanelContainer.new()

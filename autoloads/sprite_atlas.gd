@@ -70,6 +70,7 @@ const SHEET_KEYS: Array[String] = [
 	"hero_mech", "enemy_forge_spider", "boss_colossus",
 	"hero_ronin", "enemy_samurai", "boss_shogun",
 	"hero_paladin", "enemy_void_wraith", "boss_eclipse_warden",
+	"subboss_crucible", "subboss_relay", "subboss_frigate",
 ]
 var sheet_textures: Dictionary = {}
 

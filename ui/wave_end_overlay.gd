@@ -1,0 +1,171 @@
+class_name WaveEndOverlay
+extends Control
+## Dedicated End Screen for standalone Wave-Survival games (Rift-Blade & Astral Survivor).
+## Replaces the Victory "CONQUERED!" banner with a crisp Fallen / Run Ended summary card
+## showing Wave Reached, Level, Kills, Run Stat, Best Wave Record, and Wave Standings.
+
+signal play_again
+signal open_leaderboard(game_id: String)
+signal exit_to_menu
+
+var game_id: String = "rift-blade"
+var realm_title: String = ""
+var accent_color: Color = Color("#ec4899")
+var wave_reached: int = 1
+var subtitle: String = ""
+var run_stats: Dictionary = {}
+
+var _result: Dictionary = {}
+var _banner: CenterContainer
+var _modal_layer: Control
+
+func _ready() -> void:
+	AetherTheme.fill_parent(self)
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	_result = LeaderboardService.submit_stage_completion(game_id, maxi(1, wave_reached))
+
+	var is_new_best := bool(_result.get("is_new_best", false))
+	var dim := ColorRect.new()
+	dim.color = Color(5.0 / 255.0, 4.0 / 255.0, 12.0 / 255.0, 0.78)
+	AetherTheme.fill_parent(dim)
+	add_child(dim)
+
+	# Brief dramatic banner beat (0.7s) before sliding straight into the summary card
+	_banner = CenterContainer.new()
+	AetherTheme.fill_parent(_banner)
+	var bvb := VBoxContainer.new()
+	bvb.alignment = BoxContainer.ALIGNMENT_CENTER
+	bvb.add_theme_constant_override("separation", 6)
+	var headline := "★ NEW RECORD! ★" if is_new_best else "RUN ENDED"
+	var hcol := AetherTheme.GOLD if is_new_best else Color("#fb7185")
+	bvb.add_child(AetherTheme.make_label(headline, 44, hcol, "cinzel_black", HORIZONTAL_ALIGNMENT_CENTER))
+	bvb.add_child(AetherTheme.make_label("WAVE %d REACHED" % maxi(1, wave_reached), 18, Color.WHITE, "extrabold", HORIZONTAL_ALIGNMENT_CENTER))
+	_banner.add_child(bvb)
+	add_child(_banner)
+
+	_modal_layer = Control.new()
+	_modal_layer.visible = false
+	AetherTheme.fill_parent(_modal_layer)
+	_build_modal(is_new_best)
+	add_child(_modal_layer)
+
+	var pop := create_tween()
+	_banner.scale = Vector2(0.84, 0.84)
+	_banner.pivot_offset = get_viewport_rect().size * 0.5
+	pop.tween_property(_banner, "scale", Vector2(1.03, 1.03), 0.28).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	pop.tween_property(_banner, "scale", Vector2.ONE, 0.14)
+	get_tree().create_timer(0.85, true).timeout.connect(func() -> void:
+		if not is_instance_valid(self):
+			return
+		var ft := create_tween()
+		ft.tween_property(_banner, "modulate:a", 0.0, 0.22)
+		ft.tween_callback(func() -> void:
+			_banner.visible = false
+			_modal_layer.visible = true
+			_modal_layer.modulate = Color(1, 1, 1, 0)
+			var mt := create_tween()
+			mt.tween_property(_modal_layer, "modulate:a", 1.0, 0.24)
+		)
+	)
+
+func _build_modal(is_new_best: bool) -> void:
+	var cc := CenterContainer.new()
+	AetherTheme.fill_parent(cc)
+	var border_col := AetherTheme.GOLD if is_new_best else Color("#fb7185")
+	var card := PanelContainer.new()
+	card.custom_minimum_size = Vector2(540, 0)
+	card.add_theme_stylebox_override("panel", AetherTheme.box(AetherTheme.BG_MODAL, border_col, 2, 22, 26, 20, 0.88, 30))
+
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 12)
+
+	# Realm pill
+	var pill_c := CenterContainer.new()
+	var pill := PanelContainer.new()
+	pill.add_theme_stylebox_override("panel", AetherTheme.box(Color(accent_color.r, accent_color.g, accent_color.b, 0.14), accent_color, 1, 999, 14, 4))
+	pill.add_child(AetherTheme.make_label("✦  %s" % realm_title.to_upper(), 10, accent_color, "black", HORIZONTAL_ALIGNMENT_CENTER))
+	pill_c.add_child(pill)
+	vb.add_child(pill_c)
+
+	# Title + subtitle
+	var title_txt := "★ NEW BEST WAVE!" if is_new_best else "DEFEATED — RUN SUMMARY"
+	vb.add_child(AetherTheme.make_label(title_txt, 24, AetherTheme.GOLD if is_new_best else Color("#fb7185"), "cinzel_black", HORIZONTAL_ALIGNMENT_CENTER))
+	if not subtitle.is_empty():
+		var sl := AetherTheme.make_label(subtitle, 11, AetherTheme.TEXT_SEC, "semibold", HORIZONTAL_ALIGNMENT_CENTER)
+		sl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		vb.add_child(sl)
+
+	# 4-stat telemetry cards
+	var stats_row := HBoxContainer.new()
+	stats_row.add_theme_constant_override("separation", 8)
+	var best_w := int(_result.get("best_wave", wave_reached))
+	stats_row.add_child(_make_stat_box("WAVE", "Wave %d" % maxi(1, wave_reached), "★ RECORD!" if is_new_best else ("Best: Wave %d" % best_w), AetherTheme.GOLD if is_new_best else accent_color))
+	stats_row.add_child(_make_stat_box("LEVEL", "Lv. %d" % int(run_stats.get("level", 1)), "Techniques", Color("#38bdf8")))
+	stats_row.add_child(_make_stat_box("SLAIN", str(int(run_stats.get("kills", 0))), "Enemies", Color("#fb7185")))
+	if run_stats.has("parries"):
+		stats_row.add_child(_make_stat_box("PARRIES", str(int(run_stats.get("parries", 0))), "Resets: %d" % int(run_stats.get("resets", 0)), Color("#fde047")))
+	else:
+		var secs := maxi(0, int(roundf(float(run_stats.get("elapsed_sec", 0.0)))))
+		stats_row.add_child(_make_stat_box("SURVIVED", "%02d:%02d" % [int(floor(float(secs) / 60.0)), secs % 60], "%d Blades" % int(run_stats.get("blades", 2)), Color("#34d399")))
+	vb.add_child(stats_row)
+
+	# Rank line
+	var rank_txt := "RANK #%d of %d" % [int(_result.get("new_rank", 1)), int(_result.get("total_players", 1))]
+	var gained := int(_result.get("ranks_gained", 0))
+	var rank_col := AetherTheme.EMERALD if gained > 0 else AetherTheme.TEXT_SEC
+	var rank_suffix := ("  •  ▲ +%d Rank%s!" % [gained, "s" if gained > 1 else ""]) if gained > 0 else ""
+	vb.add_child(AetherTheme.make_label(rank_txt + rank_suffix, 12, rank_col, "extrabold", HORIZONTAL_ALIGNMENT_CENTER))
+
+	# Compact standings slice
+	var st_list := VBoxContainer.new()
+	st_list.add_theme_constant_override("separation", 4)
+	var after_slice: Array = _result.get("after_slice", [])
+	var uid := str(_result.get("uid", ""))
+	for row in after_slice:
+		var is_me := bool(row.get("is_current_user", false)) or str(row.get("uid", "")) == uid
+		var rp := PanelContainer.new()
+		rp.add_theme_stylebox_override("panel", AetherTheme.box(Color(251.0 / 255.0, 191.0 / 255.0, 36.0 / 255.0, 0.16) if is_me else Color(18.0 / 255.0, 26.0 / 255.0, 46.0 / 255.0, 0.55), AetherTheme.GOLD if is_me else Color(1, 1, 1, 0.06), 1, 9, 12, 5))
+		var rl := HBoxContainer.new()
+		rl.add_theme_constant_override("separation", 8)
+		var rk := AetherTheme.make_label(LeaderboardService.format_rank_badge(int(row["rank"])), 11, Color.WHITE, "black")
+		rk.custom_minimum_size = Vector2(38, 0)
+		rl.add_child(rk)
+		var nl := AetherTheme.make_label(str(row["player_name"]) + ("  (YOU)" if is_me else ""), 11, AetherTheme.GOLD_BRIGHT if is_me else Color.WHITE, "bold")
+		nl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		rl.add_child(nl)
+		rl.add_child(AetherTheme.make_label(LeaderboardService.format_score(game_id, row), 11, accent_color, "black", HORIZONTAL_ALIGNMENT_RIGHT))
+		rp.add_child(rl)
+		st_list.add_child(rp)
+	vb.add_child(st_list)
+
+	# Action buttons
+	var brow := HBoxContainer.new()
+	brow.alignment = BoxContainer.ALIGNMENT_CENTER
+	brow.add_theme_constant_override("separation", 10)
+	var retry_btn := AetherTheme.make_button("↻ PLAY AGAIN", "primary", "md")
+	retry_btn.pressed.connect(func() -> void: play_again.emit())
+	var lb_btn := AetherTheme.make_button("🏆 Leaderboard", "glass", "md")
+	lb_btn.pressed.connect(func() -> void: open_leaderboard.emit(game_id))
+	var menu_btn := AetherTheme.make_button("← Menu", "glass", "md")
+	menu_btn.pressed.connect(func() -> void: exit_to_menu.emit())
+	brow.add_child(retry_btn)
+	brow.add_child(lb_btn)
+	brow.add_child(menu_btn)
+	vb.add_child(brow)
+
+	card.add_child(vb)
+	cc.add_child(card)
+	_modal_layer.add_child(cc)
+
+func _make_stat_box(title: String, val: String, note: String, col: Color) -> PanelContainer:
+	var pc := PanelContainer.new()
+	pc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	pc.add_theme_stylebox_override("panel", AetherTheme.box(Color(15.0 / 255.0, 22.0 / 255.0, 42.0 / 255.0, 0.85), Color(col.r, col.g, col.b, 0.40), 1, 12, 10, 8))
+	var vb := VBoxContainer.new()
+	vb.alignment = BoxContainer.ALIGNMENT_CENTER
+	vb.add_theme_constant_override("separation", 2)
+	vb.add_child(AetherTheme.make_label(title, 9, AetherTheme.TEXT_MUTED, "extrabold", HORIZONTAL_ALIGNMENT_CENTER))
+	vb.add_child(AetherTheme.make_label(val, 16, col, "cinzel_black", HORIZONTAL_ALIGNMENT_CENTER))
+	vb.add_child(AetherTheme.make_label(note, 9, AetherTheme.TEXT_SEC, "semibold", HORIZONTAL_ALIGNMENT_CENTER))
+	pc.add_child(vb)
+	return pc

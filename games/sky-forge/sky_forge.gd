@@ -805,7 +805,10 @@ class _WorldDraw extends Node2D:
 				var erot := ea if facing_right else (ea - PI)
 				var th_pos := draw_p - Vector2(cos(ea), sin(ea)) * (26.0 * sc)
 				SpriteAtlas.draw_thruster_flare(self, th_pos, ea + PI, 16.0 * sc, 5.2 * sc, now, COL_BOSS_OUT, COL_BOSS_IN, eat)
-				SpriteAtlas.draw_sheet_frame_ex(self, "enemy_skydrone", draw_p, 62.0 * sc, ef, facing_right, erot, Vector2.ONE, COL_FRIGATE_MOD if (etype == "frigate" and not flash) else mod)
+				if etype == "frigate" and SpriteAtlas.get_sheet_tex("subboss_frigate") != null:
+					SpriteAtlas.draw_sheet_frame_ex(self, "subboss_frigate", draw_p, 84.0, ef, facing_right, erot, Vector2.ONE, mod)
+				else:
+					SpriteAtlas.draw_sheet_frame_ex(self, "enemy_skydrone", draw_p, 62.0 * sc, ef, facing_right, erot, Vector2.ONE, COL_FRIGATE_MOD if (etype == "frigate" and not flash) else mod)
 				var bw := 54.0 if etype == "frigate" else 34.0
 				var ratio := clampf(float(e["hp"]) / float(e["max_hp"]), 0.0, 1.0)
 				draw_rect(Rect2(ep.x - bw * 0.5, ep.y - float(e["r"]) - 12.0, bw, 4.0), COL_HP_BG)

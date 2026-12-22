@@ -206,7 +206,38 @@ func _on_realm_victory(elapsed_ms: int, subtitle: String) -> void:
 		final_sub = "4-Realm Gauntlet Cleared! (" + " • ".join(_gauntlet_splits) + ")"
 	var is_wave := LeaderboardService.is_wave_game(target_id)
 	var record_label := LeaderboardService.format_wave(final_ms) if is_wave else LeaderboardService.format_duration_ms(final_ms)
-	SaveStore.record_result(target_id, true, record_label, float(final_ms), not is_wave)
+	SaveStore.record_result(target_id, not is_wave, record_label, float(final_ms), not is_wave)
+	if _touch_controls != null:
+		_touch_controls.reset_inputs()
+		_touch_controls.visible = false
+	if is_wave:
+		var we := WaveEndOverlay.new()
+		we.game_id = target_id
+		we.realm_title = str(_meta.get("title", ""))
+		we.accent_color = _meta.get("accent_color", AetherTheme.GOLD)
+		we.wave_reached = maxi(1, final_ms)
+		we.subtitle = final_sub
+		if _realm_node != null and _realm_node.has_method("get_run_stats"):
+			we.run_stats = _realm_node.call("get_run_stats")
+		we.play_again.connect(func() -> void:
+			we.queue_free()
+			_active_overlay = null
+			if _realm_node != null and _realm_node.has_method("restart_run"):
+				_realm_node.call("restart_run")
+		)
+		we.open_leaderboard.connect(func(gid: String) -> void:
+			we.queue_free()
+			_active_overlay = null
+			open_leaderboard.emit(gid)
+		)
+		we.exit_to_menu.connect(func() -> void:
+			we.queue_free()
+			_active_overlay = null
+			exit_to_menu.emit()
+		)
+		_active_overlay = we
+		_ui_layer.add_child(we)
+		return
 	var packed := load("res://ui/victory_overlay.tscn") as PackedScene
 	var vo := packed.instantiate() as VictoryOverlay
 	vo.game_id = target_id
