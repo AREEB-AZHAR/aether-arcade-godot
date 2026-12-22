@@ -27,6 +27,8 @@ var _pulse := CombatJuice.ScreenPulse.new()
 
 var _player: Dictionary = {}
 var _enemies: Array[Dictionary] = []
+var _muzzle_flashes: Array[Dictionary] = []
+var _shell_sparks: Array[Dictionary] = []
 var _bullets: Array[Dictionary] = []
 var _enemy_orbs: Array[Dictionary] = []
 var _clouds: Array[Dictionary] = []
@@ -109,6 +111,7 @@ func _setup_layers() -> void:
 
 func _seed_world() -> void:
 	_bullets.clear(); _enemy_orbs.clear(); _enemies.clear()
+	_muzzle_flashes.clear(); _shell_sparks.clear()
 	_fx.clear(); _orbs.clear(); _combo.reset(); _pulse.clear()
 	_over = false; _victory_slow_mo = false
 	_slow_mo_timer = 0.0; _hitstop_timer = 0.0
@@ -122,6 +125,7 @@ func _seed_world() -> void:
 		"nova": 35.0, "max_nova": 100.0,
 		"fire_cd": 0.0, "boost_timer": 0.0, "boost_cd": 0.0,
 		"invuln": 0.0, "hit_flash": 0.0,
+		"recoil": 0.0, "anim_t": 0.0, "atk_anim": 0.0, "atk_dur": 0.14,
 	}
 	_cam.snap_to(-620.0, 0.0)
 
@@ -134,6 +138,7 @@ func _seed_world() -> void:
 			"hp": 220.0, "max_hp": 220.0, "r": 34.0, "angle": PI,
 			"fire_cd": 0.9 + float(i) * 0.3, "detect_range": 660.0, "alerted": false,
 			"hit_flash": 0.0, "phase_t": float(i) * 1.4,
+			"recoil": 0.0, "anim_t": float(i) * 0.7, "atk_anim": 0.0, "atk_dur": 0.24,
 		})
 		for d in range(2):
 			var off := Vector2(cos(float(d) * PI + 0.6) * 85.0, sin(float(d) * PI + 0.6) * 85.0)
@@ -142,6 +147,7 @@ func _seed_world() -> void:
 				"hp": 72.0, "max_hp": 72.0, "r": 22.0, "angle": PI,
 				"fire_cd": 1.1 + float(d) * 0.45, "detect_range": 560.0, "alerted": false,
 				"hit_flash": 0.0, "phase_t": float(i * 2 + d),
+				"recoil": 0.0, "anim_t": float(i * 2 + d) * 0.45, "atk_anim": 0.0, "atk_dur": 0.20,
 			})
 
 	# The Aether Dreadnought Boss (East Sky-Dock)
@@ -150,6 +156,7 @@ func _seed_world() -> void:
 		"hp": 960.0, "max_hp": 960.0, "r": 64.0, "angle": PI,
 		"fire_cd": 1.2, "volley_idx": 0, "detect_range": 860.0, "alerted": false,
 		"hit_flash": 0.0, "phase_t": 0.0,
+		"recoil": 0.0, "anim_t": 0.0, "atk_anim": 0.0, "atk_dur": 0.28,
 	})
 	_update_hud()
 
@@ -240,6 +247,17 @@ func _trigger_nova() -> void:
 			"sx": px, "sy": py, "vx": cos(a) * 860.0, "vy": sin(a) * 860.0,
 			"dmg": 52.0, "pierce": true, "col": Color("#fde047"), "r": 7.5, "life": 0.95,
 		})
+	_player["recoil"] = 8.5
+	_player["atk_anim"] = 0.24
+	_player["atk_dur"] = 0.24
+	for fk in range(6):
+		var fa := base_a + float(fk) * (TAU / 6.0)
+		_muzzle_flashes.append({
+			"x": px + cos(fa) * 28.0, "y": py + sin(fa) * 28.0,
+			"vx": cos(fa) * 90.0, "vy": sin(fa) * 90.0,
+			"a": fa, "life": 0.26, "max": 0.26, "s": 1.25, "style": "solar",
+			"outer": Color("#f43f5e"), "mid": Color("#fde047"), "core": Color.WHITE,
+		})
 	_cam.add_shake(14.0)
 	_pulse.trigger(Color("#f43f5e"), 0.34, 0.28)
 	_fx.spawn_ring(px, py, 340.0, Color("#f43f5e"), 0.42, 5.5)
@@ -301,6 +319,9 @@ func _step(dt: float) -> void:
 	_player["boost_cd"] = maxf(0.0, float(_player["boost_cd"]) - dt)
 	_player["invuln"] = maxf(0.0, float(_player["invuln"]) - dt)
 	_player["hit_flash"] = maxf(0.0, float(_player["hit_flash"]) - dt)
+	_player["atk_anim"] = maxf(0.0, float(_player["atk_anim"]) - dt)
+	_player["recoil"] = maxf(0.0, float(_player["recoil"]) - dt * 36.0)
+	_player["anim_t"] = float(_player["anim_t"]) + dt
 	_player["nova"] = minf(100.0, float(_player["nova"]) + dt * 4.5)
 
 	# Aim
@@ -331,20 +352,58 @@ func _step(dt: float) -> void:
 	# Twin Aether Autocannons
 	if (_mouse_firing or SettingsStore.touch_shoot_held) and float(_player["fire_cd"]) <= 0.0 and not _over:
 		_player["fire_cd"] = 0.135
+		_player["atk_anim"] = 0.14
+		_player["atk_dur"] = 0.14
+		_player["recoil"] = 4.6
 		var a := float(_player["angle"])
 		var fwd := Vector2(cos(a), sin(a))
 		var side := Vector2(-fwd.y, fwd.x)
 		var px := float(_player["x"]); var py := float(_player["y"])
 		for sgn: float in [-1.0, 1.0]:
-			var bx := px + fwd.x * 22.0 + side.x * sgn * 11.0
-			var by := py + fwd.y * 22.0 + side.y * sgn * 11.0
+			var bx := px + fwd.x * 26.0 + side.x * sgn * 11.0
+			var by := py + fwd.y * 26.0 + side.y * sgn * 11.0
 			_bullets.append({
 				"x": bx, "y": by, "sx": bx, "sy": by,
 				"vx": fwd.x * 920.0, "vy": fwd.y * 920.0,
 				"dmg": roundf(18.0 * _combo.get_damage_mult()), "pierce": false,
 				"col": Color("#38bdf8"), "r": 4.8, "life": 0.85,
 			})
-		_fx.spawn_directional_sparks(px + fwd.x * 24.0, py + fwd.y * 24.0, a, 0.45, Color("#7dd3fc"), 3, 140.0)
+			_muzzle_flashes.append({
+				"x": bx + fwd.x * 3.0, "y": by + fwd.y * 3.0,
+				"vx": fwd.x * 80.0, "vy": fwd.y * 80.0,
+				"a": a, "life": 0.13, "max": 0.13, "s": 0.72, "style": "plasma",
+				"outer": Color("#0ea5e9"), "mid": Color("#7dd3fc"), "core": Color.WHITE,
+			})
+			var eject_a := a + sgn * (PI * 0.62) + randf_range(-0.22, 0.22)
+			_shell_sparks.append({
+				"x": px + side.x * sgn * 12.0, "y": py + side.y * sgn * 12.0,
+				"vx": cos(eject_a) * randf_range(90.0, 150.0), "vy": sin(eject_a) * randf_range(90.0, 150.0),
+				"a": randf() * TAU, "spin": randf_range(-16.0, 16.0),
+				"life": 0.28, "max": 0.28, "col": Color("#fde68a"),
+			})
+		_fx.spawn_directional_sparks(px + fwd.x * 26.0, py + fwd.y * 26.0, a, 0.45, Color("#7dd3fc"), 3, 140.0)
+
+	var mf_i := _muzzle_flashes.size() - 1
+	while mf_i >= 0:
+		var mf := _muzzle_flashes[mf_i]
+		mf["life"] = float(mf["life"]) - dt
+		if float(mf["life"]) <= 0.0:
+			_muzzle_flashes.remove_at(mf_i)
+		else:
+			mf["x"] = float(mf["x"]) + float(mf["vx"]) * dt
+			mf["y"] = float(mf["y"]) + float(mf["vy"]) * dt
+		mf_i -= 1
+	var sp_i := _shell_sparks.size() - 1
+	while sp_i >= 0:
+		var sp := _shell_sparks[sp_i]
+		sp["life"] = float(sp["life"]) - dt
+		if float(sp["life"]) <= 0.0:
+			_shell_sparks.remove_at(sp_i)
+		else:
+			sp["x"] = float(sp["x"]) + float(sp["vx"]) * dt
+			sp["y"] = float(sp["y"]) + float(sp["vy"]) * dt
+			sp["a"] = float(sp["a"]) + float(sp["spin"]) * dt
+		sp_i -= 1
 
 	_update_bullets(dt, tight)
 	_update_enemy_orbs(dt)
@@ -427,6 +486,9 @@ func _update_enemies(dt: float) -> void:
 			continue
 		e["hit_flash"] = maxf(0.0, float(e["hit_flash"]) - dt)
 		e["fire_cd"] = maxf(0.0, float(e["fire_cd"]) - dt)
+		e["atk_anim"] = maxf(0.0, float(e["atk_anim"]) - dt)
+		e["recoil"] = maxf(0.0, float(e["recoil"]) - dt * 28.0)
+		e["anim_t"] = float(e["anim_t"]) + dt
 		e["phase_t"] = float(e["phase_t"]) + dt
 		var dist := sqrt(dist_sq)
 		if dist <= dr:
@@ -443,31 +505,60 @@ func _update_enemies(dt: float) -> void:
 			e["y"] = float(e["y"]) + (sin(ta) * spd + sin(ta + PI * 0.5) * 95.0) * dt
 			if float(e["fire_cd"]) <= 0.0 and dist < 520.0:
 				e["fire_cd"] = 1.45
-				_enemy_orbs.append({"x": float(e["x"]), "y": float(e["y"]), "vx": cos(ta) * 320.0, "vy": sin(ta) * 320.0, "r": 7.5, "dmg": 12.0, "life": 2.4, "col": Color("#f43f5e")})
+				e["atk_anim"] = 0.20; e["atk_dur"] = 0.20; e["recoil"] = 4.0
+				var ex := float(e["x"]); var ey := float(e["y"])
+				_enemy_orbs.append({"x": ex + cos(ta) * 20.0, "y": ey + sin(ta) * 20.0, "vx": cos(ta) * 320.0, "vy": sin(ta) * 320.0, "r": 7.5, "dmg": 12.0, "life": 2.4, "col": Color("#f43f5e")})
+				_muzzle_flashes.append({
+					"x": ex + cos(ta) * 24.0, "y": ey + sin(ta) * 24.0, "vx": cos(ta) * 50.0, "vy": sin(ta) * 50.0,
+					"a": ta, "life": 0.16, "max": 0.16, "s": 0.72, "style": "plasma",
+					"outer": Color("#f43f5e"), "mid": Color("#fda4af"), "core": Color.WHITE,
+				})
 		elif etype == "frigate":
 			e["y"] = clampf(float(e["y"]) + sin(float(e["phase_t"]) * 1.3) * 58.0 * dt, -HALF_H + 120.0, HALF_H - 120.0)
 			if float(e["fire_cd"]) <= 0.0 and dist < 640.0:
 				e["fire_cd"] = 1.65
+				e["atk_anim"] = 0.24; e["atk_dur"] = 0.24; e["recoil"] = 5.5
+				var ex := float(e["x"]); var ey := float(e["y"])
 				for k in [-1, 0, 1]:
 					var ba := ta + float(k) * 0.24
-					_enemy_orbs.append({"x": float(e["x"]), "y": float(e["y"]), "vx": cos(ba) * 300.0, "vy": sin(ba) * 300.0, "r": 8.5, "dmg": 15.0, "life": 2.6, "col": Color("#fb923c")})
+					_enemy_orbs.append({"x": ex + cos(ba) * 28.0, "y": ey + sin(ba) * 28.0, "vx": cos(ba) * 300.0, "vy": sin(ba) * 300.0, "r": 8.5, "dmg": 15.0, "life": 2.6, "col": Color("#fb923c")})
+				_muzzle_flashes.append({
+					"x": ex + cos(ta) * 36.0, "y": ey + sin(ta) * 36.0, "vx": cos(ta) * 55.0, "vy": sin(ta) * 55.0,
+					"a": ta, "life": 0.20, "max": 0.20, "s": 0.96, "style": "fire",
+					"outer": Color("#f97316"), "mid": Color("#fde047"), "core": Color.WHITE,
+				})
 		elif etype == "boss":
 			var p2 := float(e["hp"]) < float(e["max_hp"]) * 0.5
 			e["y"] = clampf(float(e["y"]) + sin(float(e["phase_t"]) * (1.5 if p2 else 0.9)) * (110.0 if p2 else 70.0) * dt, -420.0, 420.0)
 			if float(e["fire_cd"]) <= 0.0 and dist < 840.0:
 				e["fire_cd"] = 0.95 if p2 else 1.25
+				e["atk_anim"] = 0.28; e["atk_dur"] = 0.28; e["recoil"] = 7.0
 				var vi := int(e["volley_idx"])
 				e["volley_idx"] = vi + 1
+				var bx0 := float(e["x"]); var by0 := float(e["y"])
 				if vi % 3 == 0 and _boss_exposed:
 					var count := 12 if p2 else 8
 					for k in range(count):
 						var ba := float(e["phase_t"]) + float(k) * (TAU / float(count))
-						_enemy_orbs.append({"x": float(e["x"]), "y": float(e["y"]), "vx": cos(ba) * 265.0, "vy": sin(ba) * 265.0, "r": 8.5, "dmg": 16.0, "life": 3.0, "col": Color("#c084fc")})
+						_enemy_orbs.append({"x": bx0, "y": by0, "vx": cos(ba) * 265.0, "vy": sin(ba) * 265.0, "r": 8.5, "dmg": 16.0, "life": 3.0, "col": Color("#c084fc")})
+					for fk in range(4):
+						var fa := float(e["phase_t"]) + float(fk) * (TAU / 4.0)
+						_muzzle_flashes.append({
+							"x": bx0 + cos(fa) * 34.0, "y": by0 + sin(fa) * 34.0, "vx": cos(fa) * 40.0, "vy": sin(fa) * 40.0,
+							"a": fa, "life": 0.26, "max": 0.26, "s": 1.32, "style": "solar",
+							"outer": Color("#c084fc"), "mid": Color("#fde047"), "core": Color.WHITE,
+						})
 				else:
 					var spread := 2 if p2 else 1
 					for k in range(-spread, spread + 1):
 						var ba := ta + float(k) * 0.20
-						_enemy_orbs.append({"x": float(e["x"]), "y": float(e["y"]), "vx": cos(ba) * 340.0, "vy": sin(ba) * 340.0, "r": 9.0, "dmg": 18.0, "life": 2.8, "col": Color("#f43f5e")})
+						_enemy_orbs.append({"x": bx0 + cos(ta) * 58.0, "y": by0 + sin(ta) * 58.0, "vx": cos(ba) * 340.0, "vy": sin(ba) * 340.0, "r": 9.0, "dmg": 18.0, "life": 2.8, "col": Color("#f43f5e")})
+					for yoff: float in [-24.0, 0.0, 24.0]:
+						_muzzle_flashes.append({
+							"x": bx0 + cos(ta) * 62.0, "y": by0 + sin(ta) * 44.0 + yoff, "vx": cos(ta) * 60.0, "vy": sin(ta) * 60.0,
+							"a": ta, "life": 0.22, "max": 0.22, "s": 1.15, "style": "fire",
+							"outer": Color("#f43f5e"), "mid": Color("#fde047"), "core": Color.WHITE,
+						})
 
 func _damage_enemy(e: Dictionary, dmg: float) -> void:
 	if not _enemies.has(e):
@@ -659,6 +750,17 @@ class _BgDraw extends Control:
 		SpriteAtlas.draw_parallax_backdrop(self, size, game._cam.x, game._cam.y, "skyforge", game._now_sec, Color("#0b0818"))
 
 class _WorldDraw extends Node2D:
+	const COL_THRUST_OUT := Color("#0ea5e9")
+	const COL_THRUST_IN := Color("#e0f2fe")
+	const COL_BOSS_OUT := Color("#f43f5e")
+	const COL_BOSS_IN := Color("#fde68a")
+	const COL_FRIGATE_MOD := Color(1.0, 0.78, 0.48, 1.0)
+	const COL_FLASH := Color(2.0, 2.0, 2.0, 1.0)
+	const COL_INVULN := Color(1.0, 1.0, 1.0, 0.58)
+	const COL_SHIELD := Color(0.75, 0.52, 0.99, 0.72)
+	const COL_HP_BG := Color(0.06, 0.09, 0.16, 0.85)
+	const COL_HP_FRIG := Color("#fbbf24")
+	const COL_HP_DRONE := Color("#f43f5e")
 	var game
 	func _init(g) -> void:
 		game = g
@@ -675,47 +777,67 @@ class _WorldDraw extends Node2D:
 		# Orbs
 		game._orbs.render(self, now, bounds)
 
-		# Enemies (custom pixel-art sprites!)
+		# Enemies (custom pixel-art sprites with proper rotation/flip_x + live engine thrusters!)
 		for e in game._enemies:
 			var ep := Vector2(float(e["x"]), float(e["y"]))
 			if not bounds.has_point(ep):
 				continue
 			var etype := str(e["type"])
 			var flash := float(e["hit_flash"]) > 0.0
-			var mod := Color(2.0, 2.0, 2.0, 1.0) if flash else Color.WHITE
+			var mod := COL_FLASH if flash else Color.WHITE
+			var ea := float(e["angle"])
+			var rec := float(e["recoil"])
+			var draw_p := ep - Vector2(cos(ea), sin(ea)) * rec
+			var eat := float(e["anim_t"])
 			if etype == "boss":
+				draw_p.y += sin(now * 1.8) * 5.0
 				if not game._boss_exposed:
-					draw_arc(ep, 82.0, now * 1.5, now * 1.5 + TAU, 36, Color(0.75, 0.52, 0.99, 0.72), 3.5)
-				var bf := 5 if flash else (4 if float(e["fire_cd"]) > 0.75 else (2 + (int(floor(now * 6.0)) % 2)))
-				SpriteAtlas.draw_sheet_frame_h(self, "boss_dreadnought", ep, 118.0, bf, false, mod)
+					draw_arc(draw_p, 82.0, now * 1.5, now * 1.5 + TAU, 36, COL_SHIELD, 3.5)
+				var bf := SpriteAtlas.pick_sheet_frame(eat, true, float(e["atk_anim"]), float(e["atk_dur"]), flash, 3.6, 8.5, 14.0)
+				SpriteAtlas.draw_thruster_flare(self, draw_p + Vector2(68.0, -14.0), 0.0, 28.0, 8.5, now, COL_BOSS_OUT, COL_BOSS_IN, 0.0)
+				SpriteAtlas.draw_thruster_flare(self, draw_p + Vector2(68.0, 14.0), 0.0, 28.0, 8.5, now, COL_BOSS_OUT, COL_BOSS_IN, 1.4)
+				var b_sc := Vector2(1.0 + sin(now * 2.4) * 0.015, 1.0 - sin(now * 2.4) * 0.015)
+				SpriteAtlas.draw_sheet_frame_ex(self, "boss_dreadnought", draw_p, 118.0, bf, false, sin(now * 1.3) * 0.035, b_sc, mod)
 			else:
 				var sc := 1.25 if etype == "frigate" else 0.78
-				var ef := 5 if flash else (2 + (int(floor(now * 7.0 + ep.x * 0.04)) % 2))
-				draw_set_transform(ep, float(e["angle"]) + PI, Vector2.ONE)
-				SpriteAtlas.draw_sheet_frame_h(self, "enemy_skydrone", Vector2.ZERO, 62.0 * sc, ef, false, Color(1.0, 0.75, 0.45, 1.0) if (etype == "frigate" and not flash) else mod)
-				draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-				# Mini HP bar
+				var ef := SpriteAtlas.pick_sheet_frame(eat, bool(e["alerted"]), float(e["atk_anim"]), float(e["atk_dur"]), flash, 3.8, 10.0, 14.0)
+				var facing_right := cos(ea) > 0.0
+				var erot := ea if facing_right else (ea - PI)
+				var th_pos := draw_p - Vector2(cos(ea), sin(ea)) * (26.0 * sc)
+				SpriteAtlas.draw_thruster_flare(self, th_pos, ea + PI, 16.0 * sc, 5.2 * sc, now, COL_BOSS_OUT, COL_BOSS_IN, eat)
+				SpriteAtlas.draw_sheet_frame_ex(self, "enemy_skydrone", draw_p, 62.0 * sc, ef, facing_right, erot, Vector2.ONE, COL_FRIGATE_MOD if (etype == "frigate" and not flash) else mod)
 				var bw := 54.0 if etype == "frigate" else 34.0
 				var ratio := clampf(float(e["hp"]) / float(e["max_hp"]), 0.0, 1.0)
-				draw_rect(Rect2(ep.x - bw * 0.5, ep.y - float(e["r"]) - 12.0, bw, 4.0), Color(0.06, 0.09, 0.16, 0.85))
-				draw_rect(Rect2(ep.x - bw * 0.5, ep.y - float(e["r"]) - 12.0, bw * ratio, 4.0), Color("#fbbf24") if etype == "frigate" else Color("#f43f5e"))
+				draw_rect(Rect2(ep.x - bw * 0.5, ep.y - float(e["r"]) - 12.0, bw, 4.0), COL_HP_BG)
+				draw_rect(Rect2(ep.x - bw * 0.5, ep.y - float(e["r"]) - 12.0, bw * ratio, 4.0), COL_HP_FRIG if etype == "frigate" else COL_HP_DRONE)
 
-		# Player Aether-Wing Interceptor (custom pixel-art sprite!)
+		# Player Aether-Wing Interceptor (fixed draw_set_transform + live dual thrusters + recoil!)
 		var p: Dictionary = game._player
 		var ppos := Vector2(lerpf(float(p["prev_x"]), float(p["x"]), alpha), lerpf(float(p["prev_y"]), float(p["y"]), alpha))
 		var pa := float(p["angle"])
+		var fwd := Vector2(cos(pa), sin(pa))
+		var side := Vector2(-fwd.y, fwd.x)
+		var prec := float(p["recoil"])
+		var ship_p := ppos - fwd * prec
+		var boosting := float(p["boost_timer"]) > 0.0
 		if float(p["nova"]) >= 100.0:
-			draw_arc(ppos, 36.0, now * 3.0, now * 3.0 + PI * 1.4, 28, Color("#fde047"), 2.5)
-		draw_set_transform(ppos, pa, Vector2.ONE)
-		# Animated twin thruster flames
-		var fl := 14.0 + sin(now * 32.0) * 5.0
-		draw_circle(Vector2(-24.0, -7.0), fl * 0.42, Color(0.22, 0.74, 0.97, 0.75))
-		draw_circle(Vector2(-24.0, 7.0), fl * 0.42, Color(0.22, 0.74, 0.97, 0.75))
-		var hmod := Color(2.0, 2.0, 2.0, 1.0) if float(p["hit_flash"]) > 0.0 else (Color(1, 1, 1, 0.55) if float(p["invuln"]) > 0.0 else Color.WHITE)
-		var hf := 5 if (float(p["hit_flash"]) > 0.0 or float(p["boost_timer"]) > 0.0) else (4 if float(p["fire_cd"]) > 0.05 else (2 + (int(floor(now * 8.0)) % 2)))
-		draw_set_transform(ppos, pa, Vector2.ONE)
-		SpriteAtlas.draw_sheet_frame_h(self, "hero_skyship", Vector2.ZERO, 64.0, hf, false, hmod)
-		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+			draw_arc(ship_p, 36.0, now * 3.0, now * 3.0 + PI * 1.4, 28, Color("#fde047"), 2.5)
+		var tlen := 30.0 if boosting else (19.0 + (2.0 if (absf(float(p["vx"])) > 24.0 or absf(float(p["vy"])) > 24.0) else -4.0))
+		var twid := 6.8 if boosting else 4.8
+		SpriteAtlas.draw_thruster_flare(self, ship_p - fwd * 22.0 + side * 7.5, pa + PI, tlen, twid, now, COL_THRUST_OUT, COL_THRUST_IN, 0.0)
+		SpriteAtlas.draw_thruster_flare(self, ship_p - fwd * 22.0 - side * 7.5, pa + PI, tlen, twid, now, COL_THRUST_OUT, COL_THRUST_IN, 1.9)
+		var hmod := COL_FLASH if float(p["hit_flash"]) > 0.0 else (COL_INVULN if float(p["invuln"]) > 0.0 else Color.WHITE)
+		var p_moving := absf(float(p["vx"])) > 24.0 or absf(float(p["vy"])) > 24.0
+		var hf := SpriteAtlas.pick_sheet_frame(float(p["anim_t"]), p_moving, float(p["atk_anim"]), float(p["atk_dur"]), float(p["hit_flash"]) > 0.0 or boosting, 3.8, 10.5, 14.0)
+		var h_sc := Vector2(1.12, 0.90) if boosting else Vector2(1.0 - prec * 0.012, 1.0 + prec * 0.009)
+		SpriteAtlas.draw_sheet_frame_ex(self, "hero_skyship", ship_p, 64.0, hf, false, pa, h_sc, hmod)
+
+		# Separate live VFX layers: shell sparks + muzzle plumes!
+		for sp in game._shell_sparks:
+			SpriteAtlas.draw_shell_spark(self, Vector2(float(sp["x"]), float(sp["y"])), float(sp["a"]), float(sp["life"]) / float(sp["max"]), sp["col"])
+		for mf in game._muzzle_flashes:
+			var prog := clampf(float(mf["life"]) / float(mf["max"]), 0.0, 1.0)
+			SpriteAtlas.draw_muzzle_plume(self, Vector2(float(mf["x"]), float(mf["y"])), float(mf["a"]), prog, float(mf["s"]), mf["outer"], mf["mid"], mf["core"], str(mf["style"]))
 
 		# Bullets & Enemy Orbs
 		for b in game._bullets:

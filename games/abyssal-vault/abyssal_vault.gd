@@ -27,6 +27,8 @@ var _pulse := CombatJuice.ScreenPulse.new()
 
 var _player: Dictionary = {}
 var _enemies: Array[Dictionary] = []
+var _muzzle_flashes: Array[Dictionary] = []
+var _bubbles: Array[Dictionary] = []
 var _bullets: Array[Dictionary] = []
 var _mines: Array[Dictionary] = []
 
@@ -94,6 +96,7 @@ func _setup_layers() -> void:
 
 func _seed_world() -> void:
 	_bullets.clear(); _mines.clear(); _enemies.clear()
+	_muzzle_flashes.clear(); _bubbles.clear()
 	_fx.clear(); _orbs.clear(); _combo.reset(); _pulse.clear()
 	_over = false; _victory_slow_mo = false
 	_portal_active = false; _portal_entered_flag = false
@@ -107,6 +110,7 @@ func _seed_world() -> void:
 		"hp": 100.0, "max_hp": 100.0,
 		"fire_cd": 0.0, "jet_timer": 0.0, "jet_cd": 0.0, "sonar_cd": 0.0,
 		"invuln": 0.0, "hit_flash": 0.0,
+		"recoil": 0.0, "anim_t": 0.0, "atk_anim": 0.0, "atk_dur": 0.16,
 	}
 	_cam.snap_to(-620.0, 0.0)
 
@@ -118,6 +122,7 @@ func _seed_world() -> void:
 			"type": "relay", "x": rp.x, "y": rp.y, "hp": 210.0, "max_hp": 210.0,
 			"r": 34.0, "angle": PI, "fire_cd": 1.1 + float(i) * 0.3, "stun": 0.0,
 			"detect_range": 640.0, "alerted": false, "hit_flash": 0.0, "phase_t": float(i),
+			"recoil": 0.0, "anim_t": float(i) * 0.6, "atk_anim": 0.0, "atk_dur": 0.24,
 		})
 		for d in range(2):
 			var off := Vector2(cos(float(d) * PI + 0.8) * 86.0, sin(float(d) * PI + 0.8) * 86.0)
@@ -125,6 +130,7 @@ func _seed_world() -> void:
 				"type": "drone", "x": rp.x + off.x, "y": rp.y + off.y, "hp": 76.0, "max_hp": 76.0,
 				"r": 24.0, "angle": PI, "fire_cd": 1.3 + float(d) * 0.4, "stun": 0.0,
 				"detect_range": 560.0, "alerted": false, "hit_flash": 0.0, "phase_t": float(i * 2 + d),
+				"recoil": 0.0, "anim_t": float(i * 2 + d) * 0.5, "atk_anim": 0.0, "atk_dur": 0.22,
 			})
 
 	# Abyssal Clockwork Leviathan Boss
@@ -132,6 +138,7 @@ func _seed_world() -> void:
 		"type": "boss", "x": 670.0, "y": 0.0, "hp": 940.0, "max_hp": 940.0,
 		"r": 64.0, "angle": PI, "fire_cd": 1.2, "volley_idx": 0, "stun": 0.0,
 		"detect_range": 860.0, "alerted": false, "hit_flash": 0.0, "phase_t": 0.0,
+		"recoil": 0.0, "anim_t": 0.0, "atk_anim": 0.0, "atk_dur": 0.28,
 	})
 	_update_hud()
 
@@ -189,6 +196,15 @@ func _trigger_jet() -> void:
 	_player["vx"] = dir.x * 700.0; _player["vy"] = dir.y * 700.0
 	_player["jet_timer"] = 0.22; _player["jet_cd"] = 0.90
 	_player["invuln"] = maxf(float(_player["invuln"]), 0.28)
+	var bpx := float(_player["x"]); var bpy := float(_player["y"])
+	for _bk in range(6):
+		_bubbles.append({
+			"x": bpx - dir.x * 20.0 + randf_range(-10.0, 10.0),
+			"y": bpy - dir.y * 20.0 + randf_range(-10.0, 10.0),
+			"vx": -dir.x * randf_range(40.0, 90.0) + randf_range(-20.0, 20.0),
+			"vy": randf_range(-55.0, -20.0),
+			"r": randf_range(2.6, 5.2), "life": 0.55, "max": 0.55,
+		})
 	_cam.add_shake(5.0)
 	_fx.spawn_ring(float(_player["x"]), float(_player["y"]), 56.0, Color("#14b8a6"), 0.24, 3.0)
 	_fx.spawn_burst(float(_player["x"]), float(_player["y"]), Color("#5eead4"), 14, 190.0)
@@ -213,6 +229,17 @@ func _trigger_sonar() -> void:
 			e["stun"] = 1.6 if str(e["type"]) != "boss" else 0.7
 			if str(e["type"]) != "boss" or _boss_exposed:
 				_damage_enemy(e, 58.0)
+	_player["atk_anim"] = 0.24
+	_player["atk_dur"] = 0.24
+	_player["recoil"] = 5.0
+	for fk in range(4):
+		var fa := float(fk) * (TAU / 4.0) + _now_sec * 0.6
+		_muzzle_flashes.append({
+			"x": px + cos(fa) * 26.0, "y": py + sin(fa) * 26.0,
+			"vx": cos(fa) * 65.0, "vy": sin(fa) * 65.0,
+			"a": fa, "life": 0.26, "max": 0.26, "s": 1.15, "style": "solar",
+			"outer": Color("#14b8a6"), "mid": Color("#a855f7"), "core": Color.WHITE,
+		})
 	_cam.add_shake(12.0)
 	_pulse.trigger(Color("#14b8a6"), 0.30, 0.26)
 	_fx.spawn_ring(px, py, 320.0, Color("#14b8a6"), 0.44, 5.0)
@@ -275,6 +302,9 @@ func _step(dt: float) -> void:
 	_player["sonar_cd"] = maxf(0.0, float(_player["sonar_cd"]) - dt)
 	_player["invuln"] = maxf(0.0, float(_player["invuln"]) - dt)
 	_player["hit_flash"] = maxf(0.0, float(_player["hit_flash"]) - dt)
+	_player["atk_anim"] = maxf(0.0, float(_player["atk_anim"]) - dt)
+	_player["recoil"] = maxf(0.0, float(_player["recoil"]) - dt * 32.0)
+	_player["anim_t"] = float(_player["anim_t"]) + dt
 
 	if SettingsStore.touch_aiming:
 		_player["aim_x"] = SettingsStore.touch_aim.x; _player["aim_y"] = SettingsStore.touch_aim.y
@@ -302,15 +332,53 @@ func _step(dt: float) -> void:
 	# Plasma Harpoon Bolts
 	if (_mouse_firing or SettingsStore.touch_shoot_held) and float(_player["fire_cd"]) <= 0.0 and not _over:
 		_player["fire_cd"] = 0.16
+		_player["atk_anim"] = 0.16
+		_player["atk_dur"] = 0.16
+		_player["recoil"] = 5.4
 		var a := float(_player["angle"])
 		var fwd := Vector2(cos(a), sin(a))
 		var px := float(_player["x"]); var py := float(_player["y"])
+		var mx := px + fwd.x * 30.0; var my := py + fwd.y * 30.0
 		_bullets.append({
-			"x": px + fwd.x * 26.0, "y": py + fwd.y * 26.0, "sx": px, "sy": py,
+			"x": mx, "y": my, "sx": px, "sy": py,
 			"vx": fwd.x * 880.0, "vy": fwd.y * 880.0,
 			"dmg": roundf(26.0 * _combo.get_damage_mult()), "r": 5.5, "life": 0.90,
 		})
-		_fx.spawn_directional_sparks(px + fwd.x * 26.0, py + fwd.y * 26.0, a, 0.4, Color("#5eead4"), 4, 150.0)
+		_muzzle_flashes.append({
+			"x": mx, "y": my, "vx": fwd.x * 75.0, "vy": fwd.y * 75.0,
+			"a": a, "life": 0.16, "max": 0.16, "s": 0.94, "style": "harpoon",
+			"outer": Color("#0d9488"), "mid": Color("#5eead4"), "core": Color.WHITE,
+		})
+		for _bk in range(2):
+			_bubbles.append({
+				"x": mx + randf_range(-4.0, 4.0), "y": my + randf_range(-4.0, 4.0),
+				"vx": fwd.x * randf_range(35.0, 80.0) + randf_range(-28.0, 28.0),
+				"vy": randf_range(-48.0, -18.0),
+				"r": randf_range(2.2, 4.2), "life": 0.42, "max": 0.42,
+			})
+		_fx.spawn_directional_sparks(mx, my, a, 0.4, Color("#5eead4"), 4, 150.0)
+
+	var mf_i := _muzzle_flashes.size() - 1
+	while mf_i >= 0:
+		var mf := _muzzle_flashes[mf_i]
+		mf["life"] = float(mf["life"]) - dt
+		if float(mf["life"]) <= 0.0:
+			_muzzle_flashes.remove_at(mf_i)
+		else:
+			mf["x"] = float(mf["x"]) + float(mf["vx"]) * dt
+			mf["y"] = float(mf["y"]) + float(mf["vy"]) * dt
+		mf_i -= 1
+	var bi := _bubbles.size() - 1
+	while bi >= 0:
+		var bb := _bubbles[bi]
+		bb["life"] = float(bb["life"]) - dt
+		if float(bb["life"]) <= 0.0:
+			_bubbles.remove_at(bi)
+		else:
+			bb["x"] = float(bb["x"]) + float(bb["vx"]) * dt
+			bb["y"] = float(bb["y"]) + float(bb["vy"]) * dt
+			bb["vy"] = float(bb["vy"]) - 28.0 * dt
+		bi -= 1
 
 	_update_bullets(dt, tight)
 	_update_mines(dt)
@@ -384,6 +452,9 @@ func _update_enemies(dt: float) -> void:
 		if float(e["stun"]) > 0.0:
 			continue
 		e["fire_cd"] = maxf(0.0, float(e["fire_cd"]) - dt)
+		e["atk_anim"] = maxf(0.0, float(e["atk_anim"]) - dt)
+		e["recoil"] = maxf(0.0, float(e["recoil"]) - dt * 28.0)
+		e["anim_t"] = float(e["anim_t"]) + dt
 		e["phase_t"] = float(e["phase_t"]) + dt
 		var dist := sqrt(dist_sq)
 		if dist <= dr:
@@ -398,28 +469,53 @@ func _update_enemies(dt: float) -> void:
 			e["y"] = float(e["y"]) + (sin(ta) * spd + sin(ta + PI * 0.5) * 80.0) * dt
 			if float(e["fire_cd"]) <= 0.0 and dist < 500.0:
 				e["fire_cd"] = 1.6
-				_mines.append({"x": float(e["x"]), "y": float(e["y"]), "vx": cos(ta) * 260.0, "vy": sin(ta) * 260.0, "r": 8.0, "dmg": 13.0, "life": 2.8, "col": Color("#a855f7")})
+				e["atk_anim"] = 0.22; e["atk_dur"] = 0.22; e["recoil"] = 3.5
+				var ex := float(e["x"]); var ey := float(e["y"])
+				_mines.append({"x": ex + cos(ta) * 18.0, "y": ey + sin(ta) * 18.0, "vx": cos(ta) * 260.0, "vy": sin(ta) * 260.0, "r": 8.0, "dmg": 13.0, "life": 2.8, "col": Color("#a855f7")})
+				_muzzle_flashes.append({
+					"x": ex + cos(ta) * 20.0, "y": ey + sin(ta) * 20.0, "vx": cos(ta) * 40.0, "vy": sin(ta) * 40.0,
+					"a": ta, "life": 0.18, "max": 0.18, "s": 0.78, "style": "plasma",
+					"outer": Color("#9333ea"), "mid": Color("#d8b4fe"), "core": Color.WHITE,
+				})
 		elif etype == "relay":
 			if float(e["fire_cd"]) <= 0.0 and dist < 620.0:
 				e["fire_cd"] = 1.8
+				var rx := float(e["x"]); var ry := float(e["y"])
 				for k in range(6):
 					var ba := float(e["phase_t"]) + float(k) * (TAU / 6.0)
-					_mines.append({"x": float(e["x"]), "y": float(e["y"]), "vx": cos(ba) * 210.0, "vy": sin(ba) * 210.0, "r": 8.5, "dmg": 14.0, "life": 3.0, "col": Color("#14b8a6")})
+					_mines.append({"x": rx, "y": ry, "vx": cos(ba) * 210.0, "vy": sin(ba) * 210.0, "r": 8.5, "dmg": 14.0, "life": 3.0, "col": Color("#14b8a6")})
+				_muzzle_flashes.append({
+					"x": rx, "y": ry, "vx": 0.0, "vy": 0.0,
+					"a": float(e["phase_t"]), "life": 0.24, "max": 0.24, "s": 1.05, "style": "solar",
+					"outer": Color("#0d9488"), "mid": Color("#5eead4"), "core": Color.WHITE,
+				})
 		elif etype == "boss":
 			var p2 := float(e["hp"]) < float(e["max_hp"]) * 0.5
 			e["y"] = clampf(float(e["y"]) + sin(float(e["phase_t"]) * (1.4 if p2 else 0.9)) * (120.0 if p2 else 75.0) * dt, -430.0, 430.0)
 			if float(e["fire_cd"]) <= 0.0 and dist < 840.0:
 				e["fire_cd"] = 0.95 if p2 else 1.3
+				e["atk_anim"] = 0.28; e["atk_dur"] = 0.28; e["recoil"] = 6.5
 				var vi := int(e["volley_idx"]); e["volley_idx"] = vi + 1
+				var bx0 := float(e["x"]); var by0 := float(e["y"])
 				if vi % 3 == 0 and _boss_exposed:
 					var cnt := 12 if p2 else 8
 					for k in range(cnt):
 						var ba := float(e["phase_t"]) + float(k) * (TAU / float(cnt))
-						_mines.append({"x": float(e["x"]), "y": float(e["y"]), "vx": cos(ba) * 240.0, "vy": sin(ba) * 240.0, "r": 9.0, "dmg": 16.0, "life": 3.2, "col": Color("#a855f7")})
+						_mines.append({"x": bx0, "y": by0, "vx": cos(ba) * 240.0, "vy": sin(ba) * 240.0, "r": 9.0, "dmg": 16.0, "life": 3.2, "col": Color("#a855f7")})
+					_muzzle_flashes.append({
+						"x": bx0, "y": by0, "vx": 0.0, "vy": 0.0,
+						"a": float(e["phase_t"]), "life": 0.28, "max": 0.28, "s": 1.55, "style": "solar",
+						"outer": Color("#a855f7"), "mid": Color("#5eead4"), "core": Color.WHITE,
+					})
 				else:
 					for k in range(-2 if p2 else -1, 3 if p2 else 2):
 						var ba := ta + float(k) * 0.22
-						_mines.append({"x": float(e["x"]), "y": float(e["y"]), "vx": cos(ba) * 320.0, "vy": sin(ba) * 320.0, "r": 9.0, "dmg": 18.0, "life": 2.9, "col": Color("#14b8a6")})
+						_mines.append({"x": bx0 + cos(ta) * 56.0, "y": by0 + sin(ta) * 32.0, "vx": cos(ba) * 320.0, "vy": sin(ba) * 320.0, "r": 9.0, "dmg": 18.0, "life": 2.9, "col": Color("#14b8a6")})
+					_muzzle_flashes.append({
+						"x": bx0 + cos(ta) * 62.0, "y": by0 + sin(ta) * 36.0, "vx": cos(ta) * 60.0, "vy": sin(ta) * 60.0,
+						"a": ta, "life": 0.24, "max": 0.24, "s": 1.38, "style": "harpoon",
+						"outer": Color("#0d9488"), "mid": Color("#5eead4"), "core": Color.WHITE,
+					})
 
 func _damage_enemy(e: Dictionary, dmg: float) -> void:
 	if not _enemies.has(e): return
@@ -549,6 +645,15 @@ class _BgDraw extends Control:
 		SpriteAtlas.draw_parallax_backdrop(self, size, game._cam.x, game._cam.y, "abyssal", game._now_sec, Color("#04101c"))
 
 class _WorldDraw extends Node2D:
+	const COL_JET_OUT := Color("#0d9488")
+	const COL_JET_IN := Color("#ccfbf1")
+	const COL_FLASH := Color(2.0, 2.0, 2.0, 1.0)
+	const COL_STUN := Color("#7dd3fc")
+	const COL_INVULN := Color(1.0, 1.0, 1.0, 0.58)
+	const COL_SHIELD := Color(0.66, 0.33, 0.97, 0.72)
+	const COL_HP_BG := Color(0.06, 0.09, 0.16, 0.85)
+	const COL_TEAL := Color("#14b8a6")
+	const COL_TEAL_GLOW := Color(0.08, 0.72, 0.65, 0.28)
 	var game
 	func _init(g) -> void:
 		game = g
@@ -565,36 +670,62 @@ class _WorldDraw extends Node2D:
 			var ep := Vector2(float(e["x"]), float(e["y"]))
 			if not bounds.has_point(ep): continue
 			var etype := str(e["type"])
-			var mod := Color(2.0, 2.0, 2.0, 1.0) if float(e["hit_flash"]) > 0.0 else (Color("#7dd3fc") if float(e["stun"]) > 0.0 else Color.WHITE)
+			var flash := float(e["hit_flash"]) > 0.0
+			var stunned := float(e["stun"]) > 0.0
+			var mod := COL_FLASH if flash else (COL_STUN if stunned else Color.WHITE)
+			var eat := float(e["anim_t"])
+			var rec := float(e["recoil"])
+			var ea := float(e["angle"])
+			var draw_p := ep - Vector2(cos(ea), sin(ea)) * rec
 			if etype == "boss":
+				draw_p.y += sin(now * 1.5) * 6.0
 				if not game._boss_exposed:
-					draw_arc(ep, 82.0, now * 1.4, now * 1.4 + TAU, 36, Color(0.66, 0.33, 0.97, 0.72), 3.5)
-				var bf := 5 if float(e["hit_flash"]) > 0.0 else (2 + (int(floor(now * 6.0)) % 2))
-				SpriteAtlas.draw_sheet_frame_h(self, "boss_leviathan", ep, 124.0, bf, false, mod)
+					draw_arc(draw_p, 82.0, now * 1.4, now * 1.4 + TAU, 36, COL_SHIELD, 3.5)
+				var bf := SpriteAtlas.pick_sheet_frame(eat, true, float(e["atk_anim"]), float(e["atk_dur"]), flash or stunned, 3.6, 8.8, 14.0)
+				var b_sc := Vector2(1.0 + sin(now * 3.8) * 0.025, 1.0 - sin(now * 3.8) * 0.02)
+				SpriteAtlas.draw_sheet_frame_ex(self, "boss_leviathan", draw_p, 124.0, bf, false, sin(now * 1.9) * 0.045, b_sc, mod)
 			elif etype == "relay":
-				draw_circle(ep, 32.0, Color(0.08, 0.72, 0.65, 0.28))
-				draw_arc(ep, 30.0, now * 2.0, now * 2.0 + PI * 1.5, 24, Color("#14b8a6"), 3.5)
-				draw_circle(ep, 14.0, Color("#5eead4"))
+				draw_circle(ep, 32.0, COL_TEAL_GLOW)
+				draw_arc(ep, 30.0, now * 2.0, now * 2.0 + PI * 1.5, 24, COL_TEAL, 3.5)
+				draw_circle(ep, 14.0 + sin(now * 5.0) * 1.8, COL_JET_IN)
 			else:
-				var ef := 5 if float(e["hit_flash"]) > 0.0 else (2 + (int(floor(now * 7.0 + ep.x * 0.04)) % 2))
-				SpriteAtlas.draw_sheet_frame_h(self, "enemy_kraken_drone", ep, 64.0, ef, false, mod)
+				draw_p.y += sin(now * 3.0 + float(e["phase_t"])) * 4.5
+				var ef := SpriteAtlas.pick_sheet_frame(eat, bool(e["alerted"]), float(e["atk_anim"]), float(e["atk_dur"]), flash or stunned, 3.8, 10.0, 14.0)
+				SpriteAtlas.draw_sheet_frame_ex(self, "enemy_kraken_drone", draw_p, 64.0, ef, false, sin(now * 2.2 + float(e["phase_t"])) * 0.06, Vector2.ONE, mod)
 			if etype != "boss":
 				var bw := 50.0 if etype == "relay" else 34.0
 				var ratio := clampf(float(e["hp"]) / float(e["max_hp"]), 0.0, 1.0)
-				draw_rect(Rect2(ep.x - bw * 0.5, ep.y - float(e["r"]) - 12.0, bw, 4.0), Color(0.06, 0.09, 0.16, 0.85))
-				draw_rect(Rect2(ep.x - bw * 0.5, ep.y - float(e["r"]) - 12.0, bw * ratio, 4.0), Color("#14b8a6"))
+				draw_rect(Rect2(ep.x - bw * 0.5, ep.y - float(e["r"]) - 12.0, bw, 4.0), COL_HP_BG)
+				draw_rect(Rect2(ep.x - bw * 0.5, ep.y - float(e["r"]) - 12.0, bw * ratio, 4.0), COL_TEAL)
 
+		# Player Bathysphere (fixed draw_set_transform + live hydro-jet flare + recoil!)
 		var p: Dictionary = game._player
 		var ppos := Vector2(lerpf(float(p["prev_x"]), float(p["x"]), alpha), lerpf(float(p["prev_y"]), float(p["y"]), alpha))
-		draw_set_transform(ppos, float(p["angle"]), Vector2.ONE)
-		var hmod := Color(2.0, 2.0, 2.0, 1.0) if float(p["hit_flash"]) > 0.0 else (Color(1, 1, 1, 0.55) if float(p["invuln"]) > 0.0 else Color.WHITE)
-		var hf := 5 if (float(p["hit_flash"]) > 0.0 or float(p["jet_timer"]) > 0.0) else (2 + (int(floor(now * 8.0)) % 2))
-		SpriteAtlas.draw_sheet_frame_h(self, "hero_bathysphere", Vector2.ZERO, 60.0, hf, false, hmod)
-		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		var pa := float(p["angle"])
+		var fwd := Vector2(cos(pa), sin(pa))
+		var prec := float(p["recoil"])
+		var sub_p := ppos - fwd * prec
+		var jetting := float(p["jet_timer"]) > 0.0
+		var p_moving := absf(float(p["vx"])) > 24.0 or absf(float(p["vy"])) > 24.0
+		var jlen := 34.0 if jetting else (20.0 if p_moving else 11.0)
+		SpriteAtlas.draw_thruster_flare(self, sub_p - fwd * 28.0, pa + PI, jlen, 7.2 if jetting else 5.0, now, COL_JET_OUT, COL_JET_IN, 0.0)
+		var hmod := COL_FLASH if float(p["hit_flash"]) > 0.0 else (COL_INVULN if float(p["invuln"]) > 0.0 else Color.WHITE)
+		var hf := SpriteAtlas.pick_sheet_frame(float(p["anim_t"]), p_moving, float(p["atk_anim"]), float(p["atk_dur"]), float(p["hit_flash"]) > 0.0 or jetting, 3.8, 10.0, 14.0)
+		var h_sc := Vector2(1.10, 0.92) if jetting else Vector2(1.0 - prec * 0.012, 1.0 + prec * 0.009)
+		SpriteAtlas.draw_sheet_frame_ex(self, "hero_bathysphere", sub_p, 60.0, hf, false, pa, h_sc, hmod)
+
+		# Live VFX layers: cavitation bubbles + harpoon/sonar/maw flashes!
+		for bb in game._bubbles:
+			var ba := clampf(float(bb["life"]) / float(bb["max"]), 0.0, 1.0)
+			var bp2 := Vector2(float(bb["x"]), float(bb["y"]))
+			draw_arc(bp2, float(bb["r"]), 0.0, TAU, 10, Color(0.75, 0.98, 0.95, 0.55 * ba), 1.3)
+		for mf in game._muzzle_flashes:
+			var prog := clampf(float(mf["life"]) / float(mf["max"]), 0.0, 1.0)
+			SpriteAtlas.draw_muzzle_plume(self, Vector2(float(mf["x"]), float(mf["y"])), float(mf["a"]), prog, float(mf["s"]), mf["outer"], mf["mid"], mf["core"], str(mf["style"]))
 
 		for b in game._bullets:
 			var bp := Vector2(float(b["x"]), float(b["y"]))
-			draw_circle(bp, 10.0, Color(0.08, 0.72, 0.65, 0.30))
+			draw_circle(bp, 10.0, COL_TEAL_GLOW)
 			draw_circle(bp, 5.2, Color("#5eead4"))
 		for m in game._mines:
 			var mp := Vector2(float(m["x"]), float(m["y"]))

@@ -26,6 +26,7 @@ var _enemies: Array[Dictionary] = []
 var _gems: Array[Dictionary] = []
 var _waves_proj: Array[Dictionary] = []
 var _slash_trails: Array[Dictionary] = []
+var _flash_arcs: Array[Dictionary] = []
 var _petals: Array[Dictionary] = []
 
 var _started: bool = false
@@ -131,7 +132,7 @@ func _setup_layers() -> void:
 	AetherTheme.fill_parent(_overlay_draw)
 
 func _seed_world() -> void:
-	_enemies.clear(); _gems.clear(); _waves_proj.clear(); _slash_trails.clear()
+	_enemies.clear(); _gems.clear(); _waves_proj.clear(); _slash_trails.clear(); _flash_arcs.clear()
 	_fx.clear(); _orbs.clear(); _combo.reset(); _pulse.clear()
 	_over = false; _leveling = false; _hitstop_timer = 0.0
 	_run_elapsed = 0.0; _last_wall_msec = 0
@@ -153,7 +154,7 @@ func _seed_world() -> void:
 		"prev_x": 0.0, "prev_y": (LANE_TOP + LANE_BOTTOM) * 0.5,
 		"vx": 0.0, "vy": 0.0, "facing": 1.0,
 		"hp": 110.0, "max_hp": 110.0,
-		"slash_cd": 0.0, "slash_buffer": 0.0, "atk_anim": 0.0,
+		"slash_cd": 0.0, "slash_buffer": 0.0, "atk_anim": 0.0, "atk_dur": 0.20, "lunge": 0.0,
 		"parry_timer": 0.0, "parry_cd": 0.0,
 		"step_timer": 0.0, "step_cd": 0.0,
 		"invuln": 0.0, "hit_flash": 0.0,
@@ -196,7 +197,7 @@ func _spawn_enemy(forced_type: String = "") -> void:
 				"type": "shogun", "x": sx, "y": sy, "r": 46.0,
 				"hp": roundf(300.0 * scale_hp), "max_hp": roundf(300.0 * scale_hp),
 				"spd": 158.0, "state": "APPROACH", "timer": 0.9, "windup_max": 0.62,
-				"atk_dir": start_facing, "atk_anim": 0.0, "stun": 0.0, "hit_flash": 0.0,
+				"atk_dir": start_facing, "atk_anim": 0.0, "atk_dur": 0.26, "lunge": 0.0, "stun": 0.0, "hit_flash": 0.0,
 				"facing": start_facing, "xp": 42.0, "anim_t": randf() * 10.0,
 			})
 		"slicer":
@@ -204,7 +205,7 @@ func _spawn_enemy(forced_type: String = "") -> void:
 				"type": "slicer", "x": sx, "y": sy, "r": 25.0,
 				"hp": roundf(54.0 * scale_hp), "max_hp": roundf(54.0 * scale_hp),
 				"spd": 135.0, "state": "APPROACH", "timer": 1.15, "windup_max": 0.56,
-				"atk_dir": start_facing, "atk_anim": 0.0, "stun": 0.0, "hit_flash": 0.0,
+				"atk_dir": start_facing, "atk_anim": 0.0, "atk_dur": 0.25, "lunge": 0.0, "stun": 0.0, "hit_flash": 0.0,
 				"facing": start_facing, "xp": 14.0, "anim_t": randf() * 10.0,
 			})
 		_:
@@ -212,7 +213,7 @@ func _spawn_enemy(forced_type: String = "") -> void:
 				"type": "ashigaru", "x": sx, "y": sy, "r": 25.0,
 				"hp": roundf(44.0 * scale_hp), "max_hp": roundf(44.0 * scale_hp),
 				"spd": 172.0, "state": "APPROACH", "timer": 0.72, "windup_max": 0.52,
-				"atk_dir": start_facing, "atk_anim": 0.0, "stun": 0.0, "hit_flash": 0.0,
+				"atk_dir": start_facing, "atk_anim": 0.0, "atk_dur": 0.25, "lunge": 0.0, "stun": 0.0, "hit_flash": 0.0,
 				"facing": start_facing, "xp": 10.0, "anim_t": randf() * 10.0,
 			})
 
@@ -279,7 +280,10 @@ func _execute_combo_slash() -> void:
 	var is_finisher := _combo_step >= 2
 	_combo_step = 0 if is_finisher else (_combo_step + 1)
 	_combo_reset_timer = 0.78
-	_player["atk_anim"] = 0.20 if not is_finisher else 0.26
+	var atk_d := 0.26 if is_finisher else 0.20
+	_player["atk_anim"] = atk_d
+	_player["atk_dur"] = atk_d
+	_player["lunge"] = 10.5 if is_finisher else 6.0
 	_player["slash_buffer"] = 0.0
 
 	var reach := (105.0 if not is_finisher else _blink_reach) + _reach_bonus
@@ -299,6 +303,12 @@ func _execute_combo_slash() -> void:
 		"x2": px + face * (reach if not is_finisher else maxf(105.0, absf(nx - px))), "y2": py - 28.0,
 		"life": 0.22 if is_finisher else 0.14, "max_life": 0.22 if is_finisher else 0.14,
 		"col": arc_col, "w": 22.0 if is_finisher else 12.0,
+	})
+	_flash_arcs.append({
+		"x": nx + face * 36.0, "y": py - 30.0,
+		"a": 0.0 if face >= 0.0 else PI,
+		"life": 0.18 if is_finisher else 0.13, "max": 0.18 if is_finisher else 0.13,
+		"s": 1.18 if is_finisher else 0.85, "outer": arc_col, "mid": Color("#fde68a"),
 	})
 
 	# Optional Echo Wave relic projectile on combo finisher
@@ -484,6 +494,7 @@ func _step(dt: float) -> void:
 	_player["slash_cd"] = maxf(0.0, float(_player["slash_cd"]) - dt)
 	_player["slash_buffer"] = maxf(0.0, float(_player["slash_buffer"]) - dt)
 	_player["atk_anim"] = maxf(0.0, float(_player["atk_anim"]) - dt)
+	_player["lunge"] = maxf(0.0, float(_player["lunge"]) - dt * 52.0)
 	_player["parry_timer"] = maxf(0.0, float(_player["parry_timer"]) - dt)
 	_player["parry_cd"] = maxf(0.0, float(_player["parry_cd"]) - dt)
 	_player["step_cd"] = maxf(0.0, float(_player["step_cd"]) - dt)
@@ -532,6 +543,7 @@ func _step(dt: float) -> void:
 	for e in _enemies:
 		e["hit_flash"] = maxf(0.0, float(e["hit_flash"]) - dt)
 		e["atk_anim"] = maxf(0.0, float(e["atk_anim"]) - dt)
+		e["lunge"] = maxf(0.0, float(e["lunge"]) - dt * 44.0)
 		e["anim_t"] = float(e["anim_t"]) + dt
 		if float(e["stun"]) > 0.0:
 			e["stun"] = maxf(0.0, float(e["stun"]) - dt)
@@ -556,9 +568,18 @@ func _step(dt: float) -> void:
 		elif st == "WINDUP":
 			if float(e["timer"]) <= 0.0:
 				e["state"] = "APPROACH"
-				e["atk_anim"] = 0.25
+				e["atk_anim"] = 0.26
+				e["atk_dur"] = 0.26
+				e["lunge"] = 11.0 if etype == "shogun" else 6.5
 				e["timer"] = 1.25 if etype == "shogun" else 1.50
 				var ad := float(e["atk_dir"])
+				_flash_arcs.append({
+					"x": float(e["x"]) + ad * (48.0 if etype == "shogun" else 34.0),
+					"y": float(e["y"]) - (38.0 if etype == "shogun" else 28.0),
+					"a": 0.0 if ad >= 0.0 else PI,
+					"life": 0.17, "max": 0.17, "s": 1.15 if etype == "shogun" else 0.78,
+					"outer": Color("#ec4899") if etype == "shogun" else Color("#f43f5e"), "mid": Color("#fde047"),
+				})
 				if etype == "slicer":
 					_waves_proj.append({"x": float(e["x"]) + ad * 24.0, "y": float(e["y"]), "vx": ad * 410.0, "vy": 0.0, "r": 14.0, "friendly": false, "pierce": false, "dmg": 18.0, "life": 2.4})
 				elif etype == "shogun":
@@ -628,13 +649,19 @@ func _step(dt: float) -> void:
 			_gems.remove_at(g)
 		g -= 1
 
-	# Slash trail decay & drifting sakura petals
+	# Slash trail decay, live impact flares & drifting sakura petals
 	var j := _slash_trails.size() - 1
 	while j >= 0:
 		_slash_trails[j]["life"] = float(_slash_trails[j]["life"]) - dt
 		if float(_slash_trails[j]["life"]) <= 0.0:
 			_slash_trails.remove_at(j)
 		j -= 1
+	var fa_i := _flash_arcs.size() - 1
+	while fa_i >= 0:
+		_flash_arcs[fa_i]["life"] = float(_flash_arcs[fa_i]["life"]) - dt
+		if float(_flash_arcs[fa_i]["life"]) <= 0.0:
+			_flash_arcs.remove_at(fa_i)
+		fa_i -= 1
 	for pt in _petals:
 		pt["x"] = fposmod(float(pt["x"]) + float(pt["vx"]) * dt + HALF_W, ARENA_W) - HALF_W
 		pt["y"] = fposmod(float(pt["y"]) + float(pt["vy"]) * dt + 320.0, 620.0) - 320.0
@@ -815,25 +842,44 @@ class _WorldDraw extends Node2D:
 			var s := float(pt["s"])
 			draw_rect(Rect2(float(pt["x"]), float(pt["y"]), s, s * 0.7), Color(0.98, 0.65, 0.82, 0.56))
 
+		# Separate live katana impact burst flares
+		for fa in game._flash_arcs:
+			var fp := clampf(float(fa["life"]) / float(fa["max"]), 0.0, 1.0)
+			SpriteAtlas.draw_muzzle_plume(self, Vector2(float(fa["x"]), float(fa["y"])), float(fa["a"]), fp, float(fa["s"]), fa["outer"], fa["mid"], Color.WHITE, "solar")
+
 		game._fx.render(self, bounds)
 
 	func _draw_player(p: Dictionary, alpha: float, _now: float) -> void:
 		var ppos := Vector2(lerpf(float(p["prev_x"]), float(p["x"]), alpha), lerpf(float(p["prev_y"]), float(p["y"]), alpha))
 		SpriteRenderer.draw_drop_shadow(self, ppos.x, ppos.y + 4.0, 26.0, 10.0)
-		var frame := 0
-		if float(p["hit_flash"]) > 0.0 or float(p["step_timer"]) > 0.0:
-			frame = 5
-		elif float(p["atk_anim"]) > 0.0:
-			frame = 4
-		elif absf(float(p["vx"])) > 28.0 or absf(float(p["vy"])) > 22.0:
-			frame = 2 + (int(floor(float(p["anim_t"]) * 9.0)) % 2)
+		var pat := float(p["anim_t"])
+		var moving := absf(float(p["vx"])) > 28.0 or absf(float(p["vy"])) > 22.0
+		var hurt_dash := float(p["hit_flash"]) > 0.0 or float(p["step_timer"]) > 0.0
+		var atk_t := float(p["atk_anim"])
+		var frame := SpriteAtlas.pick_sheet_frame(pat, moving, atk_t, float(p["atk_dur"]), hurt_dash, 3.8, 10.5, 14.0)
+		var face := float(p["facing"])
+		var lunge := float(p["lunge"])
+		var sc_xy := Vector2.ONE
+		var bob_y := 0.0
+		if float(p["step_timer"]) > 0.0:
+			sc_xy = Vector2(1.10, 0.92)
+		elif float(p["hit_flash"]) > 0.0:
+			sc_xy = Vector2(1.06, 0.94)
+		elif atk_t > 0.0:
+			var ap := clampf(atk_t / maxf(0.01, float(p["atk_dur"])), 0.0, 1.0)
+			sc_xy = Vector2(1.0 + 0.07 * ap, 1.0 - 0.05 * ap)
+		elif moving:
+			var sb := absf(sin(pat * 10.5))
+			bob_y = sb * 2.5
+			sc_xy = Vector2(1.0 - sb * 0.025, 1.0 + sb * 0.03)
 		else:
-			frame = int(floor(float(p["anim_t"]) * 3.0)) % 2
+			var br := sin(pat * 3.8)
+			sc_xy = Vector2(1.0 - br * 0.012, 1.0 + br * 0.016)
 		if float(p["parry_timer"]) > 0.0:
 			draw_arc(ppos + Vector2(0.0, -34.0), 48.0, 0.0, TAU, 32, Color("#fde047"), 3.8)
 			draw_circle(ppos + Vector2(0.0, -34.0), 46.0, Color(0.98, 0.88, 0.28, 0.14))
 		var hmod := Color(2.0, 2.0, 2.0, 1.0) if float(p["hit_flash"]) > 0.0 else (Color(1, 1, 1, 0.58) if float(p["invuln"]) > 0.0 else Color.WHITE)
-		SpriteAtlas.draw_sheet_frame_h(self, "hero_ronin", ppos + Vector2(0.0, 6.0), 96.0, frame, float(p["facing"]) < 0.0, hmod, true)
+		SpriteAtlas.draw_sheet_frame_ex(self, "hero_ronin", ppos + Vector2(face * lunge, 6.0 - bob_y), 96.0, frame, face < 0.0, 0.0, sc_xy, hmod, true)
 
 	func _draw_enemy(e: Dictionary, bounds: Rect2, _now: float) -> void:
 		var ep := Vector2(float(e["x"]), float(e["y"]))
@@ -845,19 +891,32 @@ class _WorldDraw extends Node2D:
 			var prog := clampf(1.0 - float(e["timer"]) / float(e["windup_max"]), 0.0, 1.0)
 			SpriteRenderer.draw_telegraph_ring(self, ep.x, ep.y - 32.0, float(e["r"]) + 24.0, prog, Color("#ef4444"))
 			draw_circle(ep + Vector2(0.0, -float(e["r"]) - 28.0), 6.0 + prog * 5.0, Color("#fde047"))
-		var frame := 0
-		if float(e["hit_flash"]) > 0.0 or float(e["stun"]) > 0.0:
-			frame = 5
-		elif float(e["atk_anim"]) > 0.0:
-			frame = 4
-		elif str(e["state"]) == "APPROACH":
-			frame = 2 + (int(floor(float(e["anim_t"]) * 7.5)) % 2)
+		var eat := float(e["anim_t"])
+		var moving := str(e["state"]) == "APPROACH"
+		var hurt_stun := float(e["hit_flash"]) > 0.0 or float(e["stun"]) > 0.0
+		var atk_t := float(e["atk_anim"])
+		var move_fps := 8.5 if is_boss else 9.5
+		var frame := SpriteAtlas.pick_sheet_frame(eat, moving, atk_t, float(e["atk_dur"]), hurt_stun, 3.6, move_fps, 14.0)
+		var face := float(e["facing"])
+		var lunge := float(e["lunge"])
+		var sc_xy := Vector2.ONE
+		var bob_y := 0.0
+		if hurt_stun:
+			sc_xy = Vector2(1.05, 0.94)
+		elif atk_t > 0.0:
+			var ap := clampf(atk_t / maxf(0.01, float(e["atk_dur"])), 0.0, 1.0)
+			sc_xy = Vector2(1.0 + 0.07 * ap, 1.0 - 0.05 * ap)
+		elif moving:
+			var sb := absf(sin(eat * move_fps))
+			bob_y = sb * (2.2 if is_boss else 2.6)
+			sc_xy = Vector2(1.0 - sb * 0.02, 1.0 + sb * 0.025)
 		else:
-			frame = int(floor(float(e["anim_t"]) * 3.0)) % 2
+			var br := sin(eat * 3.6)
+			sc_xy = Vector2(1.0 - br * 0.012, 1.0 + br * 0.016)
 		var mod := Color(2.0, 2.0, 2.0, 1.0) if float(e["hit_flash"]) > 0.0 else (Color("#fde047") if float(e["stun"]) > 0.0 else Color.WHITE)
 		var skey := "boss_shogun" if is_boss else "enemy_samurai"
 		var th := 138.0 if is_boss else 88.0
-		SpriteAtlas.draw_sheet_frame_h(self, skey, ep + Vector2(0.0, 6.0), th, frame, float(e["facing"]) < 0.0, mod, true)
+		SpriteAtlas.draw_sheet_frame_ex(self, skey, ep + Vector2(face * lunge, 6.0 - bob_y), th, frame, face < 0.0, 0.0, sc_xy, mod, true)
 		var bw := 88.0 if is_boss else 44.0
 		var ratio := clampf(float(e["hp"]) / float(e["max_hp"]), 0.0, 1.0)
 		var bar_y := ep.y - th - 6.0

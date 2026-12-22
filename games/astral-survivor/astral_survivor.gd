@@ -21,6 +21,7 @@ var _pulse := CombatJuice.ScreenPulse.new()
 
 var _player: Dictionary = {}
 var _enemies: Array[Dictionary] = []
+var _solar_flares: Array[Dictionary] = []
 var _gems: Array[Dictionary] = []
 var _arcs: Array[Dictionary] = []
 var _spatial: Dictionary = {}
@@ -103,7 +104,7 @@ func _setup_layers() -> void:
 	AetherTheme.fill_parent(_overlay_draw)
 
 func _seed_world() -> void:
-	_enemies.clear(); _gems.clear(); _arcs.clear(); _spatial.clear()
+	_enemies.clear(); _gems.clear(); _arcs.clear(); _spatial.clear(); _solar_flares.clear()
 	_fx.clear(); _combo.reset(); _pulse.clear()
 	_over = false; _leveling = false
 	_run_elapsed = 0.0; _last_wall_msec = 0
@@ -121,6 +122,7 @@ func _seed_world() -> void:
 		"hp": 110.0, "max_hp": 110.0,
 		"dash_timer": 0.0, "dash_cd": 0.0,
 		"invuln": 0.0, "hit_flash": 0.0,
+		"anim_t": 0.0, "atk_anim": 0.0, "atk_dur": 0.24,
 	}
 	_cam.snap_to(0.0, 0.0)
 	_update_hud()
@@ -149,6 +151,11 @@ func _trigger_dash() -> void:
 	_player["vx"] = dir.x * 680.0; _player["vy"] = dir.y * 680.0
 	_player["dash_timer"] = 0.18; _player["dash_cd"] = 1.15
 	_player["invuln"] = maxf(float(_player["invuln"]), 0.28)
+	_solar_flares.append({
+		"x": float(_player["x"]), "y": float(_player["y"]),
+		"a": atan2(dir.y, dir.x) + PI, "life": 0.20, "max": 0.20, "s": 0.92,
+		"outer": Color("#f59e0b"), "mid": Color("#fde047"), "style": "solar",
+	})
 	_fx.spawn_ring(float(_player["x"]), float(_player["y"]), 52.0, Color("#eab308"), 0.24, 3.0)
 	CombatJuice.trigger_haptic("dash")
 
@@ -214,18 +221,21 @@ func _spawn_wave_enemy(forced_type: String = "") -> void:
 			"type": "boss", "x": sx, "y": sy, "r": 62.5,
 			"hp": roundf(360.0 * sc), "max_hp": roundf(360.0 * sc),
 			"spd": 110.0, "dmg": 22.0, "xp": 35, "hit_flash": 0.0, "blade_cd": 0.0,
+			"anim_t": randf() * 8.0, "phase_t": randf() * TAU,
 		})
 	elif etype == "charger":
 		_enemies.append({
 			"type": "charger", "x": sx, "y": sy, "r": 27.5,
 			"hp": roundf(42.0 * sc), "max_hp": roundf(42.0 * sc),
 			"spd": 148.0, "dmg": 12.0, "xp": 12, "hit_flash": 0.0, "blade_cd": 0.0,
+			"anim_t": randf() * 8.0, "phase_t": randf() * TAU,
 		})
 	else:
 		_enemies.append({
 			"type": "wraith", "x": sx, "y": sy, "r": 22.5,
 			"hp": roundf(24.0 * sc), "max_hp": roundf(24.0 * sc),
 			"spd": 102.0, "dmg": 8.0, "xp": 8, "hit_flash": 0.0, "blade_cd": 0.0,
+			"anim_t": randf() * 8.0, "phase_t": randf() * TAU,
 		})
 
 func _step(dt: float) -> void:
@@ -233,6 +243,8 @@ func _step(dt: float) -> void:
 	_player["dash_cd"] = maxf(0.0, float(_player["dash_cd"]) - dt)
 	_player["invuln"] = maxf(0.0, float(_player["invuln"]) - dt)
 	_player["hit_flash"] = maxf(0.0, float(_player["hit_flash"]) - dt)
+	_player["atk_anim"] = maxf(0.0, float(_player["atk_anim"]) - dt)
+	_player["anim_t"] = float(_player["anim_t"]) + dt
 
 	var mv := SettingsStore.get_move_vector("astral-survivor")
 	if absf(mv.x) > 0.1:
@@ -286,6 +298,11 @@ func _step(dt: float) -> void:
 					var hit_r := float(e["r"]) + 20.0
 					if dx * dx + dy * dy <= hit_r * hit_r:
 						e["blade_cd"] = 0.35
+						_solar_flares.append({
+							"x": float(e["x"]), "y": float(e["y"]), "a": a,
+							"life": 0.13, "max": 0.13, "s": 0.54,
+							"outer": Color("#f59e0b"), "mid": Color("#fde047"), "style": "solar",
+						})
 						_damage_enemy(e, roundf(28.0 * _dmg_mult), Color("#eab308"))
 
 	# 2. Auto-Weapon: Arc Lightning
@@ -294,11 +311,26 @@ func _step(dt: float) -> void:
 		_lightning_cd = 1.15
 		_fire_arc_lightning(px, py)
 
-	# 3. Auto-Weapon: Solar Nova Ring
+	# 3. Auto-Weapon: Solar Nova Ring (separate radiant starburst flare!)
 	_nova_cd -= dt
 	if _nova_cd <= 0.0:
 		_nova_cd = 3.8
+		_player["atk_anim"] = 0.26
+		_player["atk_dur"] = 0.26
 		_fx.spawn_ring(px, py, _nova_radius, Color("#eab308"), 0.36, 4.5)
+		_fx.spawn_ring(px, py, _nova_radius * 0.62, Color("#fde047"), 0.28, 3.0)
+		_solar_flares.append({
+			"x": px, "y": py, "a": _now_sec * 1.3,
+			"life": 0.30, "max": 0.30, "s": 1.65,
+			"outer": Color("#f59e0b"), "mid": Color("#fde047"), "style": "solar",
+		})
+		for fk in range(6):
+			var fa := float(fk) * (TAU / 6.0) + _now_sec * 0.4
+			_solar_flares.append({
+				"x": px + cos(fa) * 44.0, "y": py + sin(fa) * 44.0, "a": fa,
+				"life": 0.22, "max": 0.22, "s": 0.90,
+				"outer": Color("#fb923c"), "mid": Color("#fef08a"), "style": "solar",
+			})
 		var nr2 := _nova_radius * _nova_radius
 		for e in _enemies.duplicate():
 			var dx := float(e["x"]) - px; var dy := float(e["y"]) - py
@@ -316,6 +348,7 @@ func _step(dt: float) -> void:
 			_enemies.remove_at(i); i -= 1; continue
 		e["hit_flash"] = maxf(0.0, float(e["hit_flash"]) - dt)
 		e["blade_cd"] = maxf(0.0, float(e["blade_cd"]) - dt)
+		e["anim_t"] = float(e["anim_t"]) + dt
 		var dx := px - float(e["x"]); var dy := py - float(e["y"])
 		var d2 := dx * dx + dy * dy
 		if d2 > 4.0:
@@ -343,13 +376,19 @@ func _step(dt: float) -> void:
 			_gems.remove_at(g)
 		g -= 1
 
-	# Decay arcs
+	# Decay arcs & solar burst flares
 	var a_i := _arcs.size() - 1
 	while a_i >= 0:
 		_arcs[a_i]["life"] = float(_arcs[a_i]["life"]) - dt
 		if float(_arcs[a_i]["life"]) <= 0.0:
 			_arcs.remove_at(a_i)
 		a_i -= 1
+	var sf_i := _solar_flares.size() - 1
+	while sf_i >= 0:
+		_solar_flares[sf_i]["life"] = float(_solar_flares[sf_i]["life"]) - dt
+		if float(_solar_flares[sf_i]["life"]) <= 0.0:
+			_solar_flares.remove_at(sf_i)
+		sf_i -= 1
 
 	_combo.update(dt); _pulse.update(dt); _fx.update(dt)
 	_cam.follow(px, py, 0.0, 0.0, 0.0, dt, 8.0)
@@ -367,12 +406,23 @@ func _fire_arc_lightning(px: float, py: float) -> void:
 	var prev_pos := Vector2(px, py)
 	var hit_set: Array = []
 	var cur: Variant = best_e
+	_player["atk_anim"] = maxf(float(_player["atk_anim"]), 0.22)
+	_player["atk_dur"] = 0.22
+	_solar_flares.append({
+		"x": px, "y": py, "a": _now_sec, "life": 0.16, "max": 0.16, "s": 0.72,
+		"outer": Color("#06b6d4"), "mid": Color("#a5f3fc"), "style": "solar",
+	})
 	for _c in range(_lightning_chains):
 		if cur == null: break
 		var ce: Dictionary = cur
 		hit_set.append(ce)
 		var cp := Vector2(float(ce["x"]), float(ce["y"]))
 		_arcs.append({"p1": prev_pos, "p2": cp, "life": 0.16, "max": 0.16})
+		_solar_flares.append({
+			"x": cp.x, "y": cp.y, "a": atan2(cp.y - prev_pos.y, cp.x - prev_pos.x),
+			"life": 0.15, "max": 0.15, "s": 0.66,
+			"outer": Color("#06b6d4"), "mid": Color("#e0f2fe"), "style": "plasma",
+		})
 		_damage_enemy(ce, roundf(32.0 * _dmg_mult), Color("#06b6d4"))
 		prev_pos = cp
 		cur = null
@@ -530,6 +580,17 @@ class _BgDraw extends Control:
 		SpriteAtlas.draw_parallax_backdrop(self, size, game._cam.x, game._cam.y, "astral", game._now_sec, Color("#0a0a22"))
 
 class _WorldDraw extends Node2D:
+	const COL_FLASH := Color(2.0, 2.0, 2.0, 1.0)
+	const COL_CHARGER := Color("#f472b6")
+	const COL_CHARGER_RING := Color(0.96, 0.45, 0.71, 0.36)
+	const COL_INVULN := Color(1.0, 1.0, 1.0, 0.58)
+	const COL_HP_BG := Color(0.06, 0.09, 0.16, 0.85)
+	const COL_GOLD := Color("#eab308")
+	const COL_BLADE := Color("#fde047")
+	const COL_BLADE_GLOW := Color(0.98, 0.75, 0.14, 0.28)
+	const COL_ARC_RING := Color(0.92, 0.70, 0.03, 0.14)
+	var _blade_pts := PackedVector2Array([Vector2(13, 0), Vector2(-7, -6), Vector2(-4, 0), Vector2(-7, 6)])
+	var _arc_pts := PackedVector2Array([Vector2.ZERO, Vector2.ZERO, Vector2.ZERO])
 	var game
 	func _init(g) -> void:
 		game = g
@@ -548,44 +609,69 @@ class _WorldDraw extends Node2D:
 			draw_circle(gp, 5.2, gm["col"])
 			draw_circle(gp, 2.2, Color.WHITE)
 
-		# Enemies (6-frame animated sprite sheets!)
+		var p: Dictionary = game._player
+		var ppos := Vector2(lerpf(float(p["prev_x"]), float(p["x"]), alpha), lerpf(float(p["prev_y"]), float(p["y"]), alpha))
+
+		# Enemies (6-frame animated sprite sheets with micro bob + upright flip_x!)
 		for e in game._enemies:
 			var ep := Vector2(float(e["x"]), float(e["y"]))
 			if not bounds.has_point(ep): continue
-			var is_boss := str(e["type"]) == "boss"
-			var mod := Color(2.0, 2.0, 2.0, 1.0) if float(e["hit_flash"]) > 0.0 else (Color("#f472b6") if str(e["type"]) == "charger" else Color.WHITE)
-			var ef := 5 if float(e["hit_flash"]) > 0.0 else (2 + (int(floor(now * 6.5 + ep.x * 0.03)) % 2))
+			var etype := str(e["type"])
+			var is_boss := etype == "boss"
+			var flash := float(e["hit_flash"]) > 0.0
+			var eat := float(e["anim_t"])
+			var ph := float(e["phase_t"])
+			var mod := COL_FLASH if flash else (COL_CHARGER if etype == "charger" else Color.WHITE)
 			if is_boss:
-				SpriteAtlas.draw_sheet_frame_h(self, "boss_eclipse_warden", ep, 168.0, ef, false, mod)
+				var bf := SpriteAtlas.pick_sheet_frame(eat, true, 0.0, 0.24, flash, 3.6, 9.0, 14.0)
+				var b_bob := sin(eat * 3.2 + ph) * 4.5
+				var b_sc := Vector2(1.0 + sin(eat * 3.2) * 0.02, 1.0 - sin(eat * 3.2) * 0.018)
+				# boss_eclipse_warden faces LEFT naturally -> flip horizontally when player is to its right
+				SpriteAtlas.draw_sheet_frame_ex(self, "boss_eclipse_warden", ep + Vector2(0.0, b_bob), 168.0, bf, ep.x < ppos.x, 0.0, b_sc, mod)
 				var ratio := clampf(float(e["hp"]) / float(e["max_hp"]), 0.0, 1.0)
-				draw_rect(Rect2(ep.x - 56, ep.y - 78, 112, 6), Color(0.06, 0.09, 0.16, 0.85))
-				draw_rect(Rect2(ep.x - 56, ep.y - 78, 112 * ratio, 6), Color("#eab308"))
+				draw_rect(Rect2(ep.x - 56, ep.y - 78, 112, 6), COL_HP_BG)
+				draw_rect(Rect2(ep.x - 56, ep.y - 78, 112 * ratio, 6), COL_GOLD)
 			else:
-				SpriteAtlas.draw_sheet_frame_h(self, "enemy_void_wraith", ep, 56.0, ef, false, mod)
+				var is_charger := etype == "charger"
+				var e_bob := sin(eat * (5.8 if is_charger else 4.6) + ph) * 3.5
+				if is_charger:
+					draw_arc(ep + Vector2(0.0, e_bob), 24.0, now * 3.0 + ph, now * 3.0 + ph + PI * 1.3, 14, COL_CHARGER_RING, 2.2)
+				var ef := SpriteAtlas.pick_sheet_frame(eat, true, 0.0, 0.20, flash, 3.8, 11.0 if is_charger else 10.0, 14.0)
+				var e_sc := Vector2(1.0 + sin(eat * 5.0 + ph) * 0.03, 1.0 - sin(eat * 5.0 + ph) * 0.03)
+				SpriteAtlas.draw_sheet_frame_ex(self, "enemy_void_wraith", ep + Vector2(0.0, e_bob), 56.0, ef, ep.x > ppos.x, 0.0, e_sc, mod)
 
-		# Player + Orbital Solar Blades
-		var p: Dictionary = game._player
-		var ppos := Vector2(lerpf(float(p["prev_x"]), float(p["x"]), alpha), lerpf(float(p["prev_y"]), float(p["y"]), alpha))
-		draw_arc(ppos, 86.0, 0.0, TAU, 36, Color(0.92, 0.70, 0.03, 0.14), 1.5)
+		# Player + Orbital Solar Blades (zero per-frame array allocation!)
+		draw_arc(ppos, 86.0, 0.0, TAU, 36, COL_ARC_RING, 1.5)
 		for k in range(game._blade_count):
 			var a: float = game._orbit_angle + float(k) * (TAU / float(game._blade_count))
 			var bp := ppos + Vector2(cos(a) * 86.0, sin(a) * 86.0)
-			draw_circle(bp, 14.0, Color(0.98, 0.75, 0.14, 0.28))
+			draw_circle(bp, 14.0, COL_BLADE_GLOW)
 			draw_set_transform(bp, a + PI * 0.5, Vector2.ONE)
-			draw_colored_polygon(PackedVector2Array([Vector2(13, 0), Vector2(-7, -6), Vector2(-4, 0), Vector2(-7, 6)]), Color("#fde047"))
+			draw_colored_polygon(_blade_pts, COL_BLADE)
 			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-		var hmod := Color(2.0, 2.0, 2.0, 1.0) if float(p["hit_flash"]) > 0.0 else (Color(1, 1, 1, 0.55) if float(p["invuln"]) > 0.0 else Color.WHITE)
+		var hmod := COL_FLASH if float(p["hit_flash"]) > 0.0 else (COL_INVULN if float(p["invuln"]) > 0.0 else Color.WHITE)
 		var moving := absf(float(p["vx"])) > 24.0 or absf(float(p["vy"])) > 24.0
-		var hf := 5 if (float(p["hit_flash"]) > 0.0 or float(p["dash_timer"]) > 0.0) else ((2 + (int(floor(now * 8.0)) % 2)) if moving else (int(floor(now * 3.0)) % 2))
-		SpriteAtlas.draw_sheet_frame_h(self, "hero_paladin", ppos, 66.0, hf, float(p["facing"]) < 0.0, hmod)
+		var dashing := float(p["dash_timer"]) > 0.0
+		var pat := float(p["anim_t"])
+		var hf := SpriteAtlas.pick_sheet_frame(pat, moving, float(p["atk_anim"]), float(p["atk_dur"]), float(p["hit_flash"]) > 0.0 or dashing, 3.8, 10.0, 14.0)
+		var p_bob := (absf(sin(pat * 10.0)) * 2.8) if (moving and not dashing) else sin(pat * 3.8) * 1.4
+		var h_sc := Vector2(1.10, 0.92) if dashing else (Vector2(1.0 + 0.05 * clampf(float(p["atk_anim"]) / 0.24, 0.0, 1.0), 1.0 - 0.04 * clampf(float(p["atk_anim"]) / 0.24, 0.0, 1.0)) if float(p["atk_anim"]) > 0.0 else Vector2.ONE)
+		SpriteAtlas.draw_sheet_frame_ex(self, "hero_paladin", ppos + Vector2(0.0, -p_bob), 66.0, hf, float(p["facing"]) < 0.0, 0.0, h_sc, hmod)
 
-		# Arc Lightning
+		# Separate live solar-burst & plasma discharge flare VFX
+		for sf in game._solar_flares:
+			var fp := clampf(float(sf["life"]) / float(sf["max"]), 0.0, 1.0)
+			SpriteAtlas.draw_muzzle_plume(self, Vector2(float(sf["x"]), float(sf["y"])), float(sf["a"]), fp, float(sf["s"]), sf["outer"], sf["mid"], Color.WHITE, str(sf["style"]))
+
+		# Arc Lightning (reusing scratch _arc_pts)
 		for arc in game._arcs:
 			var al := clampf(float(arc["life"]) / float(arc["max"]), 0.0, 1.0)
 			var p1: Vector2 = arc["p1"]; var p2: Vector2 = arc["p2"]
-			var mid := (p1 + p2) * 0.5 + Vector2(sin(now * 60.0 + p2.x) * 14.0, cos(now * 60.0 + p2.y) * 14.0)
-			draw_polyline(PackedVector2Array([p1, mid, p2]), Color(0.02, 0.71, 0.83, 0.65 * al), 5.0)
-			draw_polyline(PackedVector2Array([p1, mid, p2]), Color(1.0, 1.0, 1.0, 0.95 * al), 2.0)
+			_arc_pts[0] = p1
+			_arc_pts[1] = (p1 + p2) * 0.5 + Vector2(sin(now * 60.0 + p2.x) * 14.0, cos(now * 60.0 + p2.y) * 14.0)
+			_arc_pts[2] = p2
+			draw_polyline(_arc_pts, Color(0.02, 0.71, 0.83, 0.65 * al), 5.0)
+			draw_polyline(_arc_pts, Color(1.0, 1.0, 1.0, 0.95 * al), 2.0)
 
 		game._fx.render(self, bounds)
 

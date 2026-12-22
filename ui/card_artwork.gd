@@ -40,18 +40,38 @@ func _draw() -> void:
 	var sc := maxf(sx, sy)
 	var ox := (size.x - w * sc) * 0.5
 	var oy := (size.y - h * sc) * 0.5
-	draw_set_transform(Vector2(ox, oy), 0.0, Vector2(sc, sc))
+	var base_xf := Transform2D(0.0, Vector2(sc, sc), 0.0, Vector2(ox, oy))
+	draw_set_transform_matrix(base_xf)
 	match game_id:
 		"runeslinger": _draw_runeslinger(w, h, _t)
 		"aether-clock": _draw_aether_clock(w, h, _t)
-		"sky-forge": _draw_sky_forge(w, h, _t)
-		"abyssal-vault": _draw_abyssal_vault(w, h, _t)
-		"cinder-rail": _draw_cinder_rail(w, h, _t)
-		"rift-blade": _draw_rift_blade(w, h, _t)
-		"astral-survivor": _draw_astral_survivor(w, h, _t)
+		"sky-forge": _draw_sky_forge(w, h, _t, base_xf)
+		"abyssal-vault": _draw_abyssal_vault(w, h, _t, base_xf)
+		"cinder-rail": _draw_cinder_rail(w, h, _t, base_xf)
+		"rift-blade": _draw_rift_blade(w, h, _t, base_xf)
+		"astral-survivor": _draw_astral_survivor(w, h, _t, base_xf)
 		"gauntlet": _draw_gauntlet(w, h, _t)
 		_: _draw_chrono_siege(w, h, _t)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+func _showcase_frame(t: float, phase: float = 0.0, period: float = 2.6) -> int:
+	# Smoothly cycles all 6 real sheet frames: idle(0,1) -> stride(2,3,2,3) -> attack(4) -> dash/pose(5)
+	var u := fposmod(t + phase, period)
+	if u < 0.52:
+		return posmod(int(floorf(u * 3.8)), 2)
+	if u < 1.38:
+		return 2 + posmod(int(floorf((u - 0.52) * 10.0)), 2)
+	if u < 1.72:
+		return SpriteAtlas.pick_sheet_frame(u, false, 1.72 - u, 0.34, false)
+	if u < 2.08:
+		return 5
+	return posmod(int(floorf((u - 2.08) * 3.8)), 2)
+
+func _showcase_burst_prog(t: float, phase: float = 0.0, period: float = 2.6, trigger_u: float = 1.38, dur: float = 0.24) -> float:
+	var u := fposmod(t + phase, period)
+	if u >= trigger_u and u < trigger_u + dur:
+		return 1.0 - (u - trigger_u) / dur
+	return 0.0
 
 func _draw_gauntlet(w: float, h: float, t: float) -> void:
 	draw_rect(Rect2(0, 0, w, h), Color("#0c091a"))
@@ -67,61 +87,117 @@ func _draw_gauntlet(w: float, h: float, t: float) -> void:
 	draw_arc(c, 24.0, -t * 2.8, -t * 2.8 + PI * 1.3, 22, Color("#38bdf8"), 2.4)
 	draw_circle(c, 10.0, Color.WHITE)
 
-func _draw_rift_blade(w: float, h: float, t: float) -> void:
+func _draw_rift_blade(w: float, h: float, t: float, base_xf: Transform2D) -> void:
 	if _tex_bg_rb != null:
 		draw_texture_rect(_tex_bg_rb, Rect2(0, 0, w, h), false)
 	else:
 		draw_rect(Rect2(0, 0, w, h), Color("#0d081c"))
-	var rf := 2 + (int(floor(t * 6.0)) % 2)
-	var af := 4 if fmod(t, 2.0) < 0.35 else rf
-	SpriteAtlas.draw_sheet_frame_h(self, "boss_shogun", Vector2(226.0, 146.0), 102.0, 2 + (int(floor(t * 4.0)) % 2), true, Color.WHITE, true)
-	SpriteAtlas.draw_sheet_frame_h(self, "hero_ronin", Vector2(82.0, 146.0), 86.0, af, false, Color.WHITE, true)
+	var rf := _showcase_frame(t, 0.0, 2.4)
+	var sf := _showcase_frame(t, 0.9, 2.6)
+	var rp := _showcase_burst_prog(t, 0.0, 2.4, 1.38, 0.24)
+	var sp := _showcase_burst_prog(t, 0.9, 2.6, 1.38, 0.22)
+	var r_bob := absf(sin(t * 10.0)) * 2.5 if (rf == 2 or rf == 3) else 0.0
+	var s_bob := absf(sin(t * 8.5)) * 2.0 if (sf == 2 or sf == 3) else 0.0
+	SpriteAtlas.draw_sheet_frame_ex(self, "boss_shogun", Vector2(226.0 - sp * 8.0, 146.0 - s_bob), 102.0, sf, true, 0.0, Vector2(1.0 + sp * 0.06, 1.0 - sp * 0.04), Color.WHITE, true, base_xf)
+	SpriteAtlas.draw_sheet_frame_ex(self, "hero_ronin", Vector2(82.0 + rp * 10.0, 146.0 - r_bob), 86.0, rf, false, 0.0, Vector2(1.0 + rp * 0.07, 1.0 - rp * 0.05), Color.WHITE, true, base_xf)
+	if rp > 0.0:
+		SpriteAtlas.draw_muzzle_plume(self, Vector2(126.0, 108.0), 0.0, rp, 0.95, Color("#ec4899"), Color("#38bdf8"), Color.WHITE, "solar", base_xf)
+	if sp > 0.0:
+		SpriteAtlas.draw_muzzle_plume(self, Vector2(178.0, 104.0), PI, sp, 0.95, Color("#ec4899"), Color("#fde047"), Color.WHITE, "solar", base_xf)
+	for i in range(6):
+		var px := fposmod(w - t * (28.0 + float(i) * 5.0) + float(i) * 58.0, w)
+		var py := fposmod(t * (18.0 + float(i % 3) * 6.0) + float(i) * 33.0, h)
+		draw_rect(Rect2(px, py, 3.6, 2.4), Color(0.98, 0.65, 0.82, 0.55))
 
-func _draw_astral_survivor(w: float, h: float, t: float) -> void:
+func _draw_astral_survivor(w: float, h: float, t: float, base_xf: Transform2D) -> void:
 	if _tex_bg_as != null:
 		draw_texture_rect(_tex_bg_as, Rect2(0, 0, w, h), false)
 	else:
 		draw_rect(Rect2(0, 0, w, h), Color("#0a0a22"))
-	var pc := Vector2(102, 92)
+	var pc := Vector2(102.0, 92.0 + sin(t * 2.8) * 3.5)
 	for k in range(3):
 		var a := t * 2.4 + float(k) * (TAU / 3.0)
 		draw_circle(pc + Vector2(cos(a) * 34.0, sin(a) * 24.0), 4.5, Color("#fde047"))
-	var f := 2 + (int(floor(t * 5.0)) % 2)
-	SpriteAtlas.draw_sheet_frame_h(self, "boss_eclipse_warden", Vector2(236.0, 86.0 + sin(t * 1.7) * 5.0), 104.0, f, false)
-	SpriteAtlas.draw_sheet_frame_h(self, "hero_paladin", Vector2(102.0, 92.0 + sin(t * 2.5) * 4.0), 70.0, f, false)
+	var pf := _showcase_frame(t, 0.2, 2.6)
+	var bf := _showcase_frame(t, 1.3, 2.8)
+	var np := _showcase_burst_prog(t, 0.2, 2.6, 1.38, 0.30)
+	SpriteAtlas.draw_sheet_frame_ex(self, "boss_eclipse_warden", Vector2(236.0, 86.0 + sin(t * 1.9) * 4.5), 104.0, bf, false, 0.0, Vector2.ONE, Color.WHITE, false, base_xf)
+	SpriteAtlas.draw_sheet_frame_ex(self, "hero_paladin", pc, 70.0, pf, false, 0.0, Vector2(1.0 + np * 0.06, 1.0 - np * 0.04), Color.WHITE, false, base_xf)
+	if np > 0.0:
+		draw_arc(pc, 24.0 + (1.0 - np) * 58.0, 0.0, TAU, 28, Color(0.98, 0.80, 0.14, 0.72 * np), 3.0)
+		SpriteAtlas.draw_muzzle_plume(self, pc, t * 2.0, np, 1.05, Color("#f59e0b"), Color("#fde047"), Color.WHITE, "solar", base_xf)
+	if fposmod(t, 1.5) < 0.14:
+		var mid := Vector2(168.0 + sin(t * 50.0) * 6.0, 88.0 + cos(t * 42.0) * 10.0)
+		draw_line(pc, mid, Color(0.02, 0.71, 0.83, 0.85), 3.5)
+		draw_line(mid, Vector2(226.0, 86.0), Color(0.02, 0.71, 0.83, 0.85), 3.5)
+		draw_line(pc, mid, Color.WHITE, 1.5)
+		draw_line(mid, Vector2(226.0, 86.0), Color.WHITE, 1.5)
 
-func _draw_abyssal_vault(w: float, h: float, t: float) -> void:
+func _draw_abyssal_vault(w: float, h: float, t: float, base_xf: Transform2D) -> void:
 	if _tex_bg_av != null:
 		draw_texture_rect(_tex_bg_av, Rect2(0, 0, w, h), false)
 	else:
 		draw_rect(Rect2(0, 0, w, h), Color("#04121e"))
-	var f := 2 + (int(floor(t * 5.5)) % 2)
-	SpriteAtlas.draw_sheet_frame_h(self, "boss_leviathan", Vector2(228.0, 82.0 + sin(t * 1.9) * 6.0), 86.0, f, false)
-	SpriteAtlas.draw_sheet_frame_h(self, "hero_bathysphere", Vector2(66.0, 88.0 + sin(t * 2.5 + 1.0) * 6.0), 48.0, f, false)
+	var hf := _showcase_frame(t, 0.0, 2.2)
+	var bf := _showcase_frame(t, 1.0, 2.8)
+	var hp := _showcase_burst_prog(t, 0.0, 2.2, 1.38, 0.22)
+	var bp := _showcase_burst_prog(t, 1.0, 2.8, 1.38, 0.26)
+	var sub_pos := Vector2(66.0 - hp * 4.0, 88.0 + sin(t * 2.5 + 1.0) * 5.0)
+	var boss_pos := Vector2(228.0 + bp * 5.0, 82.0 + sin(t * 1.9) * 5.5)
+	SpriteAtlas.draw_thruster_flare(self, sub_pos + Vector2(-24.0, 0.0), PI, 18.0, 5.5, t, Color("#0d9488"), Color("#ccfbf1"), 0.0, base_xf)
+	SpriteAtlas.draw_sheet_frame_ex(self, "boss_leviathan", boss_pos, 86.0, bf, false, sin(t * 1.9) * 0.04, Vector2.ONE, Color.WHITE, false, base_xf)
+	SpriteAtlas.draw_sheet_frame_ex(self, "hero_bathysphere", sub_pos, 48.0, hf, false, 0.0, Vector2.ONE, Color.WHITE, false, base_xf)
+	if hp > 0.0:
+		SpriteAtlas.draw_muzzle_plume(self, sub_pos + Vector2(26.0, 0.0), 0.0, hp, 0.78, Color("#0d9488"), Color("#5eead4"), Color.WHITE, "harpoon", base_xf)
+	if bp > 0.0:
+		SpriteAtlas.draw_muzzle_plume(self, boss_pos + Vector2(-42.0, -2.0), PI, bp, 0.92, Color("#a855f7"), Color("#5eead4"), Color.WHITE, "harpoon", base_xf)
 	for i in range(3):
 		var p := fposmod(t * 1.0 + float(i) * 0.33, 1.0)
 		draw_circle(Vector2(106.0 + p * 74.0, 86.0 + float(i - 1) * 9.0), 3.4, Color("#5eead4"))
 
-func _draw_cinder_rail(w: float, h: float, t: float) -> void:
+func _draw_cinder_rail(w: float, h: float, t: float, base_xf: Transform2D) -> void:
 	if _tex_bg_cr != null:
 		draw_texture_rect(_tex_bg_cr, Rect2(0, 0, w, h), false)
 	else:
 		draw_rect(Rect2(0, 0, w, h), Color("#16090a"))
-	var f := 2 + (int(floor(t * 5.5)) % 2)
-	SpriteAtlas.draw_sheet_frame_h(self, "boss_colossus", Vector2(232.0, 84.0 + sin(t * 1.6) * 4.0), 112.0, f, false)
-	SpriteAtlas.draw_sheet_frame_h(self, "hero_mech", Vector2(68.0, 92.0 + sin(t * 2.8) * 4.0), 76.0, f, false)
+	var mf := _showcase_frame(t, 0.0, 2.3)
+	var bf := _showcase_frame(t, 1.1, 2.7)
+	var mp := _showcase_burst_prog(t, 0.0, 2.3, 1.38, 0.24)
+	var bp := _showcase_burst_prog(t, 1.1, 2.7, 1.38, 0.26)
+	var mech_pos := Vector2(68.0 - mp * 5.0, 92.0 + sin(t * 2.8) * 3.0)
+	var boss_pos := Vector2(232.0 + bp * 6.0, 84.0 + sin(t * 1.6) * 3.5)
+	SpriteAtlas.draw_sheet_frame_ex(self, "boss_colossus", boss_pos, 112.0, bf, false, 0.0, Vector2(1.0 + bp * 0.04, 1.0 - bp * 0.03), Color.WHITE, false, base_xf)
+	SpriteAtlas.draw_sheet_frame_ex(self, "hero_mech", mech_pos, 76.0, mf, false, 0.0, Vector2(1.0 - mp * 0.05, 1.0 + mp * 0.04), Color.WHITE, false, base_xf)
+	if mp > 0.0:
+		SpriteAtlas.draw_muzzle_plume(self, mech_pos + Vector2(30.0, -2.0), 0.0, mp, 0.96, Color("#f97316"), Color("#fde047"), Color.WHITE, "fire", base_xf)
+		SpriteAtlas.draw_shell_spark(self, mech_pos + Vector2(8.0 - (1.0 - mp) * 18.0, -14.0 - sin(mp * PI) * 16.0), t * 18.0, mp, Color("#fbbf24"), base_xf)
+	if bp > 0.0:
+		SpriteAtlas.draw_muzzle_plume(self, boss_pos + Vector2(-42.0, -16.0), PI, bp, 1.05, Color("#ef4444"), Color("#fde047"), Color.WHITE, "fire", base_xf)
 	for i in range(3):
 		var p := fposmod(t * 1.15 + float(i) * 0.33, 1.0)
 		draw_circle(Vector2(106.0 + p * 72.0, 92.0 + float(i - 1) * 10.0), 3.6, Color("#fde047"))
 
-func _draw_sky_forge(w: float, h: float, t: float) -> void:
+func _draw_sky_forge(w: float, h: float, t: float, base_xf: Transform2D) -> void:
 	if _tex_bg_sf != null:
 		draw_texture_rect(_tex_bg_sf, Rect2(0, 0, w, h), false)
 	else:
 		draw_rect(Rect2(0, 0, w, h), Color("#0b0818"))
-	var f := 2 + (int(floor(t * 6.0)) % 2)
-	SpriteAtlas.draw_sheet_frame_h(self, "boss_dreadnought", Vector2(232.0, 84.0 + sin(t * 1.8) * 8.0), 72.0, f, false)
-	SpriteAtlas.draw_sheet_frame_h(self, "hero_skyship", Vector2(58.0, 94.0 + sin(t * 2.6 + 1.0) * 8.0), 50.0, f, false)
+	var hf := _showcase_frame(t, 0.0, 2.2)
+	var bf := _showcase_frame(t, 1.0, 2.8)
+	var hp := _showcase_burst_prog(t, 0.0, 2.2, 1.38, 0.18)
+	var bp := _showcase_burst_prog(t, 1.0, 2.8, 1.38, 0.24)
+	var ship_pos := Vector2(58.0 - hp * 4.0, 94.0 + sin(t * 2.6 + 1.0) * 6.5)
+	var boss_pos := Vector2(232.0 + bp * 5.0, 84.0 + sin(t * 1.8) * 6.5)
+	SpriteAtlas.draw_thruster_flare(self, ship_pos + Vector2(-22.0, -6.0), PI, 17.0, 4.4, t, Color("#38bdf8"), Color("#e0f2fe"), 0.0, base_xf)
+	SpriteAtlas.draw_thruster_flare(self, ship_pos + Vector2(-22.0, 6.0), PI, 17.0, 4.4, t, Color("#38bdf8"), Color("#e0f2fe"), 1.6, base_xf)
+	SpriteAtlas.draw_thruster_flare(self, boss_pos + Vector2(46.0, 0.0), 0.0, 22.0, 7.0, t, Color("#f43f5e"), Color("#fde68a"), 0.7, base_xf)
+	SpriteAtlas.draw_sheet_frame_ex(self, "boss_dreadnought", boss_pos, 72.0, bf, false, sin(t * 1.4) * 0.03, Vector2.ONE, Color.WHITE, false, base_xf)
+	SpriteAtlas.draw_sheet_frame_ex(self, "hero_skyship", ship_pos, 50.0, hf, false, 0.0, Vector2.ONE, Color.WHITE, false, base_xf)
+	if hp > 0.0:
+		SpriteAtlas.draw_muzzle_plume(self, ship_pos + Vector2(24.0, -7.0), 0.0, hp, 0.58, Color("#0ea5e9"), Color("#7dd3fc"), Color.WHITE, "plasma", base_xf)
+		SpriteAtlas.draw_muzzle_plume(self, ship_pos + Vector2(24.0, 7.0), 0.0, hp, 0.58, Color("#0ea5e9"), Color("#7dd3fc"), Color.WHITE, "plasma", base_xf)
+	if bp > 0.0:
+		SpriteAtlas.draw_muzzle_plume(self, boss_pos + Vector2(-46.0, -4.0), PI, bp, 0.88, Color("#f43f5e"), Color("#fde047"), Color.WHITE, "fire", base_xf)
 	for i in range(3):
 		var p := fposmod(t * 1.1 + float(i) * 0.33, 1.0)
 		draw_circle(Vector2(86.0 + p * 98.0, 92.0 + float(i - 1) * 10.0), 3.6, Color("#38bdf8"))

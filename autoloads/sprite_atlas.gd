@@ -60,6 +60,10 @@ var tile_cache: Dictionary = {}
 
 # Horizontal 6-frame character/enemy/boss sprite sheets: sheet_key -> Texture2D
 const SHEET_FRAME_COUNT: int = 6
+const ANIM_FPS_IDLE: float = 3.8
+const ANIM_FPS_MOVE: float = 10.0
+const ANIM_FPS_ATTACK: float = 14.0
+const _ATTACK_SEQ: Array[int] = [4, 4, 1, 0]
 const SHEET_KEYS: Array[String] = [
 	"hero_skyship", "enemy_skydrone", "boss_dreadnought",
 	"hero_bathysphere", "enemy_kraken_drone", "boss_leviathan",
@@ -68,6 +72,20 @@ const SHEET_KEYS: Array[String] = [
 	"hero_paladin", "enemy_void_wraith", "boss_eclipse_warden",
 ]
 var sheet_textures: Dictionary = {}
+
+# Pre-allocated scratch buffers for zero-allocation live VFX rendering inside _draw()
+var _vfx_flame := PackedVector2Array([
+	Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO,
+	Vector2.ZERO, Vector2.ZERO, Vector2.ZERO,
+])
+var _vfx_tri := PackedVector2Array([Vector2.ZERO, Vector2.ZERO, Vector2.ZERO])
+var _vfx_diamond := PackedVector2Array([Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO])
+var _vfx_star8 := PackedVector2Array([
+	Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO,
+	Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO,
+	Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO,
+	Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO,
+])
 
 func _ready() -> void:
 	_load_fonts()
@@ -121,6 +139,165 @@ func draw_sheet_frame_h(ci: CanvasItem, sheet_key: String, pos: Vector2, target_
 	ci.draw_texture_rect_region(tex, Rect2(-dw * 0.5, top_y, dw, dh), src, modulate)
 	ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	return true
+
+func pick_sheet_frame(anim_t: float, moving: bool, atk_timer: float = 0.0, atk_dur: float = 0.24, hurt_or_dash: bool = false, idle_fps: float = ANIM_FPS_IDLE, move_fps: float = ANIM_FPS_MOVE, atk_fps: float = ANIM_FPS_ATTACK) -> int:
+	if hurt_or_dash:
+		return 5
+	if atk_timer > 0.0:
+		var elapsed := maxf(0.0, atk_dur - atk_timer)
+		var step_idx := mini(int(floorf(elapsed * atk_fps)), _ATTACK_SEQ.size() - 1)
+		return _ATTACK_SEQ[step_idx]
+	if moving:
+		return 2 + posmod(int(floorf(anim_t * move_fps)), 2)
+	return posmod(int(floorf(anim_t * idle_fps)), 2)
+
+func draw_sheet_frame_ex(ci: CanvasItem, sheet_key: String, pos: Vector2, target_h: float, frame_idx: int = 0, flip_x: bool = false, rot: float = 0.0, scale_xy: Vector2 = Vector2.ONE, modulate: Color = Color.WHITE, anchor_bottom: bool = false, base_xf: Transform2D = Transform2D.IDENTITY) -> bool:
+	var tex := sheet_textures.get(sheet_key, null) as Texture2D
+	if tex == null:
+		return false
+	var tw := float(tex.get_width())
+	var th := float(tex.get_height())
+	var is_strip := tw > th * 3.0
+	var fw := (tw / float(SHEET_FRAME_COUNT)) if is_strip else tw
+	var src := Rect2(fw * float(posmod(frame_idx, SHEET_FRAME_COUNT)), 0.0, fw, th) if is_strip else Rect2(0.0, 0.0, tw, th)
+	var dw := roundf(target_h * (fw / maxf(1.0, th)))
+	var dh := roundf(target_h)
+	var top_y := -dh if anchor_bottom else -dh * 0.5
+	var sx := (-scale_xy.x) if flip_x else scale_xy.x
+	var draw_pos := Vector2(roundf(pos.x), roundf(pos.y)) if (is_zero_approx(rot) and base_xf == Transform2D.IDENTITY) else pos
+	var local_xf := Transform2D(rot, Vector2(sx, scale_xy.y), 0.0, draw_pos)
+	ci.draw_set_transform_matrix(base_xf * local_xf)
+	ci.draw_texture_rect_region(tex, Rect2(-dw * 0.5, top_y, dw, dh), src, modulate)
+	ci.draw_set_transform_matrix(base_xf)
+	return true
+
+func draw_muzzle_plume(ci: CanvasItem, pos: Vector2, angle: float, prog: float, vfx_scale: float, outer_col: Color, mid_col: Color, core_col: Color, style: String = "fire", base_xf: Transform2D = Transform2D.IDENTITY) -> void:
+	var p := clampf(prog, 0.0, 1.0)
+	if p <= 0.001:
+		return
+	var ignite := 1.0 - p
+	var stretch := (0.65 + sin(minf(1.0, ignite * 2.2) * PI * 0.5) * 0.65) * (0.45 + 0.55 * p)
+	var flare_w := (0.55 + 0.70 * p) * vfx_scale
+	var local_xf := Transform2D(angle, Vector2(vfx_scale, vfx_scale), 0.0, pos)
+	ci.draw_set_transform_matrix(base_xf * local_xf)
+	var glow_a := p * p * 0.42
+	if style == "solar":
+		ci.draw_circle(Vector2.ZERO, 22.0 * (1.25 - 0.35 * p), Color(outer_col.r, outer_col.g, outer_col.b, glow_a))
+		var r_out := 28.0 * (0.55 + 0.65 * sin(minf(1.0, ignite * 2.0) * PI * 0.5)) * (0.45 + 0.55 * p)
+		var r_in := r_out * 0.32
+		for idx in range(16):
+			var ang := float(idx) * (TAU / 16.0) + ignite * 0.55
+			var rad := r_out if (idx % 2 == 0) else r_in
+			_vfx_star8[idx] = Vector2(cos(ang) * rad, sin(ang) * rad)
+		ci.draw_colored_polygon(_vfx_star8, Color(outer_col.r, outer_col.g, outer_col.b, 0.86 * p))
+		var mr := r_out * 0.62
+		var mi := mr * 0.38
+		for idx in range(16):
+			var ang2 := float(idx) * (TAU / 16.0) + 0.20 + ignite * 0.55
+			var rad2 := mr if (idx % 2 == 0) else mi
+			_vfx_star8[idx] = Vector2(cos(ang2) * rad2, sin(ang2) * rad2)
+		ci.draw_colored_polygon(_vfx_star8, Color(mid_col.r, mid_col.g, mid_col.b, 0.94 * p))
+		if p > 0.35:
+			ci.draw_circle(Vector2.ZERO, 8.5 * p, Color(core_col.r, core_col.g, core_col.b, clampf((p - 0.2) * 1.3, 0.0, 1.0)))
+	elif style == "harpoon":
+		ci.draw_circle(Vector2(6.0, 0.0), 16.0 * (1.15 - 0.3 * p), Color(outer_col.r, outer_col.g, outer_col.b, glow_a))
+		# Expanding shock ring ellipse at muzzle
+		var rx := (1.0 - p) * 20.0 + 4.0
+		ci.draw_arc(Vector2(rx * 0.65, 0.0), 7.0 + (1.0 - p) * 11.0, -1.25, 1.25, 12, Color(mid_col.r, mid_col.g, mid_col.b, 0.72 * p), 2.4 * p)
+		# Lance cone
+		_vfx_diamond[0] = Vector2(-3.0, 0.0)
+		_vfx_diamond[1] = Vector2(10.0 * stretch, -9.0 * p)
+		_vfx_diamond[2] = Vector2(38.0 * stretch, 0.0)
+		_vfx_diamond[3] = Vector2(10.0 * stretch, 9.0 * p)
+		ci.draw_colored_polygon(_vfx_diamond, Color(outer_col.r, outer_col.g, outer_col.b, 0.85 * p))
+		_vfx_diamond[0] = Vector2(0.0, 0.0)
+		_vfx_diamond[1] = Vector2(10.0 * stretch, -4.5 * p)
+		_vfx_diamond[2] = Vector2(28.0 * stretch, 0.0)
+		_vfx_diamond[3] = Vector2(10.0 * stretch, 4.5 * p)
+		ci.draw_colored_polygon(_vfx_diamond, Color(mid_col.r, mid_col.g, mid_col.b, 0.96 * p))
+		if p > 0.45:
+			_vfx_tri[0] = Vector2(0.0, -2.2 * p)
+			_vfx_tri[1] = Vector2(18.0 * p, 0.0)
+			_vfx_tri[2] = Vector2(0.0, 2.2 * p)
+			ci.draw_colored_polygon(_vfx_tri, Color(core_col.r, core_col.g, core_col.b, p))
+	elif style == "plasma":
+		ci.draw_circle(Vector2(6.0, 0.0), 17.0 * (1.2 - 0.3 * p), Color(outer_col.r, outer_col.g, outer_col.b, glow_a))
+		_vfx_diamond[0] = Vector2(-4.0, 0.0)
+		_vfx_diamond[1] = Vector2(8.0 * stretch, -10.5 * p)
+		_vfx_diamond[2] = Vector2(30.0 * stretch, 0.0)
+		_vfx_diamond[3] = Vector2(8.0 * stretch, 10.5 * p)
+		ci.draw_colored_polygon(_vfx_diamond, Color(outer_col.r, outer_col.g, outer_col.b, 0.88 * p))
+		# Cross flare spike
+		if p > 0.42:
+			var spike := 14.0 * p
+			ci.draw_line(Vector2(2.0, -spike), Vector2(2.0, spike), Color(mid_col.r, mid_col.g, mid_col.b, 0.85 * p), 2.2 * p)
+		_vfx_tri[0] = Vector2(-1.0, -4.8 * p)
+		_vfx_tri[1] = Vector2(20.0 * stretch, 0.0)
+		_vfx_tri[2] = Vector2(-1.0, 4.8 * p)
+		ci.draw_colored_polygon(_vfx_tri, Color(mid_col.r, mid_col.g, mid_col.b, 0.96 * p))
+		if p > 0.50:
+			ci.draw_circle(Vector2(3.5, 0.0), 4.6 * p, Color(core_col.r, core_col.g, core_col.b, p))
+	else:
+		# Multi-stage "fire" cannon blast plume
+		ci.draw_circle(Vector2(10.0 * stretch, 0.0), 21.0 * (1.25 - 0.35 * p), Color(outer_col.r, outer_col.g, outer_col.b, glow_a))
+		var wf := maxf(0.45, flare_w / maxf(0.01, vfx_scale))
+		_vfx_flame[0] = Vector2(-4.0, -5.5 * p)
+		_vfx_flame[1] = Vector2(11.0 * stretch, -12.0 * wf)
+		_vfx_flame[2] = Vector2(20.0 * stretch, -4.4 * wf)
+		_vfx_flame[3] = Vector2(38.0 * stretch, 0.0)
+		_vfx_flame[4] = Vector2(20.0 * stretch, 4.4 * wf)
+		_vfx_flame[5] = Vector2(11.0 * stretch, 12.0 * wf)
+		_vfx_flame[6] = Vector2(-4.0, 5.5 * p)
+		ci.draw_colored_polygon(_vfx_flame, Color(outer_col.r, outer_col.g, outer_col.b, 0.90 * p))
+		# Mid bright tongue
+		_vfx_flame[0] = Vector2(-2.0, -3.2 * p)
+		_vfx_flame[1] = Vector2(8.0 * stretch, -6.8 * wf)
+		_vfx_flame[2] = Vector2(15.0 * stretch, -2.5 * wf)
+		_vfx_flame[3] = Vector2(26.0 * stretch, 0.0)
+		_vfx_flame[4] = Vector2(15.0 * stretch, 2.5 * wf)
+		_vfx_flame[5] = Vector2(8.0 * stretch, 6.8 * wf)
+		_vfx_flame[6] = Vector2(-2.0, 3.2 * p)
+		ci.draw_colored_polygon(_vfx_flame, Color(mid_col.r, mid_col.g, mid_col.b, 0.96 * p))
+		# Cross ignition flash spikes
+		if p > 0.52:
+			var sp := 15.0 * (p - 0.25)
+			ci.draw_line(Vector2(2.0, -sp), Vector2(2.0, sp), Color(mid_col.r, mid_col.g, mid_col.b, 0.92 * p), 2.5 * p)
+			_vfx_tri[0] = Vector2(0.0, -3.0 * p)
+			_vfx_tri[1] = Vector2(15.0 * p, 0.0)
+			_vfx_tri[2] = Vector2(0.0, 3.0 * p)
+			ci.draw_colored_polygon(_vfx_tri, Color(core_col.r, core_col.g, core_col.b, p))
+		# Dissipating smoke puffs at tail end of blast
+		if p < 0.65:
+			var sa := (1.0 - p / 0.65) * 0.34
+			var drift := (0.65 - p) * 28.0
+			ci.draw_circle(Vector2(16.0 + drift, -5.0), 5.0 + (0.65 - p) * 9.0, Color(0.26, 0.22, 0.24, sa))
+			ci.draw_circle(Vector2(14.0 + drift * 0.85, 5.5), 4.5 + (0.65 - p) * 8.0, Color(0.32, 0.25, 0.24, sa))
+	ci.draw_set_transform_matrix(base_xf)
+
+func draw_thruster_flare(ci: CanvasItem, pos: Vector2, angle: float, length: float, width: float, now_sec: float, outer_col: Color, inner_col: Color, phase: float = 0.0, base_xf: Transform2D = Transform2D.IDENTITY) -> void:
+	var flicker := 0.82 + 0.26 * sin(now_sec * 38.0 + phase) + 0.12 * cos(now_sec * 67.0 + phase * 1.7)
+	var fl := length * flicker
+	var fw := width * (0.90 + 0.14 * sin(now_sec * 43.0 + phase))
+	var local_xf := Transform2D(angle, Vector2.ONE, 0.0, pos)
+	ci.draw_set_transform_matrix(base_xf * local_xf)
+	ci.draw_circle(Vector2(2.0, 0.0), fw * 1.35, Color(outer_col.r, outer_col.g, outer_col.b, 0.28))
+	_vfx_tri[0] = Vector2(0.0, -fw)
+	_vfx_tri[1] = Vector2(fl, 0.0)
+	_vfx_tri[2] = Vector2(0.0, fw)
+	ci.draw_colored_polygon(_vfx_tri, Color(outer_col.r, outer_col.g, outer_col.b, 0.82))
+	_vfx_tri[0] = Vector2(0.0, -fw * 0.52)
+	_vfx_tri[1] = Vector2(fl * 0.62, 0.0)
+	_vfx_tri[2] = Vector2(0.0, fw * 0.52)
+	ci.draw_colored_polygon(_vfx_tri, Color(inner_col.r, inner_col.g, inner_col.b, 0.96))
+	ci.draw_set_transform_matrix(base_xf)
+
+func draw_shell_spark(ci: CanvasItem, pos: Vector2, angle: float, life_frac: float, col: Color, base_xf: Transform2D = Transform2D.IDENTITY) -> void:
+	var a := clampf(life_frac, 0.0, 1.0)
+	var local_xf := Transform2D(angle, Vector2.ONE, 0.0, pos)
+	ci.draw_set_transform_matrix(base_xf * local_xf)
+	ci.draw_rect(Rect2(-3.2, -1.3, 6.4, 2.6), Color(col.r, col.g, col.b, a))
+	ci.draw_rect(Rect2(-1.4, -0.8, 2.8, 1.6), Color(1.0, 1.0, 1.0, a * 0.85))
+	ci.draw_set_transform_matrix(base_xf)
 
 func _load_fonts() -> void:
 	font_cinzel_bold = load("res://assets/fonts/Cinzel-700.ttf") as Font
