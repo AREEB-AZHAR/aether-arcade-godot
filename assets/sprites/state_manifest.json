@@ -1,0 +1,71 @@
+{
+  "entities": {},
+  "vfx": {
+    "vfx_explosion": {
+      "cols": 2,
+      "fh": 256,
+      "fps": 20.0,
+      "frames": 6,
+      "fw": 298,
+      "loop": false,
+      "pad": 4,
+      "path": "res://assets/sprites/vfx/vfx_explosion.png",
+      "rows": 3
+    },
+    "vfx_harpoon_splash": {
+      "cols": 2,
+      "fh": 256,
+      "fps": 22.0,
+      "frames": 6,
+      "fw": 308,
+      "loop": false,
+      "pad": 4,
+      "path": "res://assets/sprites/vfx/vfx_harpoon_splash.png",
+      "rows": 3
+    },
+    "vfx_muzzle_fire": {
+      "cols": 2,
+      "fh": 256,
+      "fps": 24.0,
+      "frames": 6,
+      "fw": 328,
+      "loop": false,
+      "pad": 4,
+      "path": "res://assets/sprites/vfx/vfx_muzzle_fire.png",
+      "rows": 3
+    },
+    "vfx_plasma_burst": {
+      "cols": 2,
+      "fh": 256,
+      "fps": 22.0,
+      "frames": 6,
+      "fw": 318,
+      "loop": false,
+      "pad": 4,
+      "path": "res://assets/sprites/vfx/vfx_plasma_burst.png",
+      "rows": 3
+    },
+    "vfx_slash_arc": {
+      "cols": 2,
+      "fh": 256,
+      "fps": 26.0,
+      "frames": 6,
+      "fw": 256,
+      "loop": false,
+      "pad": 4,
+      "path": "res://assets/sprites/vfx/vfx_slash_arc.png",
+      "rows": 3
+    },
+    "vfx_solar_nova": {
+      "cols": 2,
+      "fh": 320,
+      "fps": 18.0,
+      "frames": 6,
+      "fw": 340,
+      "loop": false,
+      "pad": 4,
+      "path": "res://assets/sprites/vfx/vfx_solar_nova.png",
+      "rows": 3
+    }
+  }
+}

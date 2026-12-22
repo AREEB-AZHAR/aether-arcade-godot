@@ -28,6 +28,7 @@ var _pulse := CombatJuice.ScreenPulse.new()
 var _player: Dictionary = {}
 var _enemies: Array[Dictionary] = []
 var _muzzle_flashes: Array[Dictionary] = []
+var _explosions: Array[Dictionary] = []
 var _bubbles: Array[Dictionary] = []
 var _bullets: Array[Dictionary] = []
 var _mines: Array[Dictionary] = []
@@ -84,7 +85,7 @@ func _setup_layers() -> void:
 	_world_node = Node2D.new()
 	add_child(_world_node)
 	_world_draw = _WorldDraw.new(self)
-	_world_draw.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_world_draw.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	_world_node.add_child(_world_draw)
 
 	_hud_layer = CanvasLayer.new()
@@ -96,7 +97,7 @@ func _setup_layers() -> void:
 
 func _seed_world() -> void:
 	_bullets.clear(); _mines.clear(); _enemies.clear()
-	_muzzle_flashes.clear(); _bubbles.clear()
+	_muzzle_flashes.clear(); _explosions.clear(); _bubbles.clear()
 	_fx.clear(); _orbs.clear(); _combo.reset(); _pulse.clear()
 	_over = false; _victory_slow_mo = false
 	_portal_active = false; _portal_entered_flag = false
@@ -379,6 +380,12 @@ func _step(dt: float) -> void:
 			bb["y"] = float(bb["y"]) + float(bb["vy"]) * dt
 			bb["vy"] = float(bb["vy"]) - 28.0 * dt
 		bi -= 1
+	var ex_i := _explosions.size() - 1
+	while ex_i >= 0:
+		_explosions[ex_i]["life"] = float(_explosions[ex_i]["life"]) - dt
+		if float(_explosions[ex_i]["life"]) <= 0.0:
+			_explosions.remove_at(ex_i)
+		ex_i -= 1
 
 	_update_bullets(dt, tight)
 	_update_mines(dt)
@@ -526,6 +533,7 @@ func _damage_enemy(e: Dictionary, dmg: float) -> void:
 		var ex := float(e["x"]); var ey := float(e["y"]); var etype := str(e["type"])
 		_enemies.erase(e); _combo.register_kill()
 		_cam.add_shake(16.0 if etype == "boss" else (10.0 if etype == "relay" else 5.0))
+		_explosions.append({"x": ex, "y": ey, "size": 210.0 if etype == "boss" else (130.0 if etype == "relay" else 88.0), "life": 0.42 if etype == "boss" else 0.30, "max": 0.42 if etype == "boss" else 0.30, "rot": randf() * TAU, "vfx": "vfx_plasma_burst" if etype != "boss" else "vfx_explosion"})
 		_fx.spawn_burst(ex, ey, Color("#14b8a6"), 26 if etype == "boss" else 16, 230.0)
 		_orbs.spawn(ex, ey, "hp", 14 if etype == "relay" else 8)
 		if etype == "relay":
@@ -681,19 +689,22 @@ class _WorldDraw extends Node2D:
 				draw_p.y += sin(now * 1.5) * 6.0
 				if not game._boss_exposed:
 					draw_arc(draw_p, 82.0, now * 1.4, now * 1.4 + TAU, 36, COL_SHIELD, 3.5)
-				var bf := SpriteAtlas.pick_sheet_frame(eat, true, float(e["atk_anim"]), float(e["atk_dur"]), flash or stunned, 3.6, 8.8, 14.0)
+				var bst := "hurt" if (flash or stunned) else ("attack" if float(e["atk_anim"]) > 0.0 else "move")
+				var bt := maxf(0.0, float(e["atk_dur"]) - float(e["atk_anim"])) if bst == "attack" else eat
 				var b_sc := Vector2(1.0 + sin(now * 3.8) * 0.025, 1.0 - sin(now * 3.8) * 0.02)
-				SpriteAtlas.draw_sheet_frame_ex(self, "boss_leviathan", draw_p, 124.0, bf, false, sin(now * 1.9) * 0.045, b_sc, mod)
+				SpriteAtlas.draw_entity_state(self, "boss_leviathan", bst, bt, draw_p, 124.0, false, sin(now * 1.9) * 0.045, b_sc, mod)
 			elif etype == "relay":
-				var rf := SpriteAtlas.pick_sheet_frame(eat, true, float(e["atk_anim"]), float(e["atk_dur"]), flash or stunned, 3.6, 8.5, 14.0)
-				if not SpriteAtlas.draw_sheet_frame_ex(self, "subboss_relay", draw_p, 96.0, rf, false, 0.0, Vector2.ONE, mod):
+				var rst := "hurt" if (flash or stunned) else ("attack" if float(e["atk_anim"]) > 0.0 else "move")
+				var rt := maxf(0.0, float(e["atk_dur"]) - float(e["atk_anim"])) if rst == "attack" else eat
+				if not SpriteAtlas.draw_entity_state(self, "subboss_relay", rst, rt, draw_p, 96.0, false, 0.0, Vector2.ONE, mod):
 					draw_circle(ep, 32.0, COL_TEAL_GLOW)
 					draw_arc(ep, 30.0, now * 2.0, now * 2.0 + PI * 1.5, 24, COL_TEAL, 3.5)
 					draw_circle(ep, 14.0 + sin(now * 5.0) * 1.8, COL_JET_IN)
 			else:
 				draw_p.y += sin(now * 3.0 + float(e["phase_t"])) * 4.5
-				var ef := SpriteAtlas.pick_sheet_frame(eat, bool(e["alerted"]), float(e["atk_anim"]), float(e["atk_dur"]), flash or stunned, 3.8, 10.0, 14.0)
-				SpriteAtlas.draw_sheet_frame_ex(self, "enemy_kraken_drone", draw_p, 64.0, ef, false, sin(now * 2.2 + float(e["phase_t"])) * 0.06, Vector2.ONE, mod)
+				var est := "hurt" if (flash or stunned) else ("attack" if float(e["atk_anim"]) > 0.0 else ("move" if bool(e["alerted"]) else "idle"))
+				var et := maxf(0.0, float(e["atk_dur"]) - float(e["atk_anim"])) if est == "attack" else eat
+				SpriteAtlas.draw_entity_state(self, "enemy_kraken_drone", est, et, draw_p, 64.0, false, sin(now * 2.2 + float(e["phase_t"])) * 0.06, Vector2.ONE, mod)
 			if etype != "boss":
 				var bw := 50.0 if etype == "relay" else 34.0
 				var ratio := clampf(float(e["hp"]) / float(e["max_hp"]), 0.0, 1.0)
@@ -712,11 +723,12 @@ class _WorldDraw extends Node2D:
 		var jlen := 34.0 if jetting else (20.0 if p_moving else 11.0)
 		SpriteAtlas.draw_thruster_flare(self, sub_p - fwd * 28.0, pa + PI, jlen, 7.2 if jetting else 5.0, now, COL_JET_OUT, COL_JET_IN, 0.0)
 		var hmod := COL_FLASH if float(p["hit_flash"]) > 0.0 else (COL_INVULN if float(p["invuln"]) > 0.0 else Color.WHITE)
-		var hf := SpriteAtlas.pick_sheet_frame(float(p["anim_t"]), p_moving, float(p["atk_anim"]), float(p["atk_dur"]), float(p["hit_flash"]) > 0.0 or jetting, 3.8, 10.0, 14.0)
+		var hst := "hurt" if float(p["hit_flash"]) > 0.0 else ("dash" if jetting else ("attack" if float(p["atk_anim"]) > 0.0 else ("move" if p_moving else "idle")))
+		var ht := maxf(0.0, float(p["atk_dur"]) - float(p["atk_anim"])) if hst == "attack" else float(p["anim_t"])
 		var h_sc := Vector2(1.10, 0.92) if jetting else Vector2(1.0 - prec * 0.012, 1.0 + prec * 0.009)
 		var b_flip := cos(pa) < 0.0
 		var b_rot := clampf(atan2(sin(pa), absf(cos(pa))), -0.45, 0.45) * (-1.0 if b_flip else 1.0)
-		SpriteAtlas.draw_sheet_frame_ex(self, "hero_bathysphere", sub_p, 60.0, hf, b_flip, b_rot, h_sc, hmod)
+		SpriteAtlas.draw_entity_state(self, "hero_bathysphere", hst, ht, sub_p, 60.0, b_flip, b_rot, h_sc, hmod)
 
 		# Live VFX layers: cavitation bubbles + harpoon/sonar/maw flashes!
 		for bb in game._bubbles:
@@ -726,6 +738,9 @@ class _WorldDraw extends Node2D:
 		for mf in game._muzzle_flashes:
 			var prog := clampf(float(mf["life"]) / float(mf["max"]), 0.0, 1.0)
 			SpriteAtlas.draw_muzzle_plume(self, Vector2(float(mf["x"]), float(mf["y"])), float(mf["a"]), prog, float(mf["s"]), mf["outer"], mf["mid"], mf["core"], str(mf["style"]))
+		for exv in game._explosions:
+			var eprog := 1.0 - clampf(float(exv["life"]) / float(exv["max"]), 0.0, 1.0)
+			SpriteAtlas.draw_vfx_anim(self, str(exv.get("vfx", "vfx_explosion")), Vector2(float(exv["x"]), float(exv["y"])), float(exv["size"]), eprog, float(exv["rot"]))
 
 		for b in game._bullets:
 			var bp := Vector2(float(b["x"]), float(b["y"]))

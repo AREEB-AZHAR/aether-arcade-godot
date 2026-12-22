@@ -76,6 +76,7 @@ const RELIC_POOL: Array[Dictionary] = [
 var _bg_canvas: _BgDraw
 var _world_node: Node2D
 var _world_draw: _WorldDraw
+var _hd_draw: _HDDraw
 var _hud_layer: CanvasLayer
 var _overlay_draw: _OverlayDraw
 var _modal_root: ColorRect
@@ -123,6 +124,9 @@ func _setup_layers() -> void:
 	_world_draw = _WorldDraw.new(self)
 	_world_draw.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_world_node.add_child(_world_draw)
+	_hd_draw = _HDDraw.new(self)
+	_hd_draw.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	_world_node.add_child(_hd_draw)
 
 	_hud_layer = CanvasLayer.new()
 	_hud_layer.layer = 10
@@ -391,7 +395,7 @@ func _damage_player(dmg: float) -> void:
 		_player["step_timer"] = 0.0; _player["atk_anim"] = 0.0; _player["slash_buffer"] = 0.0
 		_hitstop_timer = 0.0
 		_update_hud()
-		_bg_canvas.queue_redraw(); _world_draw.queue_redraw(); _overlay_draw.queue_redraw()
+		_bg_canvas.queue_redraw(); _world_draw.queue_redraw(); _hd_draw.queue_redraw(); _overlay_draw.queue_redraw()
 		var score_wave := maxi(1, maxi(_best_wave_cleared, _wave))
 		victory_triggered.emit(score_wave, "Wave %d • Lv.%d • %d Kills • %d Parries" % [score_wave, _level, _kills, _parries])
 
@@ -488,6 +492,7 @@ func _process(_delta: float) -> void:
 		_run_elapsed += wall_dt
 	_bg_canvas.queue_redraw()
 	_world_draw.queue_redraw()
+	_hd_draw.queue_redraw()
 	_overlay_draw.queue_redraw()
 
 func _physics_process(raw_dt: float) -> void:
@@ -826,7 +831,7 @@ class _WorldDraw extends Node2D:
 			draw_line(p1, p2, Color(col.r, col.g, col.b, 0.55 * a), float(st["w"]) * a)
 			draw_line(p1, p2, Color(1.0, 1.0, 1.0, 0.95 * a), 3.0 * a)
 
-		# Y-Sorted Draw List (Player + Enemies)
+		# Y-Sorted Draw List (Player + Enemies; Felo pixel art stays NEAREST on _world_draw, Shogun draws HD on _hd_draw)
 		var draw_list: Array = []
 		var p: Dictionary = game._player
 		var py_draw := lerpf(float(p["prev_y"]), float(p["y"]), alpha)
@@ -838,7 +843,7 @@ class _WorldDraw extends Node2D:
 		for item in draw_list:
 			if item["kind"] == "player":
 				_draw_player(item["d"], alpha, now)
-			else:
+			elif str(item["d"]["type"]) != "shogun":
 				_draw_enemy(item["d"], bounds, now)
 
 		# Energy slash waves
@@ -846,20 +851,16 @@ class _WorldDraw extends Node2D:
 			var pos := Vector2(float(wp["x"]), float(wp["y"]) - 28.0)
 			var dir_s := 1.0 if float(wp["vx"]) >= 0.0 else -1.0
 			var fr := bool(wp["friendly"])
-			draw_set_transform(pos, 0.0, Vector2(dir_s, 1.0))
-			draw_arc(Vector2.ZERO, 18.0, -1.1, 1.1, 12, Color("#38bdf8") if fr else Color("#ec4899"), 6.5)
-			draw_arc(Vector2.ZERO, 18.0, -1.0, 1.0, 10, Color.WHITE, 2.5)
-			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+			if not SpriteAtlas.draw_slash_arc_vfx(self, pos, 54.0, 0.35 + fposmod(now * 2.5, 0.35), 0.0 if dir_s >= 0.0 else PI, Color("#38bdf8") if fr else Color.WHITE):
+				draw_set_transform(pos, 0.0, Vector2(dir_s, 1.0))
+				draw_arc(Vector2.ZERO, 18.0, -1.1, 1.1, 12, Color("#38bdf8") if fr else Color("#ec4899"), 6.5)
+				draw_arc(Vector2.ZERO, 18.0, -1.0, 1.0, 10, Color.WHITE, 2.5)
+				draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 		# Drifting sakura petals
 		for pt in game._petals:
 			var s := float(pt["s"])
 			draw_rect(Rect2(float(pt["x"]), float(pt["y"]), s, s * 0.7), Color(0.98, 0.65, 0.82, 0.56))
-
-		# Separate live katana impact burst flares
-		for fa in game._flash_arcs:
-			var fp := clampf(float(fa["life"]) / float(fa["max"]), 0.0, 1.0)
-			SpriteAtlas.draw_muzzle_plume(self, Vector2(float(fa["x"]), float(fa["y"])), float(fa["a"]), fp, float(fa["s"]), fa["outer"], fa["mid"], Color.WHITE, "solar")
 
 		game._fx.render(self, bounds)
 
@@ -868,9 +869,7 @@ class _WorldDraw extends Node2D:
 		SpriteRenderer.draw_drop_shadow(self, ppos.x, ppos.y + 4.0, 26.0, 10.0)
 		var pat := float(p["anim_t"])
 		var moving := absf(float(p["vx"])) > 28.0 or absf(float(p["vy"])) > 22.0
-		var hurt_dash := float(p["hit_flash"]) > 0.0 or float(p["step_timer"]) > 0.0
 		var atk_t := float(p["atk_anim"])
-		var frame := SpriteAtlas.pick_sheet_frame(pat, moving, atk_t, float(p["atk_dur"]), hurt_dash, 3.8, 10.5, 14.0)
 		var face := float(p["facing"])
 		var lunge := float(p["lunge"])
 		var sc_xy := Vector2.ONE
@@ -893,14 +892,16 @@ class _WorldDraw extends Node2D:
 			draw_arc(ppos + Vector2(0.0, -34.0), 48.0, 0.0, TAU, 32, Color("#fde047"), 3.8)
 			draw_circle(ppos + Vector2(0.0, -34.0), 46.0, Color(0.98, 0.88, 0.28, 0.14))
 		var hmod := Color(2.0, 2.0, 2.0, 1.0) if float(p["hit_flash"]) > 0.0 else (Color(1, 1, 1, 0.58) if float(p["invuln"]) > 0.0 else Color.WHITE)
-		SpriteAtlas.draw_sheet_frame_ex(self, "hero_ronin", ppos + Vector2(face * lunge, 6.0 - bob_y), 96.0, frame, face < 0.0, 0.0, sc_xy, hmod, true)
+		var atk_st := "attack3" if game._combo_step == 0 else ("attack" if game._combo_step == 1 else "attack2")
+		var hst := "hurt" if float(p["hit_flash"]) > 0.0 else ("dash" if float(p["step_timer"]) > 0.0 else (atk_st if atk_t > 0.0 else ("move" if moving else "idle")))
+		var ht := maxf(0.0, float(p["atk_dur"]) - atk_t) if atk_t > 0.0 else pat
+		SpriteAtlas.draw_entity_state(self, "hero_ronin", hst, ht, ppos + Vector2(face * lunge, 6.0 - bob_y), 96.0, face < 0.0, 0.0, sc_xy, hmod, true)
 
 	func _draw_enemy(e: Dictionary, bounds: Rect2, _now: float) -> void:
 		var ep := Vector2(float(e["x"]), float(e["y"]))
 		if not bounds.has_point(ep):
 			return
-		var is_boss := str(e["type"]) == "shogun"
-		SpriteRenderer.draw_drop_shadow(self, ep.x, ep.y + 4.0, 44.0 if is_boss else 24.0, 14.0 if is_boss else 9.0)
+		SpriteRenderer.draw_drop_shadow(self, ep.x, ep.y + 4.0, 24.0, 9.0)
 		if str(e["state"]) == "WINDUP":
 			var prog := clampf(1.0 - float(e["timer"]) / float(e["windup_max"]), 0.0, 1.0)
 			SpriteRenderer.draw_telegraph_ring(self, ep.x, ep.y - 32.0, float(e["r"]) + 24.0, prog, Color("#ef4444"))
@@ -909,8 +910,7 @@ class _WorldDraw extends Node2D:
 		var moving := str(e["state"]) == "APPROACH"
 		var hurt_stun := float(e["hit_flash"]) > 0.0 or float(e["stun"]) > 0.0
 		var atk_t := float(e["atk_anim"])
-		var move_fps := 8.5 if is_boss else 9.5
-		var frame := SpriteAtlas.pick_sheet_frame(eat, moving, atk_t, float(e["atk_dur"]), hurt_stun, 3.6, move_fps, 14.0)
+		var move_fps := 9.5
 		var face := float(e["facing"])
 		var lunge := float(e["lunge"])
 		var sc_xy := Vector2.ONE
@@ -922,20 +922,75 @@ class _WorldDraw extends Node2D:
 			sc_xy = Vector2(1.0 + 0.07 * ap, 1.0 - 0.05 * ap)
 		elif moving:
 			var sb := absf(sin(eat * move_fps))
-			bob_y = sb * (2.2 if is_boss else 2.6)
+			bob_y = sb * 2.6
 			sc_xy = Vector2(1.0 - sb * 0.02, 1.0 + sb * 0.025)
 		else:
 			var br := sin(eat * 3.6)
 			sc_xy = Vector2(1.0 - br * 0.012, 1.0 + br * 0.016)
 		var mod := Color(2.0, 2.0, 2.0, 1.0) if float(e["hit_flash"]) > 0.0 else (Color("#fde047") if float(e["stun"]) > 0.0 else Color.WHITE)
-		var skey := "boss_shogun" if is_boss else "enemy_samurai"
-		var th := 138.0 if is_boss else 88.0
-		SpriteAtlas.draw_sheet_frame_ex(self, skey, ep + Vector2(face * lunge, 6.0 - bob_y), th, frame, face < 0.0, 0.0, sc_xy, mod, true)
-		var bw := 88.0 if is_boss else 44.0
+		var est := "hurt" if hurt_stun else ("attack" if atk_t > 0.0 else ("move" if moving else "idle"))
+		var et := maxf(0.0, float(e["atk_dur"]) - atk_t) if atk_t > 0.0 else eat
+		SpriteAtlas.draw_entity_state(self, "enemy_samurai", est, et, ep + Vector2(face * lunge, 6.0 - bob_y), 88.0, face < 0.0, 0.0, sc_xy, mod, true)
+		var bw := 44.0
 		var ratio := clampf(float(e["hp"]) / float(e["max_hp"]), 0.0, 1.0)
-		var bar_y := ep.y - th - 6.0
+		var bar_y := ep.y - 94.0
 		draw_rect(Rect2(ep.x - bw * 0.5, bar_y, bw, 4.5), Color(0.06, 0.09, 0.16, 0.85))
-		draw_rect(Rect2(ep.x - bw * 0.5, bar_y, bw * ratio, 4.5), Color("#ec4899") if is_boss else Color("#f43f5e"))
+		draw_rect(Rect2(ep.x - bw * 0.5, bar_y, bw * ratio, 4.5), Color("#f43f5e"))
+
+class _HDDraw extends Node2D:
+	## HD painted layer (TEXTURE_FILTER_LINEAR_WITH_MIPMAPS) for AI Studio boss_shogun & animated VFX sheets
+	var game
+	func _init(g) -> void:
+		game = g
+	func _draw() -> void:
+		var vs: Vector2 = game.get_viewport().get_visible_rect().size
+		var alpha := Engine.get_physics_interpolation_fraction()
+		var bounds: Rect2 = game._cam.get_visible_bounds(vs, 160.0, alpha)
+		for e in game._enemies:
+			if str(e["type"]) != "shogun":
+				continue
+			var ep := Vector2(float(e["x"]), float(e["y"]))
+			if not bounds.has_point(ep):
+				continue
+			SpriteRenderer.draw_drop_shadow(self, ep.x, ep.y + 4.0, 44.0, 14.0)
+			if str(e["state"]) == "WINDUP":
+				var prog := clampf(1.0 - float(e["timer"]) / float(e["windup_max"]), 0.0, 1.0)
+				SpriteRenderer.draw_telegraph_ring(self, ep.x, ep.y - 32.0, float(e["r"]) + 24.0, prog, Color("#ef4444"))
+				draw_circle(ep + Vector2(0.0, -float(e["r"]) - 28.0), 6.0 + prog * 5.0, Color("#fde047"))
+			var eat := float(e["anim_t"])
+			var moving := str(e["state"]) == "APPROACH"
+			var hurt_stun := float(e["hit_flash"]) > 0.0 or float(e["stun"]) > 0.0
+			var atk_t := float(e["atk_anim"])
+			var face := float(e["facing"])
+			var lunge := float(e["lunge"])
+			var sc_xy := Vector2.ONE
+			var bob_y := 0.0
+			if hurt_stun:
+				sc_xy = Vector2(1.05, 0.94)
+			elif atk_t > 0.0:
+				var ap := clampf(atk_t / maxf(0.01, float(e["atk_dur"])), 0.0, 1.0)
+				sc_xy = Vector2(1.0 + 0.07 * ap, 1.0 - 0.05 * ap)
+			elif moving:
+				var sb := absf(sin(eat * 8.5))
+				bob_y = sb * 2.2
+				sc_xy = Vector2(1.0 - sb * 0.02, 1.0 + sb * 0.025)
+			else:
+				var br := sin(eat * 3.6)
+				sc_xy = Vector2(1.0 - br * 0.012, 1.0 + br * 0.016)
+			var mod := Color(2.0, 2.0, 2.0, 1.0) if float(e["hit_flash"]) > 0.0 else (Color("#fde047") if float(e["stun"]) > 0.0 else Color.WHITE)
+			var bst := "hurt" if hurt_stun else ("attack" if atk_t > 0.0 else ("move" if moving else "idle"))
+			var bt := maxf(0.0, float(e["atk_dur"]) - atk_t) if atk_t > 0.0 else eat
+			SpriteAtlas.draw_entity_state(self, "boss_shogun", bst, bt, ep + Vector2(face * lunge, 6.0 - bob_y), 138.0, face < 0.0, 0.0, sc_xy, mod, true)
+			var ratio := clampf(float(e["hp"]) / float(e["max_hp"]), 0.0, 1.0)
+			var bar_y := ep.y - 144.0
+			draw_rect(Rect2(ep.x - 44.0, bar_y, 88.0, 4.5), Color(0.06, 0.09, 0.16, 0.85))
+			draw_rect(Rect2(ep.x - 44.0, bar_y, 88.0 * ratio, 4.5), Color("#ec4899"))
+		# Separate live HD katana slash arcs (auto-uses vfx_slash_arc when packed!)
+		for fa in game._flash_arcs:
+			var fp := clampf(float(fa["life"]) / float(fa["max"]), 0.0, 1.0)
+			var pos := Vector2(float(fa["x"]), float(fa["y"]))
+			if not SpriteAtlas.draw_slash_arc_vfx(self, pos, 92.0 * float(fa["s"]), 1.0 - fp, float(fa["a"]), Color.WHITE):
+				SpriteAtlas.draw_muzzle_plume(self, pos, float(fa["a"]), fp, float(fa["s"]), fa["outer"], fa["mid"], Color.WHITE, "solar")
 
 class _OverlayDraw extends Control:
 	var game

@@ -24,6 +24,7 @@ var _pulse := CombatJuice.ScreenPulse.new()
 var _player: Dictionary = {}
 var _enemies: Array[Dictionary] = []
 var _muzzle_flashes: Array[Dictionary] = []
+var _explosions: Array[Dictionary] = []
 var _shell_sparks: Array[Dictionary] = []
 var _bullets: Array[Dictionary] = []
 var _magma_bolts: Array[Dictionary] = []
@@ -80,7 +81,7 @@ func _setup_layers() -> void:
 	_world_node = Node2D.new()
 	add_child(_world_node)
 	_world_draw = _WorldDraw.new(self)
-	_world_draw.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_world_draw.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	_world_node.add_child(_world_draw)
 
 	_hud_layer = CanvasLayer.new()
@@ -91,7 +92,7 @@ func _setup_layers() -> void:
 	AetherTheme.fill_parent(_overlay_draw)
 
 func _seed_world() -> void:
-	_bullets.clear(); _magma_bolts.clear(); _enemies.clear(); _muzzle_flashes.clear(); _shell_sparks.clear()
+	_bullets.clear(); _magma_bolts.clear(); _enemies.clear(); _muzzle_flashes.clear(); _explosions.clear(); _shell_sparks.clear()
 	_fx.clear(); _orbs.clear(); _combo.reset(); _pulse.clear()
 	_over = false; _victory_slow_mo = false
 	_slow_mo_timer = 0.0; _hitstop_timer = 0.0
@@ -380,6 +381,12 @@ func _step(dt: float) -> void:
 			sp["vy"] = float(sp["vy"]) + 520.0 * dt
 			sp["a"] = float(sp["a"]) + float(sp["spin"]) * dt
 		sp_i -= 1
+	var ex_i := _explosions.size() - 1
+	while ex_i >= 0:
+		_explosions[ex_i]["life"] = float(_explosions[ex_i]["life"]) - dt
+		if float(_explosions[ex_i]["life"]) <= 0.0:
+			_explosions.remove_at(ex_i)
+		ex_i -= 1
 
 	_update_bullets(dt, tight)
 	_update_magma_bolts(dt)
@@ -521,6 +528,7 @@ func _damage_enemy(e: Dictionary, dmg: float) -> void:
 		var ex := float(e["x"]); var ey := float(e["y"]); var etype := str(e["type"])
 		_enemies.erase(e); _combo.register_kill()
 		_cam.add_shake(16.0 if etype == "boss" else (10.0 if etype == "crucible" else 5.0))
+		_explosions.append({"x": ex, "y": ey, "size": 220.0 if etype == "boss" else (138.0 if etype == "crucible" else 92.0), "life": 0.44 if etype == "boss" else 0.30, "max": 0.44 if etype == "boss" else 0.30, "rot": randf() * TAU})
 		_fx.spawn_burst(ex, ey, Color("#f97316"), 28 if etype == "boss" else 16, 240.0)
 		_orbs.spawn(ex, ey, "hp", 16 if etype == "crucible" else 9)
 		if etype == "crucible":
@@ -673,24 +681,27 @@ class _WorldDraw extends Node2D:
 			if etype == "boss":
 				if not game._boss_exposed:
 					draw_arc(draw_p, 88.0, now * 1.4, now * 1.4 + TAU, 36, COL_SHIELD, 3.5)
-				var bf := SpriteAtlas.pick_sheet_frame(eat, true, float(e["atk_anim"]), float(e["atk_dur"]), flash or stunned, 3.5, 8.2, 14.0)
+				var bst := "hurt" if (flash or stunned) else ("attack" if float(e["atk_anim"]) > 0.0 else "move")
+				var bt := maxf(0.0, float(e["atk_dur"]) - float(e["atk_anim"])) if bst == "attack" else eat
 				# boss_colossus faces LEFT naturally -> flip horizontally when player is to its right
 				var flip_boss := ep.x < ppos.x
 				var bob_b := absf(sin(eat * 8.2)) * 3.0
 				var b_sc := Vector2(1.0 + sin(eat * 3.6) * 0.015 - rec * 0.008, 1.0 - sin(eat * 3.6) * 0.012 + rec * 0.006)
-				SpriteAtlas.draw_sheet_frame_ex(self, "boss_colossus", draw_p + Vector2(0.0, -bob_b), 160.0, bf, flip_boss, 0.0, b_sc, mod)
+				SpriteAtlas.draw_entity_state(self, "boss_colossus", bst, bt, draw_p + Vector2(0.0, -bob_b), 160.0, flip_boss, 0.0, b_sc, mod)
 			elif etype == "crucible":
-				var cf := SpriteAtlas.pick_sheet_frame(eat, true, float(e["atk_anim"]), float(e["atk_dur"]), flash or stunned, 3.6, 8.5, 14.0)
-				if not SpriteAtlas.draw_sheet_frame_ex(self, "subboss_crucible", draw_p, 96.0, cf, false, 0.0, Vector2.ONE, mod):
+				var cst := "hurt" if (flash or stunned) else ("attack" if float(e["atk_anim"]) > 0.0 else "idle")
+				var ct := maxf(0.0, float(e["atk_dur"]) - float(e["atk_anim"])) if cst == "attack" else eat
+				if not SpriteAtlas.draw_entity_state(self, "subboss_crucible", cst, ct, draw_p, 96.0, false, 0.0, Vector2.ONE, mod):
 					draw_circle(ep, 34.0, COL_ORANGE_GLOW)
 					draw_arc(ep, 32.0, -now * 2.0, -now * 2.0 + PI * 1.5, 24, COL_ORANGE, 3.5)
 					draw_circle(ep, 16.0 + sin(now * 6.0) * 1.6, COL_STUN)
 			else:
-				var ef := SpriteAtlas.pick_sheet_frame(eat, bool(e["alerted"]), float(e["atk_anim"]), float(e["atk_dur"]), flash or stunned, 3.8, 11.0, 14.0)
+				var est := "hurt" if (flash or stunned) else ("attack" if float(e["atk_anim"]) > 0.0 else ("move" if bool(e["alerted"]) else "idle"))
+				var et := maxf(0.0, float(e["atk_dur"]) - float(e["atk_anim"])) if est == "attack" else eat
 				var s_bob := absf(sin(eat * 11.0)) * 2.0 if bool(e["alerted"]) else 0.0
 				# enemy_forge_spider faces UP (-PI/2) natively -> rotate by ea + PI/2 so mandibles face the player!
 				var spider_rot := ea + PI * 0.5 + (sin(eat * 11.0) * 0.06 if bool(e["alerted"]) else 0.0)
-				SpriteAtlas.draw_sheet_frame_ex(self, "enemy_forge_spider", draw_p + Vector2(0.0, -s_bob), 64.0, ef, false, spider_rot, Vector2.ONE, mod)
+				SpriteAtlas.draw_entity_state(self, "enemy_forge_spider", est, et, draw_p + Vector2(0.0, -s_bob), 64.0, false, spider_rot, Vector2.ONE, mod)
 			if etype != "boss":
 				var bw := 52.0 if etype == "crucible" else 34.0
 				var ratio := clampf(float(e["hp"]) / float(e["max_hp"]), 0.0, 1.0)
@@ -711,9 +722,10 @@ class _WorldDraw extends Node2D:
 			SpriteAtlas.draw_thruster_flare(self, mech_p + Vector2(jdir * 26.0, -10.0), PI if not flip_mech else 0.0, 32.0, 7.5, now, COL_ORANGE, COL_JET_IN, 0.0)
 			SpriteAtlas.draw_thruster_flare(self, mech_p + Vector2(jdir * 26.0, 6.0), PI if not flip_mech else 0.0, 28.0, 6.5, now, COL_ORANGE, COL_JET_IN, 1.8)
 		var hmod := COL_FLASH if float(p["hit_flash"]) > 0.0 else (COL_INVULN if float(p["invuln"]) > 0.0 else Color.WHITE)
-		var hf := SpriteAtlas.pick_sheet_frame(pat, moving, float(p["atk_anim"]), float(p["atk_dur"]), float(p["hit_flash"]) > 0.0 or charging, 3.8, 10.0, 14.0)
+		var hst := "hurt" if float(p["hit_flash"]) > 0.0 else ("dash" if charging else ("attack" if float(p["atk_anim"]) > 0.0 else ("move" if moving else "idle")))
+		var ht := maxf(0.0, float(p["atk_dur"]) - float(p["atk_anim"])) if hst == "attack" else pat
 		var h_sc := Vector2(1.10, 0.92) if charging else Vector2(1.0 - prec * 0.011, 1.0 + prec * 0.008)
-		SpriteAtlas.draw_sheet_frame_ex(self, "hero_mech", mech_p + Vector2(0.0, -m_bob), 76.0, hf, flip_mech, 0.0, h_sc, hmod)
+		SpriteAtlas.draw_entity_state(self, "hero_mech", hst, ht, mech_p + Vector2(0.0, -m_bob), 76.0, flip_mech, 0.0, h_sc, hmod)
 
 		# Separate live VFX layers: spinning shell casings + multi-stage fire plumes!
 		for sp in game._shell_sparks:
@@ -721,6 +733,9 @@ class _WorldDraw extends Node2D:
 		for mf in game._muzzle_flashes:
 			var prog := clampf(float(mf["life"]) / float(mf["max"]), 0.0, 1.0)
 			SpriteAtlas.draw_muzzle_plume(self, Vector2(float(mf["x"]), float(mf["y"])), float(mf["a"]), prog, float(mf["s"]), mf["outer"], mf["mid"], mf["core"], str(mf["style"]))
+		for exv in game._explosions:
+			var eprog := 1.0 - clampf(float(exv["life"]) / float(exv["max"]), 0.0, 1.0)
+			SpriteAtlas.draw_explosion_vfx(self, Vector2(float(exv["x"]), float(exv["y"])), float(exv["size"]), eprog, float(exv["rot"]))
 
 		for b in game._bullets:
 			var bp := Vector2(float(b["x"]), float(b["y"]))

@@ -131,6 +131,7 @@ func _mount_realm(auto_start_realm: bool = false) -> void:
 	if packed == null:
 		return
 	_realm_node = packed.instantiate()
+	SpriteAtlas.load_realm_sheets(game_id)
 	var is_last_gauntlet := _gauntlet_idx >= GameRegistry.GAUNTLET_ORDER.size() - 1
 	if gauntlet_mode and not is_last_gauntlet:
 		_realm_node.set("gauntlet_mode", true)
@@ -315,6 +316,9 @@ func _process(delta: float) -> void:
 		_fps_label.add_theme_color_override("font_color", col)
 		_fps_accum = 0.0
 		_fps_frames = 0
+
+func _exit_tree() -> void:
+	SpriteAtlas.unload_all_state_sheets()
 
 func _input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:

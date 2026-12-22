@@ -93,7 +93,7 @@ func _setup_layers() -> void:
 	_world_node = Node2D.new()
 	add_child(_world_node)
 	_world_draw = _WorldDraw.new(self)
-	_world_draw.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_world_draw.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	_world_node.add_child(_world_draw)
 
 	_hud_layer = CanvasLayer.new()
@@ -632,11 +632,11 @@ class _WorldDraw extends Node2D:
 			var ph := float(e["phase_t"])
 			var mod := COL_FLASH if flash else (COL_CHARGER if etype == "charger" else Color.WHITE)
 			if is_boss:
-				var bf := SpriteAtlas.pick_sheet_frame(eat, true, 0.0, 0.24, flash, 3.6, 9.0, 14.0)
+				var bst := "hurt" if flash else "move"
 				var b_bob := sin(eat * 3.2 + ph) * 4.5
 				var b_sc := Vector2(1.0 + sin(eat * 3.2) * 0.02, 1.0 - sin(eat * 3.2) * 0.018)
 				# boss_eclipse_warden faces LEFT naturally -> flip horizontally when player is to its right
-				SpriteAtlas.draw_sheet_frame_ex(self, "boss_eclipse_warden", ep + Vector2(0.0, b_bob), 168.0, bf, ep.x < ppos.x, 0.0, b_sc, mod)
+				SpriteAtlas.draw_entity_state(self, "boss_eclipse_warden", bst, eat, ep + Vector2(0.0, b_bob), 168.0, ep.x < ppos.x, 0.0, b_sc, mod)
 				var ratio := clampf(float(e["hp"]) / float(e["max_hp"]), 0.0, 1.0)
 				draw_rect(Rect2(ep.x - 56, ep.y - 78, 112, 6), COL_HP_BG)
 				draw_rect(Rect2(ep.x - 56, ep.y - 78, 112 * ratio, 6), COL_GOLD)
@@ -645,9 +645,9 @@ class _WorldDraw extends Node2D:
 				var e_bob := sin(eat * (5.8 if is_charger else 4.6) + ph) * 3.5
 				if is_charger:
 					draw_arc(ep + Vector2(0.0, e_bob), 24.0, now * 3.0 + ph, now * 3.0 + ph + PI * 1.3, 14, COL_CHARGER_RING, 2.2)
-				var ef := SpriteAtlas.pick_sheet_frame(eat, true, 0.0, 0.20, flash, 3.8, 11.0 if is_charger else 10.0, 14.0)
+				var est := "hurt" if flash else "move"
 				var e_sc := Vector2(1.0 + sin(eat * 5.0 + ph) * 0.03, 1.0 - sin(eat * 5.0 + ph) * 0.03)
-				SpriteAtlas.draw_sheet_frame_ex(self, "enemy_void_wraith", ep + Vector2(0.0, e_bob), 56.0, ef, ep.x > ppos.x, 0.0, e_sc, mod)
+				SpriteAtlas.draw_entity_state(self, "enemy_void_wraith", est, eat, ep + Vector2(0.0, e_bob), 56.0, ep.x > ppos.x, 0.0, e_sc, mod)
 
 		# Player + Orbital Solar Blades (zero per-frame array allocation!)
 		draw_arc(ppos, 86.0, 0.0, TAU, 36, COL_ARC_RING, 1.5)
@@ -662,10 +662,11 @@ class _WorldDraw extends Node2D:
 		var moving := absf(float(p["vx"])) > 24.0 or absf(float(p["vy"])) > 24.0
 		var dashing := float(p["dash_timer"]) > 0.0
 		var pat := float(p["anim_t"])
-		var hf := SpriteAtlas.pick_sheet_frame(pat, moving, float(p["atk_anim"]), float(p["atk_dur"]), float(p["hit_flash"]) > 0.0 or dashing, 3.8, 10.0, 14.0)
+		var hst := "hurt" if float(p["hit_flash"]) > 0.0 else ("dash" if dashing else ("attack" if float(p["atk_anim"]) > 0.0 else ("move" if moving else "idle")))
+		var ht := maxf(0.0, float(p["atk_dur"]) - float(p["atk_anim"])) if hst == "attack" else pat
 		var p_bob := (absf(sin(pat * 10.0)) * 2.8) if (moving and not dashing) else sin(pat * 3.8) * 1.4
 		var h_sc := Vector2(1.10, 0.92) if dashing else (Vector2(1.0 + 0.05 * clampf(float(p["atk_anim"]) / 0.24, 0.0, 1.0), 1.0 - 0.04 * clampf(float(p["atk_anim"]) / 0.24, 0.0, 1.0)) if float(p["atk_anim"]) > 0.0 else Vector2.ONE)
-		SpriteAtlas.draw_sheet_frame_ex(self, "hero_paladin", ppos + Vector2(0.0, -p_bob), 66.0, hf, float(p["facing"]) < 0.0, 0.0, h_sc, hmod)
+		SpriteAtlas.draw_entity_state(self, "hero_paladin", hst, ht, ppos + Vector2(0.0, -p_bob), 66.0, float(p["facing"]) < 0.0, 0.0, h_sc, hmod)
 
 		# Separate live solar-burst & plasma discharge flare VFX
 		for sf in game._solar_flares:

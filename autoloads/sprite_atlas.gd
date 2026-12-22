@@ -74,6 +74,23 @@ const SHEET_KEYS: Array[String] = [
 ]
 var sheet_textures: Dictionary = {}
 
+# Per-state high-res manifest & lazy per-realm cache (auto-falls back to *_sheet.png)
+const STATE_MANIFEST_PATH: String = "res://assets/sprites/state_manifest.json"
+const _STATE_FALLBACK_ORDER := {
+	"attack2": ["attack", "idle"],
+	"attack3": ["attack2", "attack", "idle"],
+	"dash": ["move", "idle"],
+	"hurt": ["idle"],
+	"move": ["idle"],
+	"attack": ["idle"],
+	"idle": [],
+	"death": [],
+}
+var state_manifest: Dictionary = {"entities": {}, "vfx": {}}
+var _realm_tex_cache: Dictionary = {} # entity_key -> { state -> Texture2D }
+var _vfx_tex_cache: Dictionary = {}   # vfx_key -> Texture2D
+var _active_state_realm: String = ""
+
 # Pre-allocated scratch buffers for zero-allocation live VFX rendering inside _draw()
 var _vfx_flame := PackedVector2Array([
 	Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO,
@@ -95,6 +112,8 @@ func _ready() -> void:
 	_load_and_bake_enemies()
 	_load_world_art()
 	_load_character_sheets()
+	_load_state_manifest()
+	_load_vfx_sheets()
 
 func _load_character_sheets() -> void:
 	for key in SHEET_KEYS:
@@ -104,6 +123,229 @@ func _load_character_sheets() -> void:
 
 func get_sheet_tex(sheet_key: String) -> Texture2D:
 	return sheet_textures.get(sheet_key, null) as Texture2D
+
+func _load_state_manifest() -> void:
+	if not FileAccess.file_exists(STATE_MANIFEST_PATH):
+		return
+	var f := FileAccess.open(STATE_MANIFEST_PATH, FileAccess.READ)
+	if f == null:
+		return
+	var parsed: Variant = JSON.parse_string(f.get_as_text())
+	if typeof(parsed) == TYPE_DICTIONARY:
+		state_manifest = parsed
+		if not state_manifest.has("entities"):
+			state_manifest["entities"] = {}
+		if not state_manifest.has("vfx"):
+			state_manifest["vfx"] = {}
+
+func reload_state_manifest() -> void:
+	_load_state_manifest()
+	_load_vfx_sheets()
+	if not _active_state_realm.is_empty():
+		var rid := _active_state_realm
+		_active_state_realm = ""
+		load_realm_sheets(rid)
+
+func _load_vfx_sheets() -> void:
+	_vfx_tex_cache.clear()
+	var vfx_map: Dictionary = state_manifest.get("vfx", {})
+	for vk in vfx_map.keys():
+		var meta: Dictionary = vfx_map[vk]
+		var p := str(meta.get("path", ""))
+		if not p.is_empty() and ResourceLoader.exists(p):
+			var tex := load(p) as Texture2D
+			if tex != null:
+				_vfx_tex_cache[str(vk)] = tex
+
+func load_realm_sheets(realm_id: String) -> void:
+	if _active_state_realm == realm_id:
+		return
+	_realm_tex_cache.clear()
+	_active_state_realm = realm_id
+	var ents: Dictionary = state_manifest.get("entities", {})
+	for ek in ents.keys():
+		var emeta: Dictionary = ents[ek]
+		if str(emeta.get("realm", "")) != realm_id:
+			continue
+		var states: Dictionary = emeta.get("states", {})
+		var s_cache: Dictionary = {}
+		for sk in states.keys():
+			var sm: Dictionary = states[sk]
+			var sp := str(sm.get("path", ""))
+			if not sp.is_empty() and ResourceLoader.exists(sp):
+				var tex := load(sp) as Texture2D
+				if tex != null:
+					s_cache[str(sk)] = tex
+		if not s_cache.is_empty():
+			_realm_tex_cache[str(ek)] = s_cache
+
+func unload_all_state_sheets() -> void:
+	_realm_tex_cache.clear()
+	_active_state_realm = ""
+
+func has_entity_state(entity_key: String, state: String) -> bool:
+	var ents: Dictionary = state_manifest.get("entities", {})
+	if not ents.has(entity_key):
+		return false
+	var states: Dictionary = (ents[entity_key] as Dictionary).get("states", {})
+	return states.has(state)
+
+func get_entity_state_meta(entity_key: String, state: String) -> Dictionary:
+	var ents: Dictionary = state_manifest.get("entities", {})
+	if not ents.has(entity_key):
+		return {}
+	var states: Dictionary = (ents[entity_key] as Dictionary).get("states", {})
+	return states.get(state, {}) as Dictionary
+
+func get_entity_filter(entity_key: String) -> String:
+	var ents: Dictionary = state_manifest.get("entities", {})
+	if ents.has(entity_key):
+		return str((ents[entity_key] as Dictionary).get("filter", "linear_mip"))
+	return "nearest" if entity_key in ["hero_ronin", "enemy_samurai"] else "linear_mip"
+
+func get_entity_state_duration(entity_key: String, state: String, fallback_dur: float = 0.5) -> float:
+	var m := get_entity_state_meta(entity_key, state)
+	if m.is_empty():
+		return fallback_dur
+	return maxf(0.08, float(m.get("frames", 6)) / maxf(1.0, float(m.get("fps", 12.0))))
+
+func has_vfx_sheet(vfx_key: String) -> bool:
+	return _vfx_tex_cache.has(vfx_key)
+
+func _resolve_state_entry(entity_key: String, state: String) -> Dictionary:
+	var ents: Dictionary = state_manifest.get("entities", {})
+	if not ents.has(entity_key):
+		return {}
+	var emeta: Dictionary = ents[entity_key]
+	var states: Dictionary = emeta.get("states", {})
+	var try_order: Array = [state]
+	var fbs: Array = _STATE_FALLBACK_ORDER.get(state, [])
+	for fb in fbs:
+		try_order.append(fb)
+	for st in try_order:
+		if not states.has(st):
+			continue
+		var s_cache: Dictionary = _realm_tex_cache.get(entity_key, {})
+		var tex: Texture2D = s_cache.get(st, null) as Texture2D
+		if tex == null:
+			var sp := str((states[st] as Dictionary).get("path", ""))
+			if not sp.is_empty() and ResourceLoader.exists(sp):
+				tex = load(sp) as Texture2D
+				if tex != null:
+					s_cache[st] = tex
+					_realm_tex_cache[entity_key] = s_cache
+		if tex != null:
+			var meta: Dictionary = states[st]
+			return {"tex": tex, "meta": meta, "state": st}
+	return {}
+
+func draw_entity_state(
+	ci: CanvasItem,
+	entity_key: String,
+	state: String,
+	state_t: float,
+	pos: Vector2,
+	target_h: float,
+	flip_x: bool = false,
+	rot: float = 0.0,
+	scale_xy: Vector2 = Vector2.ONE,
+	modulate: Color = Color.WHITE,
+	anchor_bottom: bool = false,
+	base_xf: Transform2D = Transform2D.IDENTITY,
+	hold_last: bool = false
+) -> bool:
+	var resolved := _resolve_state_entry(entity_key, state)
+	if not resolved.is_empty():
+		var tex: Texture2D = resolved["tex"] as Texture2D
+		var m: Dictionary = resolved["meta"]
+		var frames := maxi(1, int(m.get("frames", 1)))
+		var cols := maxi(1, int(m.get("cols", frames)))
+		var fw := float(m.get("fw", tex.get_width()))
+		var fh := float(m.get("fh", tex.get_height()))
+		var pad := float(m.get("pad", 0))
+		var fps := maxf(1.0, float(m.get("fps", 12.0)))
+		var is_loop := bool(m.get("loop", true)) and not hold_last
+		var raw_idx := int(floorf(maxf(0.0, state_t) * fps))
+		var f := posmod(raw_idx, frames) if is_loop else mini(raw_idx, frames - 1)
+		var c_col := f % cols
+		var c_row := f / cols
+		var full_w := fw + pad * 2.0
+		var full_h := fh + pad * 2.0
+		# Inset by 0.5px inside extruded bleed padding so linear+mipmaps never seam across cells
+		var inset := 0.5 if pad >= 1.0 else 0.0
+		var src := Rect2(float(c_col) * full_w + pad + inset, float(c_row) * full_h + pad + inset, fw - inset * 2.0, fh - inset * 2.0)
+		var dw := roundf(target_h * (fw / maxf(1.0, fh)))
+		var dh := roundf(target_h)
+		var top_y := -dh if anchor_bottom else -dh * 0.5
+		var sx := (-scale_xy.x) if flip_x else scale_xy.x
+		var draw_pos := Vector2(roundf(pos.x), roundf(pos.y)) if (is_zero_approx(rot) and base_xf == Transform2D.IDENTITY) else pos
+		var local_xf := Transform2D(rot, Vector2(sx, scale_xy.y), 0.0, draw_pos)
+		ci.draw_set_transform_matrix(base_xf * local_xf)
+		ci.draw_texture_rect_region(tex, Rect2(-dw * 0.5, top_y, dw, dh), src, modulate)
+		ci.draw_set_transform_matrix(base_xf)
+		return true
+
+	# Fallback to legacy 6x1 *_sheet.png for any unit/state not yet upgraded
+	if state == "death":
+		return false
+	var legacy_f := 0
+	match state:
+		"idle":
+			legacy_f = posmod(int(floorf(state_t * ANIM_FPS_IDLE)), 2)
+		"move":
+			legacy_f = 2 + posmod(int(floorf(state_t * ANIM_FPS_MOVE)), 2)
+		"attack", "attack2", "attack3":
+			legacy_f = _ATTACK_SEQ[mini(int(floorf(maxf(0.0, state_t) * ANIM_FPS_ATTACK)), _ATTACK_SEQ.size() - 1)]
+		"dash", "hurt":
+			legacy_f = 5
+	return draw_sheet_frame_ex(ci, entity_key, pos, target_h, legacy_f, flip_x, rot, scale_xy, modulate, anchor_bottom, base_xf)
+
+func draw_vfx_anim(
+	ci: CanvasItem,
+	vfx_key: String,
+	pos: Vector2,
+	target_h: float,
+	prog: float,
+	rot: float = 0.0,
+	flip_x: bool = false,
+	modulate: Color = Color.WHITE,
+	base_xf: Transform2D = Transform2D.IDENTITY,
+	origin_left: bool = false
+) -> bool:
+	var tex := _vfx_tex_cache.get(vfx_key, null) as Texture2D
+	if tex == null:
+		return false
+	var vfx_map: Dictionary = state_manifest.get("vfx", {})
+	var m: Dictionary = vfx_map.get(vfx_key, {})
+	if m.is_empty():
+		return false
+	var frames := maxi(1, int(m.get("frames", 1)))
+	var cols := maxi(1, int(m.get("cols", frames)))
+	var fw := float(m.get("fw", tex.get_width()))
+	var fh := float(m.get("fh", tex.get_height()))
+	var pad := float(m.get("pad", 0))
+	var f := clampi(int(floorf(clampf(prog, 0.0, 0.9999) * float(frames))), 0, frames - 1)
+	var c_col := f % cols
+	var c_row := f / cols
+	var full_w := fw + pad * 2.0
+	var full_h := fh + pad * 2.0
+	var inset := 0.5 if pad >= 1.0 else 0.0
+	var src := Rect2(float(c_col) * full_w + pad + inset, float(c_row) * full_h + pad + inset, fw - inset * 2.0, fh - inset * 2.0)
+	var dw := target_h * (fw / maxf(1.0, fh))
+	var dh := target_h
+	var left_x := -dw * 0.08 if origin_left else -dw * 0.5
+	var sx := -1.0 if flip_x else 1.0
+	var local_xf := Transform2D(rot, Vector2(sx, 1.0), 0.0, pos)
+	ci.draw_set_transform_matrix(base_xf * local_xf)
+	ci.draw_texture_rect_region(tex, Rect2(left_x, -dh * 0.5, dw, dh), src, modulate)
+	ci.draw_set_transform_matrix(base_xf)
+	return true
+
+func draw_explosion_vfx(ci: CanvasItem, pos: Vector2, target_size: float, prog: float, rot: float = 0.0, tint: Color = Color.WHITE, base_xf: Transform2D = Transform2D.IDENTITY) -> bool:
+	return draw_vfx_anim(ci, "vfx_explosion", pos, target_size, prog, rot, false, tint, base_xf, false)
+
+func draw_slash_arc_vfx(ci: CanvasItem, pos: Vector2, target_size: float, prog: float, rot: float = 0.0, tint: Color = Color.WHITE, base_xf: Transform2D = Transform2D.IDENTITY) -> bool:
+	return draw_vfx_anim(ci, "vfx_slash_arc", pos, target_size, prog, rot, false, tint, base_xf, false)
 
 func draw_sheet_frame(ci: CanvasItem, sheet_key: String, pos: Vector2, dest_size: Vector2, frame_idx: int = 0, flip_x: bool = false, modulate: Color = Color.WHITE) -> bool:
 	var tex := sheet_textures.get(sheet_key, null) as Texture2D
@@ -176,6 +418,23 @@ func draw_muzzle_plume(ci: CanvasItem, pos: Vector2, angle: float, prog: float, 
 	var p := clampf(prog, 0.0, 1.0)
 	if p <= 0.001:
 		return
+	var elapsed_frac := 1.0 - p
+	var vfx_key := ""
+	var origin_left := false
+	var vfx_h := 56.0 * vfx_scale
+	match style:
+		"solar":
+			vfx_key = "vfx_solar_nova"; vfx_h = 88.0 * vfx_scale
+		"harpoon":
+			vfx_key = "vfx_harpoon_splash"; vfx_h = 62.0 * vfx_scale; origin_left = true
+		"plasma":
+			vfx_key = "vfx_plasma_burst"; vfx_h = 64.0 * vfx_scale
+		_:
+			vfx_key = "vfx_muzzle_fire"; vfx_h = 62.0 * vfx_scale; origin_left = true
+	if has_vfx_sheet(vfx_key):
+		var tint := Color(1.0, 1.0, 1.0, clampf(0.45 + p * 0.75, 0.0, 1.0))
+		if draw_vfx_anim(ci, vfx_key, pos, vfx_h, elapsed_frac, angle, false, tint, base_xf, origin_left):
+			return
 	var ignite := 1.0 - p
 	var stretch := (0.65 + sin(minf(1.0, ignite * 2.2) * PI * 0.5) * 0.65) * (0.45 + 0.55 * p)
 	var flare_w := (0.55 + 0.70 * p) * vfx_scale
