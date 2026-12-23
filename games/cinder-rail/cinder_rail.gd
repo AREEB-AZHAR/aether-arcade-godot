@@ -828,25 +828,25 @@ class _WorldDraw extends Node2D:
 		var bounds: Rect2 = game._cam.get_visible_bounds(vs, 140.0, alpha)
 		var now: float = game._now_sec
 		# Foundry Rail-Yard Deck, Magma River Trenches, Rail Track & Anvil Platforms
-		draw_rect(Rect2(-HALF_W, -HALF_H, ARENA_W, ARENA_H), Color(0.11, 0.07, 0.08, 0.52))
-		var lava_p := 0.72 + sin(now * 3.8) * 0.18
-		draw_rect(Rect2(-HALF_W, -HALF_H, ARENA_W, 82.0), Color(0.95, 0.28, 0.05, 0.42 * lava_p))
-		draw_rect(Rect2(-HALF_W, HALF_H - 82.0, ARENA_W, 82.0), Color(0.95, 0.28, 0.05, 0.42 * lava_p))
-		draw_line(Vector2(-HALF_W, -458.0), Vector2(HALF_W, -458.0), Color("#fbbf24"), 3.5)
-		draw_line(Vector2(-HALF_W, 458.0), Vector2(HALF_W, 458.0), Color("#fbbf24"), 3.5)
-		# Central Steel Rail Track + Sleepers
-		draw_rect(Rect2(-HALF_W, -38.0, ARENA_W, 76.0), Color(0.16, 0.13, 0.14, 0.65))
+		draw_rect(Rect2(-HALF_W, -HALF_H, ARENA_W, ARENA_H), Color(0.06, 0.04, 0.05, 0.24))
+		var lava_p := 0.72 + sin(now * 3.8) * 0.16
+		draw_rect(Rect2(-HALF_W, -HALF_H, ARENA_W, 82.0), Color(0.92, 0.24, 0.04, 0.16 * lava_p))
+		draw_rect(Rect2(-HALF_W, HALF_H - 82.0, ARENA_W, 82.0), Color(0.92, 0.24, 0.04, 0.16 * lava_p))
+		draw_line(Vector2(-HALF_W, -458.0), Vector2(HALF_W, -458.0), Color(0.98, 0.56, 0.18, 0.36), 2.0)
+		draw_line(Vector2(-HALF_W, 458.0), Vector2(HALF_W, 458.0), Color(0.98, 0.56, 0.18, 0.36), 2.0)
+		# Central Steel Rail Track + Sleepers (subtle weathered iron)
+		draw_rect(Rect2(-HALF_W, -38.0, ARENA_W, 76.0), Color(0.09, 0.07, 0.08, 0.30))
 		var tx := -HALF_W + 24.0
 		while tx < HALF_W:
 			if tx >= bounds.position.x - 20.0 and tx <= bounds.end.x + 20.0:
-				draw_rect(Rect2(tx, -34.0, 10.0, 68.0), Color(0.28, 0.20, 0.16, 0.75))
+				draw_rect(Rect2(tx, -32.0, 9.0, 64.0), Color(0.20, 0.15, 0.13, 0.38))
 			tx += 52.0
-		draw_line(Vector2(-HALF_W, -24.0), Vector2(HALF_W, -24.0), Color("#94a3b8"), 3.5)
-		draw_line(Vector2(-HALF_W, 24.0), Vector2(HALF_W, 24.0), Color("#94a3b8"), 3.5)
-		# 3 Anvil Foundry Pads under Crucibles
+		draw_line(Vector2(-HALF_W, -24.0), Vector2(HALF_W, -24.0), Color(0.58, 0.62, 0.68, 0.42), 2.4)
+		draw_line(Vector2(-HALF_W, 24.0), Vector2(HALF_W, 24.0), Color(0.58, 0.62, 0.68, 0.42), 2.4)
+		# 3 Anvil Foundry Pads under Crucibles (subtle dark ring)
 		for c_pad: Vector2 in [Vector2(-120.0, -410.0), Vector2(-70.0, 410.0), Vector2(400.0, -330.0)]:
-			draw_circle(c_pad, 62.0, Color(0.18, 0.14, 0.15, 0.72))
-			draw_arc(c_pad, 62.0, 0.0, TAU, 24, Color(0.98, 0.45, 0.09, 0.45), 2.5)
+			draw_circle(c_pad, 58.0, Color(0.08, 0.06, 0.07, 0.28))
+			draw_arc(c_pad, 58.0, 0.0, TAU, 24, Color(0.98, 0.45, 0.09, 0.22), 1.8)
 		# Scorch Decals & Ground Hazard Telegraphs
 		for sc in game._scorch:
 			var sa := clampf(float(sc["life"]) / 8.0, 0.0, 1.0) * 0.45

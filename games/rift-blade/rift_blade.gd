@@ -24,11 +24,14 @@ var _pulse := CombatJuice.ScreenPulse.new()
 var _player: Dictionary = {}
 var _enemies: Array[Dictionary] = []
 var _gems: Array[Dictionary] = []
-var _props: Array[Dictionary] = []
 var _waves_proj: Array[Dictionary] = []
 var _slash_trails: Array[Dictionary] = []
 var _flash_arcs: Array[Dictionary] = []
 var _petals: Array[Dictionary] = []
+var _rain: Array[Dictionary] = []
+var _ripples: Array[Dictionary] = []
+var _impact_flash_t: float = 0.0
+var _impact_flash_col: Color = Color("#ec4899")
 
 var _started: bool = false
 var _over: bool = false
@@ -103,13 +106,23 @@ func _ready() -> void:
 
 func _seed_petals() -> void:
 	_petals.clear()
-	for _i in range(32):
+	for _i in range(38):
 		_petals.append({
 			"x": randf_range(-HALF_W, HALF_W),
 			"y": randf_range(LANE_TOP - 280.0, LANE_BOTTOM + 40.0),
-			"vx": randf_range(-42.0, -16.0),
-			"vy": randf_range(16.0, 38.0),
-			"s": randf_range(2.5, 4.8),
+			"vx": randf_range(-52.0, -20.0),
+			"vy": randf_range(16.0, 42.0),
+			"s": randf_range(3.0, 5.8),
+			"ph": randf() * TAU,
+		})
+	_rain.clear()
+	for _r in range(74):
+		_rain.append({
+			"x": randf_range(-HALF_W, HALF_W),
+			"y": randf_range(LANE_TOP - 360.0, LANE_BOTTOM + 40.0),
+			"spd": randf_range(580.0, 860.0),
+			"len": randf_range(18.0, 34.0),
+			"a": randf_range(0.08, 0.22),
 		})
 
 func _setup_layers() -> void:
@@ -137,11 +150,9 @@ func _setup_layers() -> void:
 	AetherTheme.fill_parent(_overlay_draw)
 
 func _seed_world() -> void:
-	_enemies.clear(); _gems.clear(); _props.clear(); _waves_proj.clear(); _slash_trails.clear(); _flash_arcs.clear()
+	_enemies.clear(); _gems.clear(); _waves_proj.clear(); _slash_trails.clear(); _flash_arcs.clear(); _ripples.clear()
 	_fx.clear(); _orbs.clear(); _combo.reset(); _pulse.clear()
-	# Breakable Shrine Lanterns / Crates along the upper curb
-	for lx_p: float in [-760.0, -420.0, -80.0, 260.0, 620.0]:
-		_props.append({"x": lx_p, "y": LANE_TOP + 6.0, "hp": 1.0, "r": 20.0, "flash": 0.0})
+	_impact_flash_t = 0.0
 	_over = false; _leveling = false; _hitstop_timer = 0.0
 	_run_elapsed = 0.0; _last_wall_msec = 0
 	_wave = 1; _best_wave_cleared = 0
@@ -196,47 +207,40 @@ func _spawn_enemy(forced_type: String = "") -> void:
 	var sy := randf_range(LANE_TOP + 22.0, LANE_BOTTOM - 16.0)
 	var etype := forced_type
 	if etype.is_empty():
-		var r_roll := randf()
-		if _wave >= 3 and r_roll < 0.22:
-			etype = "brute"
-		elif _wave >= 2 and r_roll < 0.50:
-			etype = "slicer"
-		else:
-			etype = "ashigaru"
+		etype = "slicer" if (_wave >= 2 and randf() < 0.36) else "ashigaru"
 	var scale_hp := 1.0 + float(_wave - 1) * 0.16
 	var start_facing := -1.0 if sx > float(_player["x"]) else 1.0
+	var flank := -1.0 if sx < float(_player["x"]) else 1.0
 	match etype:
 		"shogun":
 			_enemies.append({
 				"type": "shogun", "x": sx, "y": sy, "r": 46.0,
-				"hp": roundf(300.0 * scale_hp), "max_hp": roundf(300.0 * scale_hp),
-				"spd": 158.0, "state": "APPROACH", "timer": 0.9, "windup_max": 0.62,
+				"hp": roundf(320.0 * scale_hp), "max_hp": roundf(320.0 * scale_hp),
+				"posture": 4.0, "max_posture": 4.0,
+				"spd": 168.0, "state": "APPROACH", "timer": 0.85, "windup_max": 0.62, "phase_beat": 0, "recover_t": 0.0,
 				"atk_dir": start_facing, "atk_anim": 0.0, "atk_dur": 0.26, "lunge": 0.0, "stun": 0.0, "hit_flash": 0.0,
-				"facing": start_facing, "xp": 42.0, "anim_t": randf() * 10.0,
-			})
-		"brute":
-			_enemies.append({
-				"type": "brute", "x": sx, "y": sy, "r": 30.0,
-				"hp": roundf(92.0 * scale_hp), "max_hp": roundf(92.0 * scale_hp),
-				"spd": 132.0, "state": "APPROACH", "timer": 0.95, "windup_max": 0.68,
-				"atk_dir": start_facing, "atk_anim": 0.0, "atk_dur": 0.30, "lunge": 0.0, "stun": 0.0, "hit_flash": 0.0,
-				"facing": start_facing, "xp": 22.0, "anim_t": randf() * 10.0, "has_slot": false,
+				"facing": start_facing, "flank_side": flank, "prowl_ph": randf() * TAU, "backstep_t": 0.0,
+				"xp": 46.0, "anim_t": randf() * 10.0,
 			})
 		"slicer":
 			_enemies.append({
 				"type": "slicer", "x": sx, "y": sy, "r": 25.0,
 				"hp": roundf(54.0 * scale_hp), "max_hp": roundf(54.0 * scale_hp),
-				"spd": 135.0, "state": "APPROACH", "timer": 1.15, "windup_max": 0.56,
+				"posture": 2.0, "max_posture": 2.0,
+				"spd": 152.0, "state": "APPROACH", "timer": randf_range(0.75, 1.35), "windup_max": 0.56, "recover_t": 0.0,
 				"atk_dir": start_facing, "atk_anim": 0.0, "atk_dur": 0.25, "lunge": 0.0, "stun": 0.0, "hit_flash": 0.0,
-				"facing": start_facing, "xp": 14.0, "anim_t": randf() * 10.0,
+				"facing": start_facing, "flank_side": flank, "prowl_ph": randf() * TAU, "backstep_t": 0.0,
+				"xp": 14.0, "anim_t": randf() * 10.0,
 			})
 		_:
 			_enemies.append({
 				"type": "ashigaru", "x": sx, "y": sy, "r": 25.0,
-				"hp": roundf(44.0 * scale_hp), "max_hp": roundf(44.0 * scale_hp),
-				"spd": 172.0, "state": "APPROACH", "timer": 0.72, "windup_max": 0.52,
+				"hp": roundf(46.0 * scale_hp), "max_hp": roundf(46.0 * scale_hp),
+				"posture": 2.0, "max_posture": 2.0,
+				"spd": 182.0, "state": "APPROACH", "timer": randf_range(0.55, 1.05), "windup_max": 0.52, "recover_t": 0.0,
 				"atk_dir": start_facing, "atk_anim": 0.0, "atk_dur": 0.25, "lunge": 0.0, "stun": 0.0, "hit_flash": 0.0,
-				"facing": start_facing, "xp": 10.0, "anim_t": randf() * 10.0,
+				"facing": start_facing, "flank_side": flank, "prowl_ph": randf() * TAU, "backstep_t": 0.0,
+				"xp": 10.0, "anim_t": randf() * 10.0,
 			})
 
 func restart_run() -> void:
@@ -346,30 +350,21 @@ func _execute_combo_slash() -> void:
 	var killed := 0
 	var hit_any := false
 	AudioFX.play("slash_swing", 1.25 if is_finisher else randf_range(0.95, 1.12), -2.5, 60)
-	# Smash nearby breakable Shrine Lanterns for bonus HP/XP!
-	for pr in _props.duplicate():
-		var pdx := (float(pr["x"]) - px) * face
-		var pdy := absf(float(pr["y"]) - py)
-		if pdx >= -36.0 and pdx <= reach + 24.0 and pdy <= _lane_tol + 28.0:
-			_props.erase(pr)
-			_fx.spawn_burst(float(pr["x"]), float(pr["y"]) - 18.0, Color("#fbbf24"), 12, 180.0)
-			_fx.spawn_text(float(pr["x"]), float(pr["y"]) - 42.0, "+XP & ORB!", Color("#fde68a"), 1.0)
-			_gems.append({"x": float(pr["x"]), "y": float(pr["y"]), "xp": 20.0, "col": Color("#fde047")})
-			_orbs.spawn(float(pr["x"]), float(pr["y"]), "hp", 14)
-			AudioFX.play("crit_shatter", 1.35, -2.5)
 	for e in _enemies.duplicate():
 		var dx := (float(e["x"]) - px) * face
 		var dy := absf(float(e["y"]) - py)
 		if dx >= -32.0 and dx <= reach + float(e["r"]) and dy <= _lane_tol + float(e["r"]) * 0.4:
 			hit_any = true
-			var crit := float(e["stun"]) > 0.0 or is_finisher
+			var broken := float(e["stun"]) > 0.0
+			var crit := broken or is_finisher
 			var base_dmg := 38.0 if not is_finisher else 72.0
-			if float(e["stun"]) > 0.0:
-				base_dmg = 110.0 * (1.0 + _crit_mult_bonus)
+			if broken:
+				base_dmg = 128.0 * (1.0 + _crit_mult_bonus)
 			elif is_finisher:
 				base_dmg *= (1.0 + _crit_mult_bonus * 0.5)
+				_crack_posture(e, 1.0)
 			var dmg := roundf(base_dmg * _dmg_mult * _combo.get_damage_mult())
-			e["x"] = clampf(float(e["x"]) + face * (26.0 if not is_finisher else 54.0), -HALF_W + 30.0, HALF_W - 30.0)
+			e["x"] = clampf(float(e["x"]) + face * (22.0 if not is_finisher else 48.0), -HALF_W + 30.0, HALF_W - 30.0)
 			if _damage_enemy(e, dmg, crit):
 				killed += 1
 
@@ -414,10 +409,29 @@ func _damage_enemy(e: Dictionary, dmg: float, is_crit: bool = false) -> bool:
 			_orbs.spawn(ex + randf_range(-16.0, 16.0), ey, "hp", 22 if is_boss else 8)
 		_fx.spawn_burst(ex, ey - 28.0, Color("#a855f7"), 28 if is_boss else 14, 250.0)
 		if is_boss:
+			_impact_flash_t = 0.22
+			_impact_flash_col = Color("#ec4899")
 			_fx.spawn_ring(ex, ey - 32.0, 165.0, Color("#ec4899"), 0.48, 5.0)
-			_fx.spawn_text(ex, ey - 84.0, "SHOGUN DEFEATED!", Color("#fde047"), 1.35)
+			_fx.spawn_text(ex, ey - 84.0, "SHOGUN DEFEATED", Color("#fde047"), 1.35)
 		return true
 	return false
+
+func _crack_posture(e: Dictionary, amount: float) -> void:
+	if float(e["stun"]) > 0.0 or float(e["hp"]) <= 0.0:
+		return
+	e["posture"] = maxf(0.0, float(e.get("posture", 2.0)) - amount)
+	if float(e["posture"]) <= 0.0:
+		e["stun"] = 2.0
+		e["state"] = "APPROACH"
+		e["posture"] = float(e.get("max_posture", 2.0))
+		_player["slash_cd"] = 0.0
+		_hitstop_timer = 0.065
+		_impact_flash_t = 0.14
+		_impact_flash_col = Color("#fde047")
+		_fx.spawn_burst(float(e["x"]), float(e["y"]) - 32.0, Color("#fde047"), 14, 210.0)
+		_fx.spawn_text(float(e["x"]), float(e["y"]) - float(e["r"]) - 58.0, "BROKEN!", Color("#fde047"), 1.2)
+		AudioFX.play("parry_clang", 1.22, -0.5)
+		CombatJuice.trigger_haptic("parry")
 
 func _damage_player(dmg: float) -> void:
 	if _over or float(_player["invuln"]) > 0.0:
@@ -593,10 +607,13 @@ func _step(dt: float) -> void:
 		_player["hp"] = minf(float(_player["max_hp"]), float(_player["hp"]) + 18.0)
 		_begin_wave(_wave + 1)
 
-	# Enemies (Combat Director slot cap + Boids lane separation from both sides!)
+	# Rhythm-Duel Samurai AI: active prowling, lane-weaving flanks, iaijutsu glint tells & posture!
 	var px := float(_player["x"]); var py := float(_player["y"])
 	var parrying := float(_player["parry_timer"]) > 0.0
-	EnemyAI.assign_attack_slots(_enemies, px, py, mini(3, 2 + int(_wave / 3)))
+	var active_windups := 0
+	for ew in _enemies:
+		if str(ew["state"]) == "WINDUP":
+			active_windups += 1
 	for e in _enemies:
 		e["hit_flash"] = maxf(0.0, float(e["hit_flash"]) - dt)
 		e["atk_anim"] = maxf(0.0, float(e["atk_anim"]) - dt)
@@ -605,34 +622,47 @@ func _step(dt: float) -> void:
 		if float(e["stun"]) > 0.0:
 			e["stun"] = maxf(0.0, float(e["stun"]) - dt)
 			continue
+		if float(e.get("recover_t", 0.0)) > 0.0:
+			e["recover_t"] = maxf(0.0, float(e["recover_t"]) - dt)
+			continue
+		if float(e.get("backstep_t", 0.0)) > 0.0:
+			e["backstep_t"] = maxf(0.0, float(e["backstep_t"]) - dt)
+			e["x"] = clampf(float(e["x"]) - float(e["facing"]) * 240.0 * dt, -HALF_W + 30.0, HALF_W - 30.0)
+			continue
 		var dx := px - float(e["x"]); var dy := py - float(e["y"])
 		var abs_x := absf(dx); var abs_y := absf(dy)
 		var face_e := 1.0 if dx >= 0.0 else -1.0
-		e["facing"] = face_e
 		var st := str(e["state"]); var etype := str(e["type"])
-		var has_slot := bool(e.get("has_slot", true))
-		var sep := EnemyAI.compute_separation(e, _enemies, 68.0, 95.0, 1.9)
+		var flank := float(e.get("flank_side", -face_e))
+		var sep := EnemyAI.compute_separation(e, _enemies, 60.0, 78.0, 1.8)
 		e["timer"] = float(e["timer"]) - dt
 		if st == "APPROACH":
-			var target_x := 270.0 if etype == "slicer" else (62.0 if has_slot else 185.0)
-			if abs_x > target_x:
-				e["x"] = clampf(float(e["x"]) + (face_e * float(e["spd"]) + sep.x) * dt, -HALF_W + 30.0, HALF_W - 30.0)
-			else:
-				e["x"] = clampf(float(e["x"]) + sep.x * dt, -HALF_W + 30.0, HALF_W - 30.0)
-			if abs_y > 18.0:
-				e["y"] = clampf(float(e["y"]) + (signf(dy) * float(e["spd"]) * 0.62 + sep.y) * dt, LANE_TOP, LANE_BOTTOM)
-			var can_range := (abs_x <= 420.0 and abs_y <= 46.0) if etype in ["slicer", "shogun"] else (abs_x <= 125.0 and abs_y <= 38.0)
-			if has_slot and float(e["timer"]) <= 0.0 and can_range:
+			e["facing"] = face_e
+			var pph := float(e.get("prowl_ph", 0.0)) + dt * 2.1
+			e["prowl_ph"] = pph
+			# Never freeze: weave smoothly toward preferred flank side + depth sway!
+			var desired_x := px + flank * (255.0 if etype == "slicer" else (78.0 if etype == "ashigaru" else 135.0))
+			var desired_y := clampf(py + sin(pph) * (36.0 if etype == "slicer" else 28.0), LANE_TOP + 12.0, LANE_BOTTOM - 8.0)
+			var mx := clampf((desired_x - float(e["x"])) * 3.0, -float(e["spd"]), float(e["spd"])) + sep.x
+			var my := clampf((desired_y - float(e["y"])) * 2.6, -float(e["spd"]) * 0.65, float(e["spd"]) * 0.65) + sep.y
+			e["x"] = clampf(float(e["x"]) + mx * dt, -HALF_W + 30.0, HALF_W - 30.0)
+			e["y"] = clampf(float(e["y"]) + my * dt, LANE_TOP, LANE_BOTTOM)
+			var in_range := (abs_x <= 420.0 and abs_y <= 50.0) if etype in ["slicer", "shogun"] else (abs_x <= 130.0 and abs_y <= 40.0)
+			var max_w := 2 if _wave < 4 else 3
+			if float(e["timer"]) <= 0.0 and in_range and (etype == "shogun" or active_windups < max_w):
 				e["state"] = "WINDUP"
 				e["timer"] = float(e["windup_max"])
 				e["atk_dir"] = face_e
+				active_windups += 1
+				AudioFX.play("slash_swing", 1.55 if etype == "slicer" else 0.78, -6.5, 110)
 		elif st == "WINDUP":
 			if float(e["timer"]) <= 0.0:
 				e["state"] = "APPROACH"
 				e["atk_anim"] = 0.26
 				e["atk_dur"] = 0.26
-				e["lunge"] = 11.0 if etype == "shogun" else 6.5
-				e["timer"] = 1.25 if etype == "shogun" else 1.50
+				e["lunge"] = 12.0 if etype == "shogun" else 7.5
+				e["timer"] = randf_range(0.95, 1.45) if etype == "shogun" else randf_range(1.15, 1.85)
+				e["flank_side"] = -flank if randf() < 0.45 else flank
 				var ad := float(e["atk_dir"])
 				_flash_arcs.append({
 					"x": float(e["x"]) + ad * (48.0 if etype == "shogun" else 34.0),
@@ -642,19 +672,26 @@ func _step(dt: float) -> void:
 					"outer": Color("#ec4899") if etype == "shogun" else Color("#f43f5e"), "mid": Color("#fde047"),
 				})
 				if etype == "slicer":
-					_waves_proj.append({"x": float(e["x"]) + ad * 24.0, "y": float(e["y"]), "vx": ad * 410.0, "vy": 0.0, "r": 14.0, "friendly": false, "pierce": false, "dmg": 18.0, "life": 2.4})
+					_waves_proj.append({"x": float(e["x"]) + ad * 24.0, "y": float(e["y"]), "vx": ad * 430.0, "vy": 0.0, "r": 14.0, "friendly": false, "pierce": false, "dmg": 18.0, "life": 2.4})
+					e["backstep_t"] = 0.22
 				elif etype == "shogun":
-					for off in [-24.0, 0.0, 24.0]:
-						_waves_proj.append({"x": float(e["x"]) + ad * 28.0, "y": clampf(float(e["y"]) + float(off), LANE_TOP, LANE_BOTTOM), "vx": ad * 380.0, "vy": 0.0, "r": 14.0, "friendly": false, "pierce": false, "dmg": 22.0, "life": 2.6})
-					e["x"] = clampf(float(e["x"]) + ad * 145.0, -HALF_W + 40.0, HALF_W - 40.0)
-					if absf(float(e["x"]) - px) <= 88.0 and absf(float(e["y"]) - py) <= 46.0:
-						if parrying: _trigger_parry_success(e, px, py)
-						else:
-							_damage_player(24.0)
-							if _over: return
+					var beat := int(e.get("phase_beat", 0))
+					e["phase_beat"] = (beat + 1) % 2
+					if beat == 0:
+						e["x"] = clampf(float(e["x"]) + ad * 165.0, -HALF_W + 40.0, HALF_W - 40.0)
+						e["recover_t"] = 0.48
+						if absf(float(e["x"]) - px) <= 92.0 and absf(float(e["y"]) - py) <= 48.0:
+							if parrying: _trigger_parry_success(e, px, py)
+							else:
+								_damage_player(24.0)
+								if _over: return
+					else:
+						for off in [-26.0, 0.0, 26.0]:
+							_waves_proj.append({"x": float(e["x"]) + ad * 28.0, "y": clampf(float(e["y"]) + float(off), LANE_TOP, LANE_BOTTOM), "vx": ad * 395.0, "vy": 0.0, "r": 14.0, "friendly": false, "pierce": false, "dmg": 22.0, "life": 2.6})
+						e["recover_t"] = 0.58
 				else:
-					e["x"] = clampf(float(e["x"]) + ad * 68.0, -HALF_W + 34.0, HALF_W - 34.0)
-					if absf(float(e["x"]) - px) <= 72.0 and absf(float(e["y"]) - py) <= 40.0:
+					e["x"] = clampf(float(e["x"]) + ad * 72.0, -HALF_W + 34.0, HALF_W - 34.0)
+					if absf(float(e["x"]) - px) <= 74.0 and absf(float(e["y"]) - py) <= 40.0:
 						if parrying: _trigger_parry_success(e, px, py)
 						else:
 							_damage_player(16.0)
@@ -731,8 +768,24 @@ func _step(dt: float) -> void:
 			_flash_arcs.remove_at(fa_i)
 		fa_i -= 1
 	for pt in _petals:
-		pt["x"] = fposmod(float(pt["x"]) + float(pt["vx"]) * dt + HALF_W, ARENA_W) - HALF_W
+		pt["x"] = fposmod(float(pt["x"]) + (float(pt["vx"]) + sin(_now_sec * 2.1 + float(pt["ph"])) * 16.0) * dt + HALF_W, ARENA_W) - HALF_W
 		pt["y"] = fposmod(float(pt["y"]) + float(pt["vy"]) * dt + 320.0, 620.0) - 320.0
+	for rn in _rain:
+		var ry := float(rn["y"]) + float(rn["spd"]) * dt
+		rn["x"] = fposmod(float(rn["x"]) - float(rn["spd"]) * 0.24 * dt + HALF_W, ARENA_W) - HALF_W
+		if ry > LANE_BOTTOM + 24.0:
+			if randf() < 0.22 and _ripples.size() < 26:
+				_ripples.append({"x": float(rn["x"]), "y": randf_range(LANE_TOP + 12.0, LANE_BOTTOM + 12.0), "t": 0.0, "dur": 0.42})
+			ry = LANE_TOP - randf_range(280.0, 380.0)
+		rn["y"] = ry
+	var ri := _ripples.size() - 1
+	while ri >= 0:
+		_ripples[ri]["t"] = float(_ripples[ri]["t"]) + dt
+		if float(_ripples[ri]["t"]) >= float(_ripples[ri]["dur"]):
+			_ripples.remove_at(ri)
+		ri -= 1
+	if _impact_flash_t > 0.0:
+		_impact_flash_t = maxf(0.0, _impact_flash_t - dt)
 
 	_combo.update(dt); _pulse.update(dt); _fx.update(dt)
 	_orbs.update(dt, px, py, _magnet_r, 30.0, func(k: String, v: int) -> void:
@@ -744,16 +797,22 @@ func _step(dt: float) -> void:
 	_update_hud()
 
 func _trigger_parry_success(e: Dictionary, px: float, py: float) -> void:
-	e["stun"] = 1.9
 	_parries += 1
+	_combo.extend_timer(2.4)
 	_player["slash_cd"] = 0.0
 	_player["parry_cd"] = 0.12
-	_hitstop_timer = 0.06
+	_hitstop_timer = 0.088
+	_impact_flash_t = 0.12
+	_impact_flash_col = Color("#fde047")
+	AudioFX.play("parry_clang", 1.05, 1.5)
 	_cam.add_shake(12.0)
-	_pulse.trigger(Color("#fde047"), 0.30, 0.24)
+	_pulse.trigger(Color("#fde047"), 0.28, 0.22)
 	_fx.spawn_ring(px, py - 28.0, 96.0, Color("#fde047"), 0.30, 4.5)
-	_fx.spawn_text(float(e["x"]), float(e["y"]) - float(e["r"]) - 50.0, "⚡ PARRY STAGGER!", Color("#fde047"), 1.25)
-	CombatJuice.trigger_haptic("crit")
+	_crack_posture(e, 2.0)
+	if float(e["stun"]) <= 0.0:
+		e["stun"] = 0.65
+		_fx.spawn_text(float(e["x"]), float(e["y"]) - float(e["r"]) - 50.0, "PARRIED!", Color("#fde047"), 1.2)
+	CombatJuice.trigger_haptic("parry")
 
 func _build_hud() -> void:
 	var vit := PanelContainer.new()
@@ -851,30 +910,30 @@ class _WorldDraw extends Node2D:
 			if lx + 64.0 >= bounds.position.x and lx <= bounds.end.x:
 				draw_rect(Rect2(lx, mid_y - 2.0, 56.0, 4.0), Color(0.22, 0.74, 0.97, 0.25))
 			lx += 120.0
-		# Torii Neon Lantern Posts along upper curb
+		# Soft Wet-Stone Ambient Lantern Reflections (concentric radial falloff, zero flat rects!)
 		var px_post := -HALF_W + 180.0
 		while px_post < HALF_W - 100.0:
-			if px_post >= bounds.position.x - 40.0 and px_post <= bounds.end.x + 40.0:
-				draw_rect(Rect2(px_post - 5.0, deck_y - 84.0, 10.0, 84.0), Color("#2a1238"))
-				draw_rect(Rect2(px_post - 22.0, deck_y - 84.0, 44.0, 8.0), Color("#ec4899"))
-				draw_circle(Vector2(px_post, deck_y - 64.0), 8.0 + sin(now * 3.0 + px_post) * 1.2, Color(0.98, 0.35, 0.65, 0.85))
-				draw_circle(Vector2(px_post, deck_y - 64.0), 18.0, Color(0.98, 0.35, 0.65, 0.16))
+			if px_post >= bounds.position.x - 160.0 and px_post <= bounds.end.x + 160.0:
+				draw_rect(Rect2(px_post - 4.0, deck_y - 84.0, 8.0, 84.0), Color("#1e1028"))
+				draw_rect(Rect2(px_post - 20.0, deck_y - 84.0, 40.0, 6.0), Color("#ec4899"))
+				var g_rad := 12.0 + sin(now * 3.0 + px_post) * 1.4
+				draw_circle(Vector2(px_post, deck_y - 64.0), 7.5, Color(0.99, 0.62, 0.78, 0.90))
+				draw_circle(Vector2(px_post, deck_y - 64.0), g_rad * 1.8, Color(0.96, 0.28, 0.58, 0.12))
+				draw_circle(Vector2(px_post, deck_y - 64.0), g_rad * 3.6, Color(0.96, 0.28, 0.58, 0.05))
+				# Soft elliptical reflection pool on the wet bridge deck
+				draw_set_transform(Vector2(px_post, deck_y + 42.0), 0.0, Vector2(1.9, 0.42))
+				draw_circle(Vector2.ZERO, 44.0, Color(0.96, 0.28, 0.58, 0.07))
+				draw_circle(Vector2.ZERO, 22.0, Color(0.99, 0.55, 0.76, 0.08))
+				draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 			px_post += 360.0
-
-		# Rain-slick Neon Puddle Reflections & Breakable Shrine Lanterns
-		var puddle_x := -HALF_W + 220.0
-		while puddle_x < HALF_W - 140.0:
-			if puddle_x >= bounds.position.x - 100.0 and puddle_x <= bounds.end.x + 100.0:
-				draw_rect(Rect2(puddle_x, mid_y + 18.0, 74.0, 14.0), Color(0.93, 0.28, 0.60, 0.14 + sin(now * 2.5 + puddle_x) * 0.04))
-				draw_rect(Rect2(puddle_x + 90.0, mid_y - 34.0, 56.0, 10.0), Color(0.22, 0.74, 0.97, 0.13))
-			puddle_x += 340.0
-		for pr in game._props:
-			var prp := Vector2(float(pr["x"]), float(pr["y"]))
-			if not bounds.has_point(prp): continue
-			draw_circle(prp + Vector2(0.0, -14.0), 22.0, Color(0.98, 0.75, 0.14, 0.18 + sin(now * 4.5 + prp.x) * 0.06))
-			draw_rect(Rect2(prp.x - 10.0, prp.y - 26.0, 20.0, 26.0), Color("#7f1d1d"))
-			draw_rect(Rect2(prp.x - 12.0, prp.y - 28.0, 24.0, 5.0), Color("#fbbf24"))
-			draw_rect(Rect2(prp.x - 6.0, prp.y - 20.0, 12.0, 14.0), Color("#fde68a"))
+		# Subtle elliptical raindrop splash ripples on wet stone
+		for rp in game._ripples:
+			var rpos := Vector2(float(rp["x"]), float(rp["y"]))
+			if not bounds.has_point(rpos): continue
+			var rf := float(rp["t"]) / float(rp["dur"])
+			draw_set_transform(rpos, 0.0, Vector2(1.8, 0.55))
+			draw_arc(Vector2.ZERO, 4.0 + rf * 13.0, 0.0, TAU, 16, Color(0.75, 0.88, 1.0, (1.0 - rf) * 0.26), 1.2)
+			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 		# Spirit XP Gems on lane floor
 		for gm in game._gems:
 			var gp := Vector2(float(gm["x"]), float(gm["y"]))
@@ -920,10 +979,18 @@ class _WorldDraw extends Node2D:
 				draw_arc(Vector2.ZERO, 18.0, -1.0, 1.0, 10, Color.WHITE, 2.5)
 				draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
-		# Drifting sakura petals
+		# Slanted atmospheric rain streaks + fluttering sakura petals
+		for rn in game._rain:
+			var rpx := float(rn["x"]); var rpy := float(rn["y"])
+			if rpx < bounds.position.x - 40.0 or rpx > bounds.end.x + 40.0: continue
+			var rl := float(rn["len"])
+			draw_line(Vector2(rpx, rpy), Vector2(rpx - rl * 0.24, rpy + rl), Color(0.76, 0.88, 1.0, float(rn["a"])), 1.1)
 		for pt in game._petals:
-			var s := float(pt["s"])
-			draw_rect(Rect2(float(pt["x"]), float(pt["y"]), s, s * 0.7), Color(0.98, 0.65, 0.82, 0.56))
+			var ptx := float(pt["x"]); var pty := float(pt["y"]); var s := float(pt["s"])
+			var rot := sin(now * 3.0 + float(pt["ph"])) * 0.9
+			draw_set_transform(Vector2(ptx, pty), rot, Vector2.ONE)
+			draw_colored_polygon(PackedVector2Array([Vector2(-s, 0.0), Vector2(0.0, -s * 0.48), Vector2(s, 0.0), Vector2(0.0, s * 0.48)]), Color(0.99, 0.72, 0.85, 0.62))
+			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 		game._fx.render(self, bounds)
 
@@ -965,12 +1032,15 @@ class _WorldDraw extends Node2D:
 		if not bounds.has_point(ep):
 			return
 		SpriteRenderer.draw_drop_shadow(self, ep.x, ep.y + 4.0, 24.0, 9.0)
+		# Iaijutsu steel cross-glint tell (zero sci-fi lasers!)
 		if str(e["state"]) == "WINDUP":
 			var prog := clampf(1.0 - float(e["timer"]) / float(e["windup_max"]), 0.0, 1.0)
-			SpriteRenderer.draw_telegraph_ring(self, ep.x, ep.y - 32.0, float(e["r"]) + 24.0, prog, Color("#ef4444"))
-			draw_circle(ep + Vector2(0.0, -float(e["r"]) - 28.0), 6.0 + prog * 5.0, Color("#fde047"))
-			if str(e["type"]) == "slicer":
-				EnemyAI.draw_danger_line(self, ep + Vector2(0.0, -28.0), ep + Vector2(float(e["atk_dir"]) * 380.0, -28.0), prog, Color("#ec4899"), 3.0)
+			var glint_p := ep + Vector2(float(e["atk_dir"]) * 18.0, -34.0)
+			var gs := (10.0 + prog * 18.0) * (1.25 if prog > 0.7 else 1.0)
+			var gc := Color(1.0, 0.96, 0.82, 0.55 + prog * 0.45)
+			draw_line(glint_p + Vector2(-gs, 0.0), glint_p + Vector2(gs, 0.0), gc, 2.2)
+			draw_line(glint_p + Vector2(0.0, -gs * 0.75), glint_p + Vector2(0.0, gs * 0.75), gc, 2.2)
+			draw_circle(glint_p, 3.2 + prog * 2.5, Color.WHITE)
 		var eat := float(e["anim_t"])
 		var moving := str(e["state"]) == "APPROACH"
 		var hurt_stun := float(e["hit_flash"]) > 0.0 or float(e["stun"]) > 0.0
@@ -981,7 +1051,9 @@ class _WorldDraw extends Node2D:
 		var sc_xy := Vector2.ONE
 		var bob_y := 0.0
 		if hurt_stun:
-			sc_xy = Vector2(1.05, 0.94)
+			sc_xy = Vector2(1.08, 0.86)
+		elif str(e["state"]) == "WINDUP":
+			sc_xy = Vector2(1.09, 0.88)
 		elif atk_t > 0.0:
 			var ap := clampf(atk_t / maxf(0.01, float(e["atk_dur"])), 0.0, 1.0)
 			sc_xy = Vector2(1.0 + 0.07 * ap, 1.0 - 0.05 * ap)
@@ -992,16 +1064,21 @@ class _WorldDraw extends Node2D:
 		else:
 			var br := sin(eat * 3.6)
 			sc_xy = Vector2(1.0 - br * 0.012, 1.0 + br * 0.016)
-		var mod := Color(2.0, 2.0, 2.0, 1.0) if float(e["hit_flash"]) > 0.0 else (Color("#fde047") if float(e["stun"]) > 0.0 else (Color("#fbbf24") if str(e["type"]) == "brute" else Color.WHITE))
+		var mod := Color(2.0, 2.0, 2.0, 1.0) if float(e["hit_flash"]) > 0.0 else (Color("#fde047") if float(e["stun"]) > 0.0 else Color.WHITE)
 		var est := "hurt" if hurt_stun else ("attack" if atk_t > 0.0 else ("move" if moving else "idle"))
 		var et := maxf(0.0, float(e["atk_dur"]) - atk_t) if atk_t > 0.0 else eat
-		var eth := 102.0 if str(e["type"]) == "brute" else 88.0
-		SpriteAtlas.draw_entity_state(self, "enemy_samurai", est, et, ep + Vector2(face * lunge, 6.0 - bob_y), eth, face < 0.0, 0.0, sc_xy, mod, true)
+		SpriteAtlas.draw_entity_state(self, "enemy_samurai", est, et, ep + Vector2(face * lunge, 6.0 - bob_y), 88.0, face < 0.0, 0.0, sc_xy, mod, true)
 		var bw := 44.0
 		var ratio := clampf(float(e["hp"]) / float(e["max_hp"]), 0.0, 1.0)
 		var bar_y := ep.y - 94.0
-		draw_rect(Rect2(ep.x - bw * 0.5, bar_y, bw, 4.5), Color(0.06, 0.09, 0.16, 0.85))
-		draw_rect(Rect2(ep.x - bw * 0.5, bar_y, bw * ratio, 4.5), Color("#f43f5e"))
+		draw_rect(Rect2(ep.x - bw * 0.5, bar_y, bw, 4.0), Color(0.06, 0.09, 0.16, 0.85))
+		draw_rect(Rect2(ep.x - bw * 0.5, bar_y, bw * ratio, 4.0), Color("#f43f5e"))
+		# Thin Posture pips beneath HP
+		var max_p := int(e.get("max_posture", 2.0))
+		var cur_p := int(ceilf(float(e.get("posture", 2.0))))
+		var pip_w := (bw - float(max_p - 1) * 3.0) / float(max_p)
+		for pi in range(max_p):
+			draw_rect(Rect2(ep.x - bw * 0.5 + float(pi) * (pip_w + 3.0), bar_y + 6.0, pip_w, 2.2), Color("#fde047") if pi < cur_p else Color(0.25, 0.25, 0.30, 0.65))
 
 class _HDDraw extends Node2D:
 	## HD painted layer (TEXTURE_FILTER_LINEAR_WITH_MIPMAPS) for AI Studio boss_shogun & animated VFX sheets
@@ -1021,8 +1098,12 @@ class _HDDraw extends Node2D:
 			SpriteRenderer.draw_drop_shadow(self, ep.x, ep.y + 4.0, 44.0, 14.0)
 			if str(e["state"]) == "WINDUP":
 				var prog := clampf(1.0 - float(e["timer"]) / float(e["windup_max"]), 0.0, 1.0)
-				SpriteRenderer.draw_telegraph_ring(self, ep.x, ep.y - 32.0, float(e["r"]) + 24.0, prog, Color("#ef4444"))
-				draw_circle(ep + Vector2(0.0, -float(e["r"]) - 28.0), 6.0 + prog * 5.0, Color("#fde047"))
+				var gp := ep + Vector2(float(e["atk_dir"]) * 28.0, -48.0)
+				var gs := (18.0 + prog * 28.0) * (1.28 if prog > 0.7 else 1.0)
+				var gc := Color(1.0, 0.94, 0.72, 0.60 + prog * 0.40)
+				draw_line(gp + Vector2(-gs, 0.0), gp + Vector2(gs, 0.0), gc, 3.0)
+				draw_line(gp + Vector2(0.0, -gs * 0.7), gp + Vector2(0.0, gs * 0.7), gc, 3.0)
+				draw_circle(gp, 4.5 + prog * 3.0, Color.WHITE)
 			var eat := float(e["anim_t"])
 			var moving := str(e["state"]) == "APPROACH"
 			var hurt_stun := float(e["hit_flash"]) > 0.0 or float(e["stun"]) > 0.0
@@ -1051,6 +1132,11 @@ class _HDDraw extends Node2D:
 			var bar_y := ep.y - 144.0
 			draw_rect(Rect2(ep.x - 44.0, bar_y, 88.0, 4.5), Color(0.06, 0.09, 0.16, 0.85))
 			draw_rect(Rect2(ep.x - 44.0, bar_y, 88.0 * ratio, 4.5), Color("#ec4899"))
+			var max_bp := int(e.get("max_posture", 4.0))
+			var cur_bp := int(ceilf(float(e.get("posture", 4.0))))
+			var bpw := (88.0 - float(max_bp - 1) * 3.0) / float(max_bp)
+			for bpi in range(max_bp):
+				draw_rect(Rect2(ep.x - 44.0 + float(bpi) * (bpw + 3.0), bar_y + 6.5, bpw, 2.5), Color("#fde047") if bpi < cur_bp else Color(0.25, 0.25, 0.30, 0.65))
 		# Separate live HD katana slash arcs (auto-uses vfx_slash_arc when packed!)
 		for fa in game._flash_arcs:
 			var fp := clampf(float(fa["life"]) / float(fa["max"]), 0.0, 1.0)
@@ -1063,6 +1149,9 @@ class _OverlayDraw extends Control:
 	func _init(g) -> void:
 		game = g; mouse_filter = Control.MOUSE_FILTER_IGNORE
 	func _draw() -> void:
+		if float(game._impact_flash_t) > 0.0:
+			var fc: Color = game._impact_flash_col
+			draw_rect(Rect2(Vector2.ZERO, size), Color(fc.r, fc.g, fc.b, clampf(float(game._impact_flash_t) * 1.4, 0.0, 0.22)))
 		game._pulse.render(self, size)
 		game._combo.render_hud(self, size, game._now_sec, 62.0)
 		# Off-screen left / right pincer chevrons

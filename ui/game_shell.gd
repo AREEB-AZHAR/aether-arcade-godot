@@ -59,7 +59,6 @@ func _mount_story_hud() -> void:
 	_ui_layer.add_child(_story_hud)
 	_ui_layer.move_child(_story_hud, 1 if _touch_controls != null else 0)
 	_story_hud.setup_realm(game_id, _meta.get("accent_color", AetherTheme.CYAN))
-	StoryDirector.reset_run(game_id)
 
 func _mount_gauntlet_pill() -> void:
 	var pill_wrap := CenterContainer.new()
@@ -111,7 +110,6 @@ func _wire_shell_ui() -> void:
 	_restart_btn.pressed.connect(func() -> void:
 		AudioFX.play("ui_click")
 		_set_paused(false)
-		StoryDirector.reset_run(game_id)
 		if _story_hud != null:
 			_story_hud.clear_transmissions()
 		if _realm_node != null and _realm_node.has_method("restart_run"):
@@ -162,7 +160,6 @@ func _mount_realm(auto_start_realm: bool = false) -> void:
 	_realm_node = packed.instantiate()
 	SpriteAtlas.load_realm_sheets(game_id)
 	AudioFX.play_for_realm(game_id)
-	StoryDirector.reset_run(game_id)
 	if _story_hud != null:
 		_story_hud.clear_transmissions()
 		_story_hud.setup_realm(game_id, _meta.get("accent_color", AetherTheme.CYAN))
@@ -258,7 +255,6 @@ func _on_realm_victory(elapsed_ms: int, subtitle: String) -> void:
 			AudioFX.play("ui_click")
 			we.queue_free()
 			_active_overlay = null
-			StoryDirector.reset_run(game_id)
 			if _story_hud != null:
 				_story_hud.clear_transmissions()
 			if _realm_node != null and _realm_node.has_method("restart_run"):
@@ -301,7 +297,6 @@ func _on_realm_victory(elapsed_ms: int, subtitle: String) -> void:
 				_touch_controls.game_id = game_id
 			_mount_realm(false)
 		elif _realm_node != null and _realm_node.has_method("restart_run"):
-			StoryDirector.reset_run(game_id)
 			if _story_hud != null:
 				_story_hud.clear_transmissions()
 			_realm_node.call("restart_run")
@@ -322,26 +317,22 @@ func _on_realm_victory(elapsed_ms: int, subtitle: String) -> void:
 func _poll_story_objective() -> void:
 	if _realm_node == null or _story_hud == null:
 		return
-	var accent: Color = _meta.get("accent_color", AetherTheme.CYAN)
-	var st := StoryDirector.get_story(game_id)
-	StoryDirector.fire_beat(game_id, "start", accent)
+	var bc := StoryDirector.get_boss_card(game_id)
+	_story_hud.trigger_entry(game_id, str(_meta.get("title", game_id)))
 
 	var portal_on := bool(_realm_node.get("_portal_active")) if _realm_node.get("_portal_active") != null else false
 	if portal_on:
-		_story_hud.set_objective(str(st.get("obj_portal", "ENTER THE RIFT")), "portal", true)
-		StoryDirector.fire_beat(game_id, "win", AetherTheme.GOLD)
+		_story_hud.set_objective("RIFT OPEN", "portal", true)
 		return
 
 	match game_id:
 		"runeslinger":
 			var sh := int(_realm_node.get("_shrines_destroyed"))
 			if sh >= 3:
-				_story_hud.set_objective(str(st["obj_phase2"]), "p2", true)
-				StoryDirector.fire_beat(game_id, "boss", accent)
+				_story_hud.set_objective("", "p2", false)
+				_story_hud.trigger_boss("boss_" + game_id, str(bc["name"]), str(bc["epithet"]))
 			else:
-				_story_hud.set_objective("%s  %d/3" % [str(st["obj_phase1"]), sh], "p1", true)
-				if sh >= 2:
-					StoryDirector.fire_beat(game_id, "mid", accent)
+				_story_hud.set_objective("SHRINES  %d/3" % sh, "p1", true)
 		"aether-clock":
 			var seals_var: Variant = _realm_node.get("_seals")
 			var got := 0
@@ -349,14 +340,7 @@ func _poll_story_objective() -> void:
 				for sl in (seals_var as Array):
 					if bool((sl as Dictionary).get("collected", false)):
 						got += 1
-			var tleft := float(_realm_node.get("_time_left"))
-			if got >= 3:
-				_story_hud.set_objective("%s  (%.0fs)" % [str(st["obj_phase1"]), maxf(0.0, tleft)], "p2", true)
-				StoryDirector.fire_beat(game_id, "boss", accent)
-			else:
-				_story_hud.set_objective("CHRONO-SEALS %d/4  •  %.0fs" % [got, maxf(0.0, tleft)], "p1", true)
-				if got >= 2:
-					StoryDirector.fire_beat(game_id, "mid", accent)
+			_story_hud.set_objective("SEALS  %d/4" % got, "p1", got < 4)
 		"chrono-siege":
 			var ops_var: Variant = _realm_node.get("_outposts")
 			var freed := 0
@@ -365,60 +349,36 @@ func _poll_story_objective() -> void:
 					if bool((op as Dictionary).get("liberated", false)):
 						freed += 1
 			if freed >= 2:
-				_story_hud.set_objective(str(st["obj_phase2"]), "p2", true)
-				StoryDirector.fire_beat(game_id, "boss", accent)
+				_story_hud.set_objective("", "p2", false)
+				_story_hud.trigger_boss("boss_" + game_id, str(bc["name"]), str(bc["epithet"]))
 			else:
-				_story_hud.set_objective("%s  %d/3" % [str(st["obj_phase1"]), freed], "p1", true)
-				if freed >= 1:
-					StoryDirector.fire_beat(game_id, "mid", accent)
+				_story_hud.set_objective("OUTPOSTS  %d/3" % freed, "p1", true)
 		"sky-forge":
 			var fr := int(_realm_node.get("_frigates_destroyed"))
-			var ex := bool(_realm_node.get("_boss_exposed"))
-			var p2 := bool(_realm_node.get("_boss_p2_warned"))
-			if ex:
-				_story_hud.set_objective(str(st["obj_phase2"]), "p2", true)
-				StoryDirector.fire_beat(game_id, "boss", accent)
-				if p2:
-					StoryDirector.fire_beat(game_id, "phase2", Color("#fb7185"))
+			if bool(_realm_node.get("_boss_exposed")):
+				_story_hud.set_objective("", "p2", false)
+				_story_hud.trigger_boss("boss_" + game_id, str(bc["name"]), str(bc["epithet"]))
 			else:
-				_story_hud.set_objective("%s  %d/3" % [str(st["obj_phase1"]), fr], "p1", true)
-				if fr >= 2:
-					StoryDirector.fire_beat(game_id, "mid", accent)
+				_story_hud.set_objective("FRIGATES  %d/3" % fr, "p1", true)
 		"abyssal-vault":
 			var rl := int(_realm_node.get("_relays_broken"))
-			var ex := bool(_realm_node.get("_boss_exposed"))
-			var p2 := bool(_realm_node.get("_boss_p2_warned"))
-			if ex:
-				_story_hud.set_objective(str(st["obj_phase2"]), "p2", true)
-				StoryDirector.fire_beat(game_id, "boss", accent)
-				if p2:
-					StoryDirector.fire_beat(game_id, "phase2", Color("#fb7185"))
+			if bool(_realm_node.get("_boss_exposed")):
+				_story_hud.set_objective("", "p2", false)
+				_story_hud.trigger_boss("boss_" + game_id, str(bc["name"]), str(bc["epithet"]))
 			else:
-				_story_hud.set_objective("%s  %d/3" % [str(st["obj_phase1"]), rl], "p1", true)
-				if rl >= 2:
-					StoryDirector.fire_beat(game_id, "mid", accent)
+				_story_hud.set_objective("RELAYS  %d/3" % rl, "p1", true)
 		"cinder-rail":
 			var cr := int(_realm_node.get("_crucibles_broken"))
-			var ex := bool(_realm_node.get("_boss_exposed"))
-			var p2 := bool(_realm_node.get("_boss_p2_warned"))
-			if ex:
-				_story_hud.set_objective(str(st["obj_phase2"]), "p2", true)
-				StoryDirector.fire_beat(game_id, "boss", accent)
-				if p2:
-					StoryDirector.fire_beat(game_id, "phase2", Color("#fb7185"))
+			if bool(_realm_node.get("_boss_exposed")):
+				_story_hud.set_objective("", "p2", false)
+				_story_hud.trigger_boss("boss_" + game_id, str(bc["name"]), str(bc["epithet"]))
 			else:
-				_story_hud.set_objective("%s  %d/3" % [str(st["obj_phase1"]), cr], "p1", true)
-				if cr >= 2:
-					StoryDirector.fire_beat(game_id, "mid", accent)
+				_story_hud.set_objective("CRUCIBLES  %d/3" % cr, "p1", true)
 		"rift-blade", "astral-survivor":
 			var w := int(_realm_node.get("_wave"))
+			_story_hud.set_objective("", "w%d" % w, false)
 			if w >= 4 and w % 4 == 0:
-				_story_hud.set_objective("WAVE %d  •  %s" % [w, str(st["obj_phase2"])], "boss%d" % w, true)
-				StoryDirector.fire_beat(game_id, "boss", accent)
-			else:
-				_story_hud.set_objective("WAVE %d  •  %s" % [w, str(st["obj_phase1"])], "w%d" % w, true)
-				if w >= 2:
-					StoryDirector.fire_beat(game_id, "mid", accent)
+				_story_hud.trigger_boss("boss_%s_%d" % [game_id, w], str(bc["name"]), str(bc["epithet"]))
 
 func _sync_fps_visibility() -> void:
 	if _fps_badge != null:

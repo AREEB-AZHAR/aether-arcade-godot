@@ -27,16 +27,14 @@ func _ready() -> void:
 	_bg_tex.texture = SpriteAtlas.get_loading_tex(str(meta.get("loading_image", "")))
 	_genre_pill.add_theme_stylebox_override("panel", AetherTheme.box(Color(7.0/255.0, 10.0/255.0, 20.0/255.0, 0.8), accent, 1, 999, 14, 4))
 	var gid := str(meta.get("id", "runeslinger"))
-	var st := StoryDirector.get_story(gid)
-	var act := str(st.get("act", str(meta.get("genre", "")))).to_upper()
-	_genre_lbl.text = act
+	_genre_lbl.text = str(meta.get("genre", "")).to_upper()
 	_genre_lbl.add_theme_color_override("font_color", accent)
 	_title_lbl.text = str(meta.get("title", "")).to_upper()
 	_hero_lbl.text = "%s • %s" % [str(meta.get("hero_name", "")), str(meta.get("hero_role", ""))]
 	_hero_lbl.add_theme_color_override("font_color", accent)
 	_bar.add_theme_stylebox_override("fill", AetherTheme.box(accent, Color.TRANSPARENT, 0, 999, 0, 0))
-	var brief := str(st.get("briefing", ""))
-	_tip_lbl.text = (brief + "\n" + str(meta.get("loading_tip", ""))) if not brief.is_empty() else str(meta.get("loading_tip", ""))
+	var brief := StoryDirector.get_briefing(gid)
+	_tip_lbl.text = brief if not brief.is_empty() else str(meta.get("loading_tip", ""))
 
 func _process(delta: float) -> void:
 	if _done:

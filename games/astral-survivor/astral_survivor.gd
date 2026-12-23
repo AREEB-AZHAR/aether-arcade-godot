@@ -724,16 +724,15 @@ class _WorldDraw extends Node2D:
 		var bounds: Rect2 = game._cam.get_visible_bounds(vs, 140.0, alpha)
 		var now: float = game._now_sec
 		# Celestial Sanctuary Plaza: 3 Concentric Runic Rings, Rotating Astrolabe Sundial & 8 Starlight Pillars
-		draw_circle(Vector2.ZERO, 440.0, Color(0.08, 0.08, 0.22, 0.25))
+		draw_circle(Vector2.ZERO, 440.0, Color(0.06, 0.06, 0.18, 0.12))
 		for r_idx: float in [170.0, 320.0, 460.0]:
-			draw_arc(Vector2.ZERO, r_idx, 0.0, TAU, 48, Color(0.92, 0.70, 0.03, 0.16), 2.0)
-		draw_arc(Vector2.ZERO, 118.0, now * 0.4, now * 0.4 + PI * 1.4, 32, Color(0.22, 0.74, 0.97, 0.26), 2.5)
+			draw_arc(Vector2.ZERO, r_idx, 0.0, TAU, 48, Color(0.92, 0.70, 0.03, 0.10), 1.4)
+		draw_arc(Vector2.ZERO, 118.0, now * 0.4, now * 0.4 + PI * 1.4, 32, Color(0.22, 0.74, 0.97, 0.16), 1.8)
 		for pi in range(8):
 			var pa_r := float(pi) * (TAU / 8.0)
 			var pp := Vector2(cos(pa_r) * 460.0, sin(pa_r) * 460.0)
-			draw_circle(pp, 26.0, Color(0.92, 0.70, 0.03, 0.15 + sin(now * 3.0 + float(pi)) * 0.05))
-			draw_circle(pp, 14.0, Color("#1e293b"))
-			draw_circle(pp, 5.5, Color("#fde047"))
+			draw_circle(pp, 20.0, Color(0.92, 0.70, 0.03, 0.08 + sin(now * 3.0 + float(pi)) * 0.03))
+			draw_circle(pp, 3.8, Color("#fde047"))
 		if not game._shrine.is_empty():
 			var sp_s := Vector2(float(game._shrine["x"]), float(game._shrine["y"]))
 			var sr_s := float(game._shrine["r"])

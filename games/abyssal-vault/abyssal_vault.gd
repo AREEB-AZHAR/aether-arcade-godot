@@ -815,10 +815,12 @@ class _WorldDraw extends Node2D:
 			var mp := Vector2(float(sm["x"]), float(sm["y"]))
 			if not bounds.has_point(mp): continue
 			var sfl := float(sm["flash"]) > 0.0
-			draw_circle(mp, 22.0, Color(0.66, 0.33, 0.97, 0.22 + sin(now * 5.0 + mp.x) * 0.08))
-			draw_circle(mp, float(sm["r"]), Color.WHITE if sfl else Color("#1f2937"))
-			draw_arc(mp, float(sm["r"]) - 2.0, 0.0, TAU, 12, Color("#5eead4"), 2.4)
-			draw_circle(mp, 5.0, Color("#ef4444") if int(now * 4.0) % 2 == 0 else Color("#fbbf24"))
+			draw_circle(mp, 20.0, Color(0.66, 0.33, 0.97, 0.14 + sin(now * 5.0 + mp.x) * 0.05))
+			for sp_i in range(6):
+				var sa := float(sp_i) * (TAU / 6.0) + now * 0.25
+				draw_line(mp, mp + Vector2(cos(sa), sin(sa)) * (float(sm["r"]) + 5.0), Color("#334155"), 2.4)
+			draw_circle(mp, float(sm["r"]) * 0.82, Color.WHITE if sfl else Color("#111827"))
+			draw_circle(mp, 3.8, Color("#ef4444") if int(now * 3.0) % 2 == 0 else Color("#fbbf24"))
 		draw_rect(Rect2(-HALF_W, -HALF_H, ARENA_W, ARENA_H), Color(0.08, 0.72, 0.65, 0.32), false, 3.0)
 		game._orbs.render(self, now, bounds)
 

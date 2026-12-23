@@ -10,7 +10,7 @@ const SFX_KEYS: Array[String] = [
 	"victory_fanfare", "ui_click", "ui_hover", "story_radio",
 ]
 const UI_KEYS: Dictionary = {"ui_click": true, "ui_hover": true, "story_radio": true}
-const DUCK_KEYS: Dictionary = {"boss_warn": true, "victory_fanfare": true, "story_radio": true, "portal_open": true}
+const DUCK_KEYS: Dictionary = {"boss_warn": true, "victory_fanfare": true, "portal_open": true}
 
 const MUSIC_KEYS: Array[String] = [
 	"bgm_hub", "bgm_arcane", "bgm_clockwork", "bgm_abyss", "bgm_neon_ronin",

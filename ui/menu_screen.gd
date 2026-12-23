@@ -30,7 +30,7 @@ func _ready() -> void:
 	var actions := get_node_or_null("TopBar/Actions") as HBoxContainer
 	if actions != null:
 		var unlocked := StoryDirector.get_unlocked_count()
-		_codex_btn = AetherTheme.make_button("📖 Codex %d/8" % unlocked, "glass", "sm")
+		_codex_btn = AetherTheme.make_button("★ Records %d/8" % unlocked, "glass", "sm")
 		_codex_btn.pressed.connect(_open_codex)
 		actions.add_child(_codex_btn)
 		actions.move_child(_codex_btn, 0)
@@ -70,7 +70,7 @@ func _open_codex() -> void:
 	cm.closed.connect(func() -> void:
 		_codex_overlay = null
 		if _codex_btn != null:
-			_codex_btn.text = "📖 Codex %d/8" % StoryDirector.get_unlocked_count()
+			_codex_btn.text = "★ Records %d/8" % StoryDirector.get_unlocked_count()
 	)
 	_codex_overlay = cm
 	add_child(cm)

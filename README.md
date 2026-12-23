@@ -34,11 +34,12 @@ A **1:1 visual, mechanical, and UI recreation** of **Aether Arcade** built in **
   - Offline Python DSP generator (`tools/build_studio_audio.py`, `numpy` + `scipy`) producing **21 multi-layered SFX** (`assets/audio/sfx/*.wav`: autocannon, harpoon, slag scatter, katana slash, dash, hit thud, crit shatter, parry clang, graze spark, barrel boom, player hurt, XP chime, level-up arpeggio, overdrive stab, shrine swell, boss foghorn, portal open, victory fanfare, UI click/hover, story radio chirp) and **5 seamless Forward-looping soundtracks** (`assets/audio/music/*.wav`: `bgm_hub`, `bgm_arcane`, `bgm_clockwork`, `bgm_abyss`, `bgm_neon_ronin`).
   - Imported with Godot 4.8 **QOA (`compress/mode=2`)** for tiny APK footprint and ultra-low Android CPU decode overhead.
   - Managed by **`autoloads/audio_fx.gd`** across a clean 4-bus hierarchy (`Master` → `Music`, `SFX`, `UI`) with 12-voice pooling, combo-escalating hit pitch, pentatonic XP chime chains, realm crossfades, automatic music ducking on boss warnings / story transmissions / victory fanfares, and independent **Music** & **SFX** toggles in Settings.
-- **Narrative, Dynamic Objectives & Story Codex (`autoloads/story_director.gd` — *The Shattered Meridian*)**:
-  - Unifies all 8 realms + Gauntlet under a lean indie-arcade chronicle: recover fractured **Meridian Shards** across sky, stone, time, storm, trench, ember, and neon rift.
-  - **`ui/story_hud.gd`**: Non-blocking diegetic overlay mounted in `GameShell` featuring a compact **top-right live Objective Tracker pill** (pulses gold on phase advance, clear of HP bars & touch controls) and a **bottom-center auto-fading Chronicle Transmission strip** with speaker emblem + `story_radio.wav` chirp (never halts 60 FPS gameplay!).
-  - **`LoadingScreen`**, **`VictoryOverlay`**, & **`WaveEndOverlay`** integrate each realm's **Act tag, briefing hook, and epilogue quote**.
-  - **`ui/codex_modal.gd` (`📖 Codex X/8` on Realm Selection)**: Scrollable *Chrono-Archive* dossier unlocking realm lore persistently in `SaveStore.unlocked_codex` upon realm clear (or Wave 3+ in standalone wave arenas).
+- **Minimalist Anthology Presentation (`autoloads/story_director.gd` + `ui/story_hud.gd` + `ui/codex_modal.gd`)**:
+  - Clean *UFO 50* / *Sekiro* / *Dead Cells* style framing with **zero** mid-fight radio popups, **zero** shard/crystal lore dumps, and **zero** header clutter.
+  - Each realm opens with a grounded 1-line premise on `LoadingScreen` and a brief **1.8s live-world Title Card** (hairline rule + title + 3-word goal like `HOLD THE BRIDGE` or `BREAK 3 CRUCIBLES`).
+  - Dramatic **non-blocking Boss Intro Strip** slides cleanly across the upper third on boss arrival (e.g., **`SHOGUN KUROGANE`** — *Blade of the Rain*, **`ANVIL COLOSSUS`** — *Heart of the Kiln*).
+  - Ultra-slim top-right counter chip (`SHRINES 1/3`, `CRUCIBLES 2/3`) appears **only** during active phase-1 milestones.
+  - **`★ Records X/8` modal** on Realm Selection lists personal bests, clears, and 1-line premises across all 8 realms.
 - **Android Haptics Fix & Combat Juice (`engine/combat_juice.gd` + `ui/touch_controls.gd`)**:
   - Tuned motor-effective Android durations (`22–92ms`) with explicit **`amplitude` (`0.52–1.0`)**, a `55ms` debounce guard so rapid hits don't cancel each other, tactile tap pulses on mobile ability buttons, an instant **test vibration pulse** when toggling Haptic Feedback ON in Settings, and verified `android.permission.VIBRATE` in exported APK manifests.
   - Added **Overdrive combo milestones** (`5×` Hot Streak / `10×` Blazing / `15×` Unstoppable / `25×` Godlike), combo fire-rate scaling, **`S`/`A`/`B`/`C` Style Ranks** on Victory & Wave End cards, and **`R` instant retry** (safely guarded so Settings modal never triggers retry).
@@ -47,7 +48,7 @@ A **1:1 visual, mechanical, and UI recreation** of **Aether Arcade** built in **
   - **Cinder-Rail**: Central rail track, 3 anvil pads, magma river trenches (`MELTED!` burn + combo extend), 6 iron cover pillars, 6 chain-detonating slag barrels, Colossus Phase 2 overheat & slam/charge telegraphs.
   - **Sky-Forge**: 4 brass sky-docks, 2 cyan slipstream boost lanes (`+30%` speed), 6 floating explosive fuel canisters, Dreadnought Phase 2 laser corridor, and **Graze Fever** (`2×` Nova blast + slow-mo).
   - **Abyssal Vault**: God-rays, 5 basalt cover pillars, 6 tethered chain sea-mines, 4 periodic hydrothermal steam vents, headlight cone, **Sonar-Stun `1.75×` Weak-Point Crits**, and Leviathan Phase 2 Thermal Frenzy.
-  - **Rift-Blade**: Rain-slick puddle reflections, 5 breakable Shrine Lanterns, Combat Director slot cap, Wave 3+ **Armored Brute**, Slicer aim-laser telegraph, and `0.088s` Parry Riposte hitstop.
+  - **Rift-Blade (*Rhythm-Duel* Samurai AI & Night-Rain Visuals)**: Active depth-lane prowling and flanking (zero passive waiting queues, no tinted clone enemies, no boxy flat props/lasers), ***iaijutsu* blade-glint tells** (`✦` cross-glint + breath-draw cue), **thin Posture / Guard-Break pips** (`2` for Ashigaru/Slicer, `4` for Shogun — finishers & parries crack posture into a `1.8×` execute stagger + Blink-Slash reset), slanted **neon rain streaks + elliptical wet-stone splash ripples**, soft radial lantern glow pools, fluttering diamond sakura petals, and brief parry/Shogun kill impact flashes.
   - **Astral Survivor**: Celestial Sanctuary Plaza, 8 destructible Astral Urns, Wave 3+ **Void Orb-Caster**, **Solar Shrine capture event** (global meteor wipe + full-map XP vacuum), and Eclipse Warden **Phase 2 Vortex Pull** (while keeping `+25%` enemy radii).
 - **Zero-Warning Codebase & Mobile 60 FPS Performance Architecture**:
   - **0 Errors / 0 Warnings, Per-State High-Res Pipeline & 6 Animated VFX Sheets**: Zero GDScript errors or warnings across all 16 scenes. `SpriteAtlas` now supports manifest-driven per-state `cols × rows` grids (`assets/sprites/state_manifest.json`, `≤ 2048px`, `4px` RGB-extruded alpha-bleed padding, `0.5px` UV inset, **ETC2 + mipmaps** for HD sheets, lazy per-realm loading/unloading) with automatic fallback to all **18** unified `6 × 1` `*_sheet.png` strips.
@@ -196,7 +197,7 @@ new-game-project/
 │   ├── sprite_atlas.gd              # Fonts, atlases, 6-frame sheet playback & zero-alloc live VFX helpers
 │   ├── leaderboard_service.gd       # Local cache + optional Firestore REST sync
 │   ├── audio_fx.gd                  # Real WAV SFX pool, looping music crossfade & auto-ducking
-│   └── story_director.gd            # Shattered Meridian lore, objectives, beats & Codex
+│   └── story_director.gd            # Minimalist anthology premises, entry goals & boss epithets
 ├── theme/
 │   └── aether_theme.gd              # StyleBoxFlat / Control styling helper factory
 ├── engine/
@@ -216,8 +217,8 @@ new-game-project/
 │   ├── settings_modal.{tscn,gd}
 │   ├── victory_overlay.{tscn,gd}    # Two-phase victory + Style Rank + epilogue quote
 │   ├── wave_end_overlay.gd          # Dedicated wave-survival end screen + Style Rank + epilogue
-│   ├── story_hud.gd                 # Top-right live Objective Tracker + bottom Chronicle transmissions
-│   ├── codex_modal.gd               # Scrollable Chrono-Archive Story Codex (X/8 Shards)
+│   ├── story_hud.gd                 # 1.8s Entry Title Card, Boss Intro Strip & slim milestone chip
+│   ├── codex_modal.gd               # Clean Cartridge Records modal (bests, clears & premises)
 │   ├── game_shell.{tscn,gd}
 │   ├── splash_screen.gd             # Animated widescreen startup splash
 │   ├── touch_controls.gd            # Multi-touch Joystick/D-Pad + action buttons

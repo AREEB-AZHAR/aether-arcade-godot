@@ -872,18 +872,17 @@ class _WorldDraw extends Node2D:
 		# 4 Floating Brass Sky-Docks, Tether Cables, Slipstream Boost Lanes & Fuel Canisters
 		var docks := [Vector2(-620.0, 0.0), Vector2(-120.0, -420.0), Vector2(-80.0, 420.0), Vector2(420.0, -340.0), Vector2(660.0, 0.0)]
 		for di in range(docks.size() - 1):
-			draw_line(docks[di], docks[di + 1], Color(0.22, 0.74, 0.97, 0.22), 2.5)
+			draw_line(docks[di], docks[di + 1], Color(0.22, 0.74, 0.97, 0.10), 1.4)
 		for dk: Vector2 in docks:
-			draw_circle(dk, 66.0, Color(0.11, 0.15, 0.26, 0.56))
-			draw_arc(dk, 66.0, 0.0, TAU, 24, Color(0.98, 0.75, 0.14, 0.36), 2.5)
-			draw_arc(dk, 46.0, now * 0.9, now * 0.9 + PI * 1.3, 18, Color(0.22, 0.74, 0.97, 0.28), 2.0)
+			draw_circle(dk, 60.0, Color(0.08, 0.11, 0.20, 0.22))
+			draw_arc(dk, 60.0, 0.0, TAU, 24, Color(0.98, 0.75, 0.14, 0.18), 1.6)
+			draw_arc(dk, 42.0, now * 0.9, now * 0.9 + PI * 1.3, 18, Color(0.22, 0.74, 0.97, 0.16), 1.4)
 		for sy_lane: float in [-210.0, 210.0]:
-			draw_rect(Rect2(-HALF_W + 40.0, sy_lane - 34.0, ARENA_W - 80.0, 68.0), Color(0.06, 0.71, 0.83, 0.08))
 			var sx_w := -HALF_W + fposmod(now * 260.0, 140.0)
 			while sx_w < HALF_W - 60.0:
 				if sx_w >= bounds.position.x - 60.0 and sx_w <= bounds.end.x + 60.0:
-					draw_line(Vector2(sx_w, sy_lane - 16.0), Vector2(sx_w + 26.0, sy_lane), Color(0.49, 0.89, 0.99, 0.28), 2.2)
-					draw_line(Vector2(sx_w, sy_lane + 16.0), Vector2(sx_w + 26.0, sy_lane), Color(0.49, 0.89, 0.99, 0.28), 2.2)
+					draw_line(Vector2(sx_w, sy_lane - 10.0), Vector2(sx_w + 34.0, sy_lane - 10.0), Color(0.49, 0.89, 0.99, 0.16), 1.4)
+					draw_line(Vector2(sx_w + 22.0, sy_lane + 10.0), Vector2(sx_w + 58.0, sy_lane + 10.0), Color(0.49, 0.89, 0.99, 0.12), 1.2)
 				sx_w += 140.0
 		for hz in game._hazards:
 			EnemyAI.draw_dash_corridor(self, Vector2(float(hz["x1"]), float(hz["y1"])), Vector2(float(hz["x2"]), float(hz["y2"])), float(hz["hw"]), clampf(float(hz["t"]) / float(hz["dur"]), 0.0, 1.0), Color("#f43f5e"))
