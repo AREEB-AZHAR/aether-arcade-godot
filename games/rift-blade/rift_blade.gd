@@ -147,6 +147,7 @@ func _setup_layers() -> void:
 	add_child(_world_node)
 	_world_draw = _WorldDraw.new(self)
 	_world_draw.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_world_draw.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
 	_world_node.add_child(_world_draw)
 	_hd_draw = _HDDraw.new(self)
 	_hd_draw.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
@@ -1016,34 +1017,79 @@ class _WorldDraw extends Node2D:
 		var bounds: Rect2 = game._cam.get_visible_bounds(vs, 160.0, alpha)
 		var now: float = game._now_sec
 
-		# 2.5D Shrine Street Deck & Curbs
+		# 2.5D Multi-District Shrine Bridge Deck (West Lantern Market -> Central Grand Torii -> East Pagoda Courtyard)
 		var deck_y := LANE_TOP - 18.0
 		var deck_h := (LANE_BOTTOM - LANE_TOP) + 54.0
-		draw_rect(Rect2(-HALF_W, deck_y, ARENA_W, deck_h), Color(18.0/255.0, 10.0/255.0, 32.0/255.0, 0.86))
-		draw_rect(Rect2(-HALF_W, deck_y, ARENA_W, 8.0), Color("#ec4899"))
-		draw_rect(Rect2(-HALF_W, LANE_BOTTOM + 28.0, ARENA_W, 6.0), Color(0.66, 0.33, 0.97, 0.85))
-		var mid_y := (LANE_TOP + LANE_BOTTOM) * 0.5
-		var lx := -HALF_W + 40.0
-		while lx < HALF_W - 40.0:
-			if lx + 64.0 >= bounds.position.x and lx <= bounds.end.x:
-				draw_rect(Rect2(lx, mid_y - 2.0, 56.0, 4.0), Color(0.22, 0.74, 0.97, 0.25))
-			lx += 120.0
-		# Soft Wet-Stone Ambient Lantern Reflections (concentric radial falloff, zero flat rects!)
-		var px_post := -HALF_W + 180.0
-		while px_post < HALF_W - 100.0:
-			if px_post >= bounds.position.x - 160.0 and px_post <= bounds.end.x + 160.0:
-				draw_rect(Rect2(px_post - 4.0, deck_y - 84.0, 8.0, 84.0), Color("#1e1028"))
-				draw_rect(Rect2(px_post - 20.0, deck_y - 84.0, 40.0, 6.0), Color("#ec4899"))
-				var g_rad := 12.0 + sin(now * 3.0 + px_post) * 1.4
-				draw_circle(Vector2(px_post, deck_y - 64.0), 7.5, Color(0.99, 0.62, 0.78, 0.90))
-				draw_circle(Vector2(px_post, deck_y - 64.0), g_rad * 1.8, Color(0.96, 0.28, 0.58, 0.12))
-				draw_circle(Vector2(px_post, deck_y - 64.0), g_rad * 3.6, Color(0.96, 0.28, 0.58, 0.05))
-				# Soft elliptical reflection pool on the wet bridge deck
-				draw_set_transform(Vector2(px_post, deck_y + 42.0), 0.0, Vector2(1.9, 0.42))
-				draw_circle(Vector2.ZERO, 44.0, Color(0.96, 0.28, 0.58, 0.07))
-				draw_circle(Vector2.ZERO, 22.0, Color(0.99, 0.55, 0.76, 0.08))
+		# Upper Temple Retaining Wall & Carved Vermilion Curb Cap
+		SpriteAtlas.draw_tiled_wall(self, "riftblade", Rect2(-HALF_W, deck_y - 40.0, ARENA_W, 40.0), Vector2i(2, 0), Vector2i(3, 0), 32.0)
+		# District Floor Tiling (GPU-batched hardware repeat!)
+		var west_r := Rect2(-HALF_W, deck_y, 784.0, deck_h)
+		if west_r.intersects(bounds):
+			SpriteAtlas.draw_tiled_rect(self, "riftblade", 0, 0, west_r, 32.0, Color(1, 1, 1, 0.94))
+			SpriteAtlas.draw_tiled_rect(self, "riftblade", 4, 0, Rect2(-HALF_W, deck_y, 784.0, 48.0), 32.0, Color(1, 1, 1, 0.92))
+		var mid_r := Rect2(-416.0, deck_y, 832.0, deck_h)
+		if mid_r.intersects(bounds):
+			SpriteAtlas.draw_tiled_rect(self, "riftblade", 1, 0, mid_r, 32.0, Color(1, 1, 1, 0.95))
+		var east_r := Rect2(416.0, deck_y, 784.0, deck_h)
+		if east_r.intersects(bounds):
+			SpriteAtlas.draw_tiled_rect(self, "riftblade", 0, 0, east_r, 32.0, Color(1, 1, 1, 0.94))
+			SpriteAtlas.draw_tiled_rect(self, "riftblade", 4, 0, Rect2(416.0, deck_y + deck_h - 64.0, 784.0, 64.0), 32.0, Color(1, 1, 1, 0.88))
+		# Neon-lit Stone Curb Edges (top & bottom of deck)
+		SpriteAtlas.draw_tiled_rect(self, "riftblade", 5, 0, Rect2(-HALF_W, deck_y, ARENA_W, 12.0), 32.0, Color.WHITE)
+		SpriteAtlas.draw_tiled_rect(self, "riftblade", 5, 0, Rect2(-HALF_W, LANE_BOTTOM + 24.0, ARENA_W, 12.0), 32.0, Color(0.75, 0.65, 1.0, 0.90))
+		# Recessed Brass Rain Drains along the lane
+		var dr_x := -HALF_W + 144.0
+		while dr_x < HALF_W - 100.0:
+			if dr_x >= bounds.position.x - 40.0 and dr_x <= bounds.end.x + 40.0:
+				SpriteAtlas.draw_tile(self, "riftblade", 7, 0, Rect2(dr_x - 16.0, deck_y + 18.0, 32.0, 32.0), Color(1, 1, 1, 0.85))
+			dr_x += 256.0
+		# District 1 (West Market): Market Eaves + Hanging Warm Paper Lanterns
+		var mx := -HALF_W + 120.0
+		while mx <= -480.0:
+			if mx >= bounds.position.x - 160.0 and mx <= bounds.end.x + 160.0:
+				draw_rect(Rect2(mx - 64.0, deck_y - 102.0, 128.0, 14.0), Color("#1e1028"))
+				draw_rect(Rect2(mx - 68.0, deck_y - 104.0, 136.0, 4.0), Color("#be123c"))
+				draw_rect(Rect2(mx - 54.0, deck_y - 88.0, 8.0, 52.0), Color("#261530"))
+				draw_rect(Rect2(mx + 46.0, deck_y - 88.0, 8.0, 52.0), Color("#261530"))
+				var sw := sin(now * 2.6 + mx * 0.01) * 2.5
+				draw_circle(Vector2(mx + sw, deck_y - 72.0), 26.0, Color(0.98, 0.45, 0.14, 0.14))
+				SpriteAtlas.draw_tile(self, "riftblade", 1, 1, Rect2(mx - 14.0 + sw, deck_y - 88.0, 28.0, 28.0))
+				draw_set_transform(Vector2(mx, deck_y + 38.0), 0.0, Vector2(1.8, 0.42))
+				draw_circle(Vector2.ZERO, 36.0, Color(0.98, 0.48, 0.16, 0.08))
 				draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-			px_post += 360.0
+			mx += 220.0
+		# District 2 (Central Grand Torii Crossing at x = 0): Towering Vermilion Torii + Carved Toro Lanterns
+		if bounds.intersects(Rect2(-340.0, deck_y - 210.0, 680.0, 260.0)):
+			for tx_p: float in [-132.0, 132.0]:
+				SpriteAtlas.draw_tile(self, "riftblade", 6, 0, Rect2(tx_p - 22.0, deck_y - 44.0, 44.0, 32.0))
+				draw_rect(Rect2(tx_p - 12.0, deck_y - 176.0, 24.0, 138.0), Color("#be123c"))
+				draw_rect(Rect2(tx_p - 12.0, deck_y - 176.0, 5.0, 138.0), Color("#f43f5e"))
+				draw_rect(Rect2(tx_p + 7.0, deck_y - 176.0, 5.0, 138.0), Color("#881337"))
+				SpriteAtlas.draw_tile(self, "riftblade", 2, 1, Rect2(tx_p - 18.0, deck_y - 68.0, 36.0, 36.0))
+			# Sweeping Torii Kasagi & Nuki beams + central gold plaque
+			draw_rect(Rect2(-188.0, deck_y - 184.0, 376.0, 14.0), Color("#1e1028"))
+			draw_rect(Rect2(-178.0, deck_y - 174.0, 356.0, 12.0), Color("#be123c"))
+			draw_rect(Rect2(-156.0, deck_y - 144.0, 312.0, 10.0), Color("#9f1239"))
+			draw_rect(Rect2(-18.0, deck_y - 172.0, 36.0, 34.0), Color("#1e1028"))
+			draw_rect(Rect2(-14.0, deck_y - 168.0, 28.0, 26.0), Color("#eab308"), false, 2.0)
+			# Soft crimson-neon rain reflection beneath Grand Torii
+			draw_set_transform(Vector2(0.0, deck_y + 58.0), 0.0, Vector2(2.6, 0.45))
+			draw_circle(Vector2.ZERO, 64.0, Color(0.93, 0.28, 0.58, 0.085))
+			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+			for lx_s: float in [-265.0, 265.0]:
+				draw_circle(Vector2(lx_s, deck_y - 54.0), 28.0, Color(0.99, 0.85, 0.42, 0.14 + sin(now * 3.5 + lx_s) * 0.03))
+				SpriteAtlas.draw_tile(self, "riftblade", 0, 1, Rect2(lx_s - 20.0, deck_y - 74.0, 40.0, 42.0))
+		# District 3 (East Pagoda Courtyard): Stepped Temple Buttresses & Stone Toro Lanterns
+		var ex_p := 520.0
+		while ex_p < HALF_W - 80.0:
+			if ex_p >= bounds.position.x - 160.0 and ex_p <= bounds.end.x + 160.0:
+				SpriteAtlas.draw_tile(self, "riftblade", 6, 0, Rect2(ex_p - 22.0, deck_y - 56.0, 44.0, 44.0))
+				draw_circle(Vector2(ex_p, deck_y - 78.0), 30.0, Color(0.66, 0.33, 0.97, 0.15 + sin(now * 3.2 + ex_p) * 0.04))
+				SpriteAtlas.draw_tile(self, "riftblade", 0, 1, Rect2(ex_p - 20.0, deck_y - 96.0, 40.0, 42.0))
+				draw_set_transform(Vector2(ex_p, deck_y + 42.0), 0.0, Vector2(1.9, 0.42))
+				draw_circle(Vector2.ZERO, 38.0, Color(0.66, 0.33, 0.97, 0.075))
+				draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+			ex_p += 240.0
 		# Subtle elliptical raindrop splash ripples on wet stone
 		for rp in game._ripples:
 			var rpos := Vector2(float(rp["x"]), float(rp["y"]))
@@ -1120,6 +1166,14 @@ class _WorldDraw extends Node2D:
 			draw_set_transform(Vector2(ptx, pty), rot, Vector2.ONE)
 			draw_colored_polygon(PackedVector2Array([Vector2(-s, 0.0), Vector2(0.0, -s * 0.48), Vector2(s, 0.0), Vector2(0.0, s * 0.48)]), Color(0.99, 0.72, 0.85, 0.62))
 			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+		# Subtle Translucent Foreground Bridge Railing Framing (below combat lane for 2.5D depth!)
+		draw_rect(Rect2(-HALF_W, LANE_BOTTOM + 24.0, ARENA_W, 5.0), Color(0.16, 0.08, 0.20, 0.44))
+		var fg_x := -HALF_W + 90.0
+		while fg_x < HALF_W - 60.0:
+			if fg_x >= bounds.position.x - 40.0 and fg_x <= bounds.end.x + 40.0:
+				SpriteAtlas.draw_tile(self, "riftblade", 3, 1, Rect2(fg_x - 16.0, LANE_BOTTOM + 14.0, 32.0, 32.0), Color(1.0, 1.0, 1.0, 0.44))
+			fg_x += 220.0
 
 		game._fx.render(self, bounds)
 
@@ -1199,7 +1253,8 @@ class _WorldDraw extends Node2D:
 		var mod := Color(2.0, 2.0, 2.0, 1.0) if float(e["hit_flash"]) > 0.0 else (Color("#fde047") if float(e["stun"]) > 0.0 else Color.WHITE)
 		var est := "hurt" if hurt_stun else ("attack" if atk_t > 0.0 else ("move" if moving else "idle"))
 		var et := maxf(0.0, float(e["atk_dur"]) - atk_t) if atk_t > 0.0 else eat
-		SpriteAtlas.draw_entity_state(self, "enemy_samurai", est, et, ep + Vector2(face * lunge, 6.0 - bob_y), 88.0, face < 0.0, 0.0, sc_xy, mod, true)
+		var sheet_key := "enemy_slicer" if str(e["type"]) == "slicer" else "enemy_samurai"
+		SpriteAtlas.draw_entity_state(self, sheet_key, est, et, ep + Vector2(face * lunge, 6.0 - bob_y), 90.0 if sheet_key == "enemy_slicer" else 88.0, face < 0.0, 0.0, sc_xy, mod, true)
 		var bw := 44.0
 		var ratio := clampf(float(e["hp"]) / float(e["max_hp"]), 0.0, 1.0)
 		var bar_y := ep.y - 94.0

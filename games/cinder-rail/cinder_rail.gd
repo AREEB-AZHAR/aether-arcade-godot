@@ -32,12 +32,18 @@ var _explosions: Array[Dictionary] = []
 var _shell_sparks: Array[Dictionary] = []
 var _chain_arcs: Array[Dictionary] = []
 var _pillars: Array[Dictionary] = []
+var _walls: Array[Rect2] = []
+var _wall_caps: Array[Vector2] = []
+var _sluices: Array[Rect2] = []
+var _bridges: Array[Rect2] = []
+var _braziers: Array[Vector2] = []
 var _barrels: Array[Dictionary] = []
 var _scorch: Array[Dictionary] = []
 var _hazards: Array[Dictionary] = []
 var _boss_p2_warned: bool = false
 var _bullets: Array[Dictionary] = []
 var _magma_bolts: Array[Dictionary] = []
+var _radar_accum: float = 0.0
 
 var _started: bool = false
 var _over: bool = false
@@ -60,9 +66,11 @@ var _boss_exposed: bool = false
 
 var _bg_canvas: _BgDraw
 var _world_node: Node2D
+var _tile_draw: _TileDraw
 var _world_draw: _WorldDraw
 var _hud_layer: CanvasLayer
 var _overlay_draw: _OverlayDraw
+var _radar_draw: _RadarDraw
 var _modal_root: ColorRect
 var _modal_card: PanelContainer
 var _modal_title: Label
@@ -95,6 +103,10 @@ func _setup_layers() -> void:
 
 	_world_node = Node2D.new()
 	add_child(_world_node)
+	_tile_draw = _TileDraw.new(self)
+	_tile_draw.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_tile_draw.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
+	_world_node.add_child(_tile_draw)
 	_world_draw = _WorldDraw.new(self)
 	_world_draw.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	_world_node.add_child(_world_draw)
@@ -106,29 +118,67 @@ func _setup_layers() -> void:
 	_hud_layer.add_child(_overlay_draw)
 	AetherTheme.fill_parent(_overlay_draw)
 
+func _is_in_magma(x: float, y: float) -> bool:
+	var pt := Vector2(x, y)
+	for br in _bridges:
+		if br.has_point(pt):
+			return false
+	for sl in _sluices:
+		if sl.has_point(pt):
+			return true
+	return false
+
 func _seed_world() -> void:
 	_bullets.clear(); _magma_bolts.clear(); _enemies.clear(); _corpses.clear(); _muzzle_flashes.clear(); _explosions.clear(); _shell_sparks.clear(); _chain_arcs.clear()
-	_pillars.clear(); _barrels.clear(); _scorch.clear(); _hazards.clear(); _boss_p2_warned = false
+	_pillars.clear(); _walls.clear(); _wall_caps.clear(); _sluices.clear(); _bridges.clear(); _braziers.clear()
+	_barrels.clear(); _scorch.clear(); _hazards.clear(); _boss_p2_warned = false
 	_fx.clear(); _orbs.clear(); _combo.reset(); _pulse.clear(); _boons.reset(); _last_stand.reset()
 	_over = false; _drafting = false; _death_t = 0.0; _victory_slow_mo = false
-	_kills = 0; _sparks = 0
+	_kills = 0; _sparks = 0; _radar_accum = 0.0
 	if _boon_modal != null: _boon_modal.visible = false
 	_slow_mo_timer = 0.0; _hitstop_timer = 0.0
 	_run_elapsed = 0.0; _last_wall_msec = 0
 	_crucibles_broken = 0; _boss_exposed = false; _hud_last_state = -1
 
+	# Ironworks Rail-Yard — Magma Sluices bridged by 3 wide Iron Rail-Crossings + Slag-Brick Blast Walls
+	_sluices = [
+		Rect2(-992.0, -480.0, 1504.0, 64.0),
+		Rect2(-992.0, 416.0, 1504.0, 64.0),
+	]
+	_bridges = [
+		Rect2(-672.0, -496.0, 160.0, 96.0), Rect2(-64.0, -496.0, 160.0, 96.0), Rect2(320.0, -496.0, 160.0, 96.0),
+		Rect2(-672.0, 400.0, 160.0, 96.0),  Rect2(-64.0, 400.0, 160.0, 96.0),  Rect2(320.0, 400.0, 160.0, 96.0),
+	]
+	_walls = [
+		Rect2(-380.0, -320.0, 44.0, 176.0), # NW Foundry Blast Wall
+		Rect2(-380.0, 144.0, 44.0, 176.0),  # SW Foundry Blast Wall
+		Rect2(140.0, -310.0, 152.0, 44.0),  # Central North Rail Divider
+		Rect2(140.0, 266.0, 152.0, 44.0),   # Central South Rail Divider
+		Rect2(500.0, -340.0, 44.0, 180.0),  # Anvil Hall North Gate
+		Rect2(500.0, 160.0, 44.0, 180.0),   # Anvil Hall South Gate
+	]
+	for w in _walls:
+		_wall_caps.append(w.position)
+		_wall_caps.append(Vector2(w.end.x - 32.0, w.end.y - 32.0))
+	_braziers = [
+		Vector2(-880.0, -92.0), Vector2(-880.0, 92.0),
+		Vector2(-420.0, -92.0), Vector2(-420.0, 92.0),
+		Vector2(455.0, -120.0), Vector2(455.0, 120.0),
+		Vector2(860.0, -280.0), Vector2(860.0, 280.0),
+	]
+
 	_player = {
-		"x": -620.0, "y": 0.0, "prev_x": -620.0, "prev_y": 0.0,
+		"x": -760.0, "y": 0.0, "prev_x": -760.0, "prev_y": 0.0,
 		"vx": 0.0, "vy": 0.0, "angle": 0.0, "aim_x": 1.0, "aim_y": 0.0,
 		"hp": 115.0, "max_hp": 115.0,
 		"fire_cd": 0.0, "charge_timer": 0.0, "charge_cd": 0.0, "quake_cd": 0.0,
 		"invuln": 0.0, "hit_flash": 0.0,
 		"recoil": 0.0, "anim_t": 0.0, "atk_anim": 0.0, "atk_dur": 0.24,
 	}
-	_cam.snap_to(-620.0, 0.0)
+	_cam.snap_to(-760.0, 0.0)
 
-	# 3 Magma Crucibles + Clockwork Forge-Spiders
-	var cpos := [Vector2(-120.0, -410.0), Vector2(-70.0, 410.0), Vector2(400.0, -330.0)]
+	# 3 Magma Crucibles (riveted catwalk bays) + Forge-Spiders & Iron Furnace War-Hounds
+	var cpos := [Vector2(-170.0, -565.0), Vector2(-130.0, 565.0), Vector2(380.0, -565.0)]
 	for i in range(cpos.size()):
 		var cp: Vector2 = cpos[i]
 		_enemies.append({
@@ -137,29 +187,46 @@ func _seed_world() -> void:
 			"detect_range": 640.0, "alerted": false, "hit_flash": 0.0, "phase_t": float(i),
 			"recoil": 0.0, "anim_t": float(i) * 0.5, "atk_anim": 0.0, "atk_dur": 0.24,
 		})
-		for d in range(2):
-			var off := Vector2(cos(float(d) * PI + 0.5) * 86.0, sin(float(d) * PI + 0.5) * 86.0)
-			var sp_e := {
-				"type": "spider", "x": cp.x + off.x, "y": cp.y + off.y, "hp": 84.0, "max_hp": 84.0,
-				"r": 24.0, "angle": PI, "fire_cd": 1.2 + float(d) * 0.4, "stun": 0.0,
-				"detect_range": 560.0, "alerted": false, "hit_flash": 0.0, "phase_t": float(i * 2 + d),
-				"recoil": 0.0, "anim_t": float(i * 2 + d) * 0.4, "atk_anim": 0.0, "atk_dur": 0.20,
-			}
-			EnemyAI.roll_elite(sp_e, 0.40)
-			_enemies.append(sp_e)
+		var sp_e := {
+			"type": "spider", "x": cp.x - 92.0, "y": cp.y + 16.0, "hp": 84.0, "max_hp": 84.0,
+			"r": 24.0, "angle": PI, "fire_cd": 1.2, "stun": 0.0,
+			"detect_range": 560.0, "alerted": false, "hit_flash": 0.0, "phase_t": float(i * 2),
+			"recoil": 0.0, "anim_t": float(i) * 0.4, "atk_anim": 0.0, "atk_dur": 0.20,
+		}
+		EnemyAI.roll_elite(sp_e, 0.38)
+		_enemies.append(sp_e)
+		var hd_e := {
+			"type": "hound", "x": cp.x + 92.0, "y": cp.y + 16.0, "hp": 96.0, "max_hp": 96.0,
+			"r": 24.0, "angle": PI, "fire_cd": 0.9 + float(i) * 0.25, "stun": 0.0,
+			"leap_state": "stalk", "leap_t": 0.0, "leap_dir": Vector2.LEFT,
+			"detect_range": 600.0, "alerted": false, "hit_flash": 0.0, "phase_t": float(i * 2 + 1),
+			"recoil": 0.0, "anim_t": float(i) * 0.6, "atk_anim": 0.0, "atk_dur": 0.26,
+		}
+		EnemyAI.roll_elite(hd_e, 0.35)
+		_enemies.append(hd_e)
+	# Roaming Central Rail-Yard Furnace Hound
+	var roam_h := {
+		"type": "hound", "x": 260.0, "y": 140.0, "hp": 96.0, "max_hp": 96.0,
+		"r": 24.0, "angle": PI, "fire_cd": 1.0, "stun": 0.0,
+		"leap_state": "stalk", "leap_t": 0.0, "leap_dir": Vector2.LEFT,
+		"detect_range": 580.0, "alerted": false, "hit_flash": 0.0, "phase_t": 2.2,
+		"recoil": 0.0, "anim_t": 0.5, "atk_anim": 0.0, "atk_dur": 0.26,
+	}
+	EnemyAI.roll_elite(roam_h, 0.35)
+	_enemies.append(roam_h)
 
-	# Molten Anvil Colossus Boss
+	# Molten Anvil Colossus Boss (East Anvil Hall)
 	_enemies.append({
-		"type": "boss", "x": 670.0, "y": 0.0, "hp": 1020.0, "max_hp": 1020.0,
+		"type": "boss", "x": 760.0, "y": 0.0, "hp": 1020.0, "max_hp": 1020.0,
 		"r": 68.0, "angle": PI, "fire_cd": 1.15, "volley_idx": 0, "stun": 0.0,
 		"detect_range": 860.0, "alerted": false, "hit_flash": 0.0, "phase_t": 0.0,
 		"recoil": 0.0, "anim_t": 0.0, "atk_anim": 0.0, "atk_dur": 0.28,
 	})
-	# Tactical Iron Barricades (real bullet/body cover)
-	for pp: Vector2 in [Vector2(-350.0, -195.0), Vector2(-350.0, 195.0), Vector2(40.0, -135.0), Vector2(40.0, 135.0), Vector2(360.0, -175.0), Vector2(360.0, 175.0)]:
-		_pillars.append({"x": pp.x, "y": pp.y, "r": 30.0})
+	# 4 Tactical Iron Anvil Stanchions (real bullet/body cover, zero wall overlap)
+	for pp: Vector2 in [Vector2(-540.0, -170.0), Vector2(-540.0, 170.0), Vector2(10.0, -145.0), Vector2(10.0, 145.0)]:
+		_pillars.append({"x": pp.x, "y": pp.y, "r": 28.0})
 	# 6 Explosive Slag Barrels (chain-detonate for massive AoE & combo extend!)
-	for bp: Vector2 in [Vector2(-240.0, -340.0), Vector2(-210.0, 320.0), Vector2(180.0, -290.0), Vector2(160.0, 290.0), Vector2(470.0, -190.0), Vector2(470.0, 190.0)]:
+	for bp: Vector2 in [Vector2(-240.0, -240.0), Vector2(-240.0, 240.0), Vector2(190.0, -175.0), Vector2(190.0, 175.0), Vector2(620.0, -210.0), Vector2(620.0, 210.0)]:
 		_barrels.append({"x": bp.x, "y": bp.y, "r": 18.0, "hp": 22.0, "flash": 0.0})
 	_update_hud()
 
@@ -321,8 +388,13 @@ func _process(_delta: float) -> void:
 	if _over and float(_player.get("hp", 1.0)) <= 0.0:
 		_death_t += wall_dt
 	_bg_canvas.queue_redraw()
+	_tile_draw.queue_redraw()
 	_world_draw.queue_redraw()
 	_overlay_draw.queue_redraw()
+	_radar_accum += wall_dt
+	if _radar_draw != null and _radar_accum >= SettingsStore.get_minimap_interval():
+		_radar_accum = 0.0
+		_radar_draw.queue_redraw()
 
 func _physics_process(raw_dt: float) -> void:
 	if _shell_paused or _drafting or not _started:
@@ -371,9 +443,9 @@ func _step(dt: float) -> void:
 			var ev := Vector2(float(e["x"]) - float(_player["x"]), float(e["y"]) - float(_player["y"]))
 			if ev.length() < float(e["r"]) + 30.0:
 				var kn := ev.normalized() if ev.length_squared() > 1.0 else Vector2(cos(float(_player["angle"])), sin(float(_player["angle"])))
-				if str(e["type"]) == "spider":
-					e["x"] = clampf(float(e["x"]) + kn.x * 460.0 * dt, -HALF_W + 30.0, HALF_W - 30.0)
-					e["y"] = clampf(float(e["y"]) + kn.y * 460.0 * dt, -HALF_H + 30.0, HALF_H - 30.0)
+				if str(e["type"]) in ["spider", "hound"]:
+					e["x"] = clampf(float(e["x"]) + kn.x * 460.0 * dt, -HALF_W + 40.0, HALF_W - 40.0)
+					e["y"] = clampf(float(e["y"]) + kn.y * 460.0 * dt, -HALF_H + 40.0, HALF_H - 40.0)
 					e["stun"] = maxf(float(e["stun"]), 0.28)
 				if str(e["type"]) != "boss" or _boss_exposed:
 					_damage_enemy(e, 26.0 * dt * 10.0)
@@ -386,12 +458,14 @@ func _step(dt: float) -> void:
 		_player["vy"] = lerpf(float(_player["vy"]), mv.y * spd, minf(1.0, dt * 10.0))
 	var nx_p := clampf(float(_player["x"]) + float(_player["vx"]) * dt, -HALF_W + 48.0, HALF_W - 48.0)
 	var ny_p := clampf(float(_player["y"]) + float(_player["vy"]) * dt, -HALF_H + 48.0, HALF_H - 48.0)
+	var pw_res := AetherPhysics.resolve_circle_rects(Vector2(nx_p, ny_p), 22.0, _walls)
+	nx_p = pw_res.x; ny_p = pw_res.y
 	for pl in _pillars:
 		var res := EnemyAI.resolve_circle_pillar(nx_p, ny_p, 22.0, float(pl["x"]), float(pl["y"]), float(pl["r"]))
 		nx_p = res.x; ny_p = res.y
 	_player["x"] = nx_p; _player["y"] = ny_p
-	# Molten Magma River Trenches along upper/lower edges (mild burn if player lingers off-charge)
-	if (ny_p < -462.0 or ny_p > 462.0) and float(_player["charge_timer"]) <= 0.0 and float(_player["invuln"]) <= 0.0:
+	# Unbridged Molten Magma Sluices burn if player steps off the iron rail-crossings without Piston Charge
+	if _is_in_magma(nx_p, ny_p) and float(_player["charge_timer"]) <= 0.0 and float(_player["invuln"]) <= 0.0:
 		_damage_player(10.0)
 
 	# 3-Pellet Molten Scatter-Cannon
@@ -506,7 +580,11 @@ func _update_bullets(dt: float, tight: Rect2) -> void:
 		b["x"] = nx; b["y"] = ny
 		if Vector2(nx - float(b["sx"]), ny - float(b["sy"])).length() > MAX_BULLET_RANGE or not tight.has_point(Vector2(nx, ny)):
 			_bullets.remove_at(i); i -= 1; continue
-		if EnemyAI.point_hits_pillar(nx, ny, float(b["r"]), _pillars):
+		var b_hit_w := false
+		for w in _walls:
+			if w.grow(float(b["r"])).has_point(Vector2(nx, ny)):
+				b_hit_w = true; break
+		if b_hit_w or EnemyAI.point_hits_pillar(nx, ny, float(b["r"]), _pillars):
 			_fx.spawn_burst(nx, ny, Color("#fde047"), 3, 90.0)
 			_bullets.remove_at(i); i -= 1; continue
 		var hit_br := false
@@ -545,7 +623,11 @@ func _update_magma_bolts(dt: float) -> void:
 			_magma_bolts.remove_at(i); i -= 1; continue
 		m["x"] = float(m["x"]) + float(m["vx"]) * dt
 		m["y"] = float(m["y"]) + float(m["vy"]) * dt
-		if EnemyAI.point_hits_pillar(float(m["x"]), float(m["y"]), float(m["r"]), _pillars):
+		var m_hit_w := false
+		for w in _walls:
+			if w.grow(float(m["r"])).has_point(Vector2(float(m["x"]), float(m["y"]))):
+				m_hit_w = true; break
+		if m_hit_w or EnemyAI.point_hits_pillar(float(m["x"]), float(m["y"]), float(m["r"]), _pillars):
 			_fx.spawn_burst(float(m["x"]), float(m["y"]), Color("#f97316"), 4, 95.0)
 			_magma_bolts.remove_at(i); i -= 1; continue
 		if Vector2(float(m["x"]) - px, float(m["y"]) - py).length() < float(m["r"]) + 16.0:
@@ -584,14 +666,16 @@ func _update_enemies(dt: float) -> void:
 			var spd := 165.0 if dist > 175.0 else -42.0
 			var steer_x := cos(ta) * spd + (-sin(ta) * flank_sign * 72.0 if dist < 340.0 else 0.0) + sep.x
 			var steer_y := sin(ta) * spd + (cos(ta) * flank_sign * 72.0 if dist < 340.0 else 0.0) + sep.y
-			var ex_n := clampf(float(e["x"]) + steer_x * dt, -HALF_W + 30.0, HALF_W - 30.0)
-			var ey_n := clampf(float(e["y"]) + steer_y * dt, -HALF_H + 30.0, HALF_H - 30.0)
+			var ex_n := clampf(float(e["x"]) + steer_x * dt, -HALF_W + 44.0, HALF_W - 44.0)
+			var ey_n := clampf(float(e["y"]) + steer_y * dt, -HALF_H + 44.0, HALF_H - 44.0)
+			var ew_res := AetherPhysics.resolve_circle_rects(Vector2(ex_n, ey_n), float(e["r"]), _walls)
+			ex_n = ew_res.x; ey_n = ew_res.y
 			for pl in _pillars:
 				var pres := EnemyAI.resolve_circle_pillar(ex_n, ey_n, float(e["r"]), float(pl["x"]), float(pl["y"]), float(pl["r"]))
 				ex_n = pres.x; ey_n = pres.y
 			e["x"] = ex_n; e["y"] = ey_n
-			# Environmental hazard kill bonus: knocking/luring spiders into upper/lower magma trenches melts them!
-			if ey_n < -456.0 or ey_n > 456.0:
+			# Environmental hazard kill bonus: knocking/luring spiders into unbridged magma sluices melts them!
+			if _is_in_magma(ex_n, ey_n):
 				e["burn_cd"] = float(e.get("burn_cd", 0.0)) - dt
 				if float(e["burn_cd"]) <= 0.0:
 					e["burn_cd"] = 0.45
@@ -599,7 +683,7 @@ func _update_enemies(dt: float) -> void:
 					_combo.extend_timer(1.4)
 					_damage_enemy(e, 34.0)
 					continue
-			if float(e["fire_cd"]) <= 0.0 and dist < 480.0:
+			if float(e["fire_cd"]) <= 0.0 and dist < 480.0 and AetherPhysics.has_line_of_sight(ex_n, ey_n, px, py, _walls):
 				e["fire_cd"] = 1.45
 				e["atk_anim"] = 0.20; e["atk_dur"] = 0.20; e["recoil"] = 3.5
 				var ex := float(e["x"]); var ey := float(e["y"])
@@ -611,6 +695,49 @@ func _update_enemies(dt: float) -> void:
 					"a": la, "life": 0.16, "max": 0.16, "s": 0.65, "style": "fire",
 					"outer": Color("#f97316"), "mid": Color("#fde047"), "core": Color.WHITE,
 				})
+		elif etype == "hound":
+			var lst := str(e.get("leap_state", "stalk"))
+			var ex_n := float(e["x"]); var ey_n := float(e["y"])
+			if lst == "telegraph":
+				e["leap_t"] = float(e["leap_t"]) - dt
+				if float(e["leap_t"]) <= 0.0:
+					e["leap_state"] = "leap"
+					e["leap_t"] = 0.26
+					e["atk_anim"] = 0.26; e["atk_dur"] = 0.26
+					AudioFX.play("dash_whoosh", 1.15, -4.0, 90)
+			elif lst == "leap":
+				e["leap_t"] = float(e["leap_t"]) - dt
+				var ldir: Vector2 = e["leap_dir"]
+				ex_n = clampf(ex_n + ldir.x * 520.0 * dt, -HALF_W + 44.0, HALF_W - 44.0)
+				ey_n = clampf(ey_n + ldir.y * 520.0 * dt, -HALF_H + 44.0, HALF_H - 44.0)
+				if Vector2(ex_n - px, ey_n - py).length() <= float(e["r"]) + 20.0 and float(_player["charge_timer"]) <= 0.0:
+					_damage_player(15.0)
+					e["leap_state"] = "stalk"; e["fire_cd"] = 1.50
+				elif float(e["leap_t"]) <= 0.0:
+					e["leap_state"] = "stalk"; e["fire_cd"] = 1.40
+			else:
+				var sep := EnemyAI.compute_separation(e, _enemies, 66.0, 120.0)
+				ex_n = clampf(ex_n + (cos(ta) * 205.0 + sep.x) * dt, -HALF_W + 44.0, HALF_W - 44.0)
+				ey_n = clampf(ey_n + (sin(ta) * 205.0 + sep.y) * dt, -HALF_H + 44.0, HALF_H - 44.0)
+				if float(e["fire_cd"]) <= 0.0 and dist < 260.0 and AetherPhysics.has_line_of_sight(ex_n, ey_n, px, py, _walls):
+					e["leap_state"] = "telegraph"
+					e["leap_t"] = 0.45
+					e["leap_dir"] = Vector2(cos(ta), sin(ta))
+					_fx.spawn_ring(ex_n, ey_n, 46.0, Color("#f97316"), 0.32, 2.6)
+			var hw_res := AetherPhysics.resolve_circle_rects(Vector2(ex_n, ey_n), float(e["r"]), _walls)
+			ex_n = hw_res.x; ey_n = hw_res.y
+			for pl in _pillars:
+				var pres := EnemyAI.resolve_circle_pillar(ex_n, ey_n, float(e["r"]), float(pl["x"]), float(pl["y"]), float(pl["r"]))
+				ex_n = pres.x; ey_n = pres.y
+			e["x"] = ex_n; e["y"] = ey_n
+			if _is_in_magma(ex_n, ey_n):
+				e["burn_cd"] = float(e.get("burn_cd", 0.0)) - dt
+				if float(e["burn_cd"]) <= 0.0:
+					e["burn_cd"] = 0.45
+					_fx.spawn_text(ex_n, ey_n - 26.0, "🔥 MELTED!", Color("#fde047"), 1.05)
+					_combo.extend_timer(1.4)
+					_damage_enemy(e, 36.0)
+					continue
 		elif etype == "crucible":
 			if float(e["fire_cd"]) <= 0.0 and dist < 600.0:
 				e["fire_cd"] = 1.75
@@ -748,7 +875,7 @@ func _damage_enemy(e: Dictionary, dmg: float, is_crit: bool = false, is_heavy: b
 	if float(e["hp"]) <= 0.0:
 		var ex := float(e["x"]); var ey := float(e["y"]); var etype := str(e["type"])
 		var aff := str(e.get("elite", "")); var max_hp_e := float(e["max_hp"])
-		var death_key := "boss_colossus" if etype == "boss" else ("subboss_crucible" if etype == "crucible" else "enemy_forge_spider")
+		var death_key := "boss_colossus" if etype == "boss" else ("subboss_crucible" if etype == "crucible" else ("enemy_cinder_hound" if etype == "hound" else "enemy_forge_spider"))
 		if SpriteAtlas.has_entity_state(death_key, "death"):
 			var ea_d := float(e["angle"])
 			_corpses.append({
@@ -842,6 +969,13 @@ func _build_hud() -> void:
 	_charge_bar = _make_bar(vvb, "DASH", Color("#fbbf24"))
 	vit.add_child(vvb); _hud_layer.add_child(vit)
 
+	var radar_box := PanelContainer.new()
+	radar_box.position = Vector2(12, 92); radar_box.custom_minimum_size = Vector2(92, 92)
+	radar_box.add_theme_stylebox_override("panel", AetherTheme.box(Color(16.0/255.0, 8.0/255.0, 10.0/255.0, 0.84), Color(249.0/255.0, 115.0/255.0, 22.0/255.0, 0.36), 1, 14, 0, 0))
+	_radar_draw = _RadarDraw.new(self)
+	_radar_draw.custom_minimum_size = Vector2(92, 92)
+	radar_box.add_child(_radar_draw); _hud_layer.add_child(radar_box)
+
 	var top_c := CenterContainer.new(); top_c.set_anchors_preset(Control.PRESET_TOP_WIDE); top_c.offset_top = 12; top_c.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var ovb := VBoxContainer.new(); ovb.alignment = BoxContainer.ALIGNMENT_CENTER; ovb.add_theme_constant_override("separation", 6)
 	var op := PanelContainer.new(); op.add_theme_stylebox_override("panel", AetherTheme.box(Color(7.0/255.0, 10.0/255.0, 20.0/255.0, 0.86), Color("#f97316"), 1, 12, 14, 6))
@@ -919,6 +1053,75 @@ class _BgDraw extends Control:
 	func _draw() -> void:
 		SpriteAtlas.draw_parallax_backdrop(self, size, game._cam.x, game._cam.y, "cinder", game._now_sec, Color("#12080a"))
 
+class _TileDraw extends Node2D:
+	## Crisp NEAREST pixel-art Ironworks Rail-Yard deck, magma sluices, rail-crossings, blast walls & slag barrels
+	var game
+	func _init(g) -> void:
+		game = g
+	func _draw() -> void:
+		var vs: Vector2 = game.get_viewport().get_visible_rect().size
+		var alpha := Engine.get_physics_interpolation_fraction()
+		game._cam.apply_to_transform(game._world_node, vs, alpha)
+		var bounds: Rect2 = game._cam.get_visible_bounds(vs, 140.0, alpha)
+		var now: float = game._now_sec
+		# 1. Forged Iron Flagstone Main Deck + Riveted Catwalk Crucible Bays
+		SpriteAtlas.draw_tiled_rect(self, "cinder", 0, 0, Rect2(-HALF_W, -HALF_H, ARENA_W, ARENA_H), 32.0, Color(1, 1, 1, 0.80))
+		for cw: Rect2 in [
+			Rect2(-1024.0, -688.0, 1568.0, 208.0),
+			Rect2(-1024.0, 480.0, 1568.0, 208.0),
+			Rect2(544.0, -480.0, 512.0, 960.0),
+		]:
+			if cw.intersects(bounds):
+				SpriteAtlas.draw_tiled_rect(self, "cinder", 1, 0, cw, 32.0, Color(1, 1, 1, 0.88))
+		# 2. Central Bolted Steel Rail Track leading straight to the Anvil Colossus Hall
+		var track_r := Rect2(-HALF_W, -48.0, ARENA_W, 96.0)
+		if track_r.intersects(bounds):
+			SpriteAtlas.draw_tiled_rect(self, "cinder", 4, 0, track_r, 32.0, Color(1, 1, 1, 0.94))
+		# 3. Flowing Molten Magma Sluices + 3 Iron Rail-Crossings per side
+		var lava_m := Color(1.0, 0.90 + sin(now * 4.2) * 0.10, 0.85, 0.92)
+		for sl: Rect2 in game._sluices:
+			if sl.intersects(bounds):
+				SpriteAtlas.draw_tiled_rect(self, "cinder", 5, 0, sl, 32.0, lava_m)
+				draw_rect(sl, Color(0.98, 0.62, 0.18, 0.55), false, 2.0)
+		for br: Rect2 in game._bridges:
+			if br.intersects(bounds):
+				draw_rect(Rect2(br.position + Vector2(0, 4), br.size), Color(0.05, 0.02, 0.03, 0.55))
+				SpriteAtlas.draw_tiled_rect(self, "cinder", 7, 0, br, 32.0, Color.WHITE)
+				draw_rect(br, Color("#f59e0b"), false, 2.0)
+		# 4. Crucible Foundry Pad Rings
+		for c_pad: Vector2 in [Vector2(-170.0, -565.0), Vector2(-130.0, 565.0), Vector2(380.0, -565.0), Vector2(760.0, 0.0)]:
+			if bounds.has_point(c_pad):
+				draw_circle(c_pad, 58.0, Color(0.08, 0.04, 0.05, 0.34))
+				draw_arc(c_pad, 58.0, 0.0, TAU, 24, Color(0.98, 0.45, 0.09, 0.34), 2.0)
+		# 5. Architectural Foundry Blast Walls + Iron Bastion Caps
+		for w: Rect2 in game._walls:
+			if not w.intersects(bounds): continue
+			draw_rect(Rect2(w.position + Vector2(6, 8), w.size), Color(0.05, 0.02, 0.03, 0.68))
+			SpriteAtlas.draw_tiled_wall(self, "cinder", w, Vector2i(2, 0), Vector2i(3, 0), 32.0)
+			draw_rect(w, Color(0.96, 0.58, 0.14, 0.48), false, 2.0)
+		for cp: Vector2 in game._wall_caps:
+			var cr := Rect2(cp.x, cp.y, 32.0, 32.0)
+			if cr.intersects(bounds):
+				SpriteAtlas.draw_tile(self, "cinder", 6, 0, cr)
+		# 6. Iron Anvil Cover Pillars, Glowing Forge Braziers & Pixel-Art Explosive Slag Barrels
+		for pl in game._pillars:
+			var pp := Vector2(float(pl["x"]), float(pl["y"])); var pr := float(pl["r"])
+			if not bounds.has_point(pp): continue
+			draw_circle(pp + Vector2(4, 6), pr + 3.0, Color(0.05, 0.02, 0.03, 0.56))
+			SpriteAtlas.draw_tile(self, "cinder", 6, 0, Rect2(pp.x - pr, pp.y - pr, pr * 2.0, pr * 2.0))
+			draw_rect(Rect2(pp.x - pr, pp.y - pr, pr * 2.0, pr * 2.0), Color("#f59e0b"), false, 1.8)
+		for bz: Vector2 in game._braziers:
+			if not bounds.has_point(bz): continue
+			draw_circle(bz, 28.0, Color(0.98, 0.45, 0.09, 0.16 + sin(now * 7.0 + bz.x) * 0.05))
+			SpriteAtlas.draw_tile(self, "cinder", 1, 1, Rect2(bz.x - 16.0, bz.y - 16.0, 32.0, 32.0))
+		for br in game._barrels:
+			var bp := Vector2(float(br["x"]), float(br["y"]))
+			if not bounds.has_point(bp): continue
+			var bfl := float(br["flash"]) > 0.0
+			draw_circle(bp, 22.0, Color(0.98, 0.35, 0.08, 0.22 + sin(now * 6.0 + bp.x) * 0.07))
+			SpriteAtlas.draw_tile(self, "cinder", 0, 1, Rect2(bp.x - 19.0, bp.y - 19.0, 38.0, 38.0), Color(2.0, 2.0, 2.0, 1.0) if bfl else Color.WHITE)
+		draw_rect(Rect2(-HALF_W, -HALF_H, ARENA_W, ARENA_H), Color(0.98, 0.45, 0.09, 0.44), false, 3.0)
+
 class _WorldDraw extends Node2D:
 	const COL_FLASH := Color(2.0, 2.0, 2.0, 1.0)
 	const COL_STUN := Color("#fde047")
@@ -934,29 +1137,8 @@ class _WorldDraw extends Node2D:
 	func _draw() -> void:
 		var vs: Vector2 = game.get_viewport().get_visible_rect().size
 		var alpha := Engine.get_physics_interpolation_fraction()
-		game._cam.apply_to_transform(game._world_node, vs, alpha)
 		var bounds: Rect2 = game._cam.get_visible_bounds(vs, 140.0, alpha)
 		var now: float = game._now_sec
-		# Foundry Rail-Yard Deck, Magma River Trenches, Rail Track & Anvil Platforms
-		draw_rect(Rect2(-HALF_W, -HALF_H, ARENA_W, ARENA_H), Color(0.06, 0.04, 0.05, 0.24))
-		var lava_p := 0.72 + sin(now * 3.8) * 0.16
-		draw_rect(Rect2(-HALF_W, -HALF_H, ARENA_W, 82.0), Color(0.92, 0.24, 0.04, 0.16 * lava_p))
-		draw_rect(Rect2(-HALF_W, HALF_H - 82.0, ARENA_W, 82.0), Color(0.92, 0.24, 0.04, 0.16 * lava_p))
-		draw_line(Vector2(-HALF_W, -458.0), Vector2(HALF_W, -458.0), Color(0.98, 0.56, 0.18, 0.36), 2.0)
-		draw_line(Vector2(-HALF_W, 458.0), Vector2(HALF_W, 458.0), Color(0.98, 0.56, 0.18, 0.36), 2.0)
-		# Central Steel Rail Track + Sleepers (subtle weathered iron)
-		draw_rect(Rect2(-HALF_W, -38.0, ARENA_W, 76.0), Color(0.09, 0.07, 0.08, 0.30))
-		var tx := -HALF_W + 24.0
-		while tx < HALF_W:
-			if tx >= bounds.position.x - 20.0 and tx <= bounds.end.x + 20.0:
-				draw_rect(Rect2(tx, -32.0, 9.0, 64.0), Color(0.20, 0.15, 0.13, 0.38))
-			tx += 52.0
-		draw_line(Vector2(-HALF_W, -24.0), Vector2(HALF_W, -24.0), Color(0.58, 0.62, 0.68, 0.42), 2.4)
-		draw_line(Vector2(-HALF_W, 24.0), Vector2(HALF_W, 24.0), Color(0.58, 0.62, 0.68, 0.42), 2.4)
-		# 3 Anvil Foundry Pads under Crucibles (subtle dark ring)
-		for c_pad: Vector2 in [Vector2(-120.0, -410.0), Vector2(-70.0, 410.0), Vector2(400.0, -330.0)]:
-			draw_circle(c_pad, 58.0, Color(0.08, 0.06, 0.07, 0.28))
-			draw_arc(c_pad, 58.0, 0.0, TAU, 24, Color(0.98, 0.45, 0.09, 0.22), 1.8)
 		# Scorch Decals & Ground Hazard Telegraphs
 		for sc in game._scorch:
 			var sa := clampf(float(sc["life"]) / 8.0, 0.0, 1.0) * 0.45
@@ -967,18 +1149,6 @@ class _WorldDraw extends Node2D:
 				EnemyAI.draw_impact_circle(self, Vector2(float(hz["x"]), float(hz["y"])), float(hz["r"]), hp, Color("#ef4444"))
 			else:
 				EnemyAI.draw_dash_corridor(self, Vector2(float(hz["x1"]), float(hz["y1"])), Vector2(float(hz["x2"]), float(hz["y2"])), float(hz["hw"]), hp, Color("#f97316"))
-		# Iron Cover Pillars & Explosive Slag Barrels
-		for pl in game._pillars:
-			EnemyAI.draw_cover_pillar(self, Vector2(float(pl["x"]), float(pl["y"])), float(pl["r"]), Color("#3b3538"), Color("#f59e0b"), Color(0.98, 0.45, 0.09, 0.16))
-		for br in game._barrels:
-			var bp := Vector2(float(br["x"]), float(br["y"]))
-			if not bounds.has_point(bp): continue
-			var bfl := float(br["flash"]) > 0.0
-			draw_circle(bp, 22.0, Color(0.98, 0.35, 0.08, 0.25 + sin(now * 6.0 + bp.x) * 0.08))
-			draw_circle(bp, float(br["r"]), Color.WHITE if bfl else Color("#991b1b"))
-			draw_arc(bp, float(br["r"]) - 3.0, 0.0, TAU, 14, Color("#fde047"), 2.4)
-			draw_circle(bp, 5.5, Color("#fb923c"))
-		draw_rect(Rect2(-HALF_W, -HALF_H, ARENA_W, ARENA_H), Color(0.98, 0.45, 0.09, 0.34), false, 3.0)
 		game._orbs.render(self, now, bounds)
 
 		var p: Dictionary = game._player
@@ -1018,6 +1188,19 @@ class _WorldDraw extends Node2D:
 					draw_circle(ep, 34.0, COL_ORANGE_GLOW)
 					draw_arc(ep, 32.0, -now * 2.0, -now * 2.0 + PI * 1.5, 24, COL_ORANGE, 3.5)
 					draw_circle(ep, 16.0 + sin(now * 6.0) * 1.6, COL_STUN)
+			elif etype == "hound":
+				var h_tel := str(e.get("leap_state", "")) == "telegraph"
+				var h_leap := str(e.get("leap_state", "")) == "leap"
+				if h_tel:
+					var ldir: Vector2 = e["leap_dir"]
+					draw_line(ep, ep + ldir * 160.0, Color(0.98, 0.56, 0.12, 0.62), 3.0)
+					draw_circle(ep, 30.0, Color(0.98, 0.45, 0.09, 0.24))
+				var hst := "hurt" if (flash or stunned) else ("attack" if (h_leap or float(e["atk_anim"]) > 0.0) else ("move" if bool(e["alerted"]) else "idle"))
+				var ht := maxf(0.0, float(e["atk_dur"]) - float(e["atk_anim"])) if hst == "attack" else eat
+				var h_bob := absf(sin(eat * 12.0)) * 3.0 if (bool(e["alerted"]) and not h_leap) else 0.0
+				var h_sc := Vector2(1.16, 0.88) if h_leap else Vector2.ONE
+				# enemy_cinder_hound faces LEFT natively -> flip when player is to its right
+				SpriteAtlas.draw_entity_state(self, "enemy_cinder_hound", hst, ht, draw_p + Vector2(0.0, -h_bob), 66.0, ep.x < ppos.x, 0.0, h_sc, mod)
 			else:
 				var est := "hurt" if (flash or stunned) else ("attack" if float(e["atk_anim"]) > 0.0 else ("move" if bool(e["alerted"]) else "idle"))
 				var et := maxf(0.0, float(e["atk_dur"]) - float(e["atk_anim"])) if est == "attack" else eat
@@ -1102,3 +1285,23 @@ class _OverlayDraw extends Control:
 			var cp := Vector2(clampf(c.x + dir.x * (size.x * 0.44), 44.0, size.x - 44.0), clampf(c.y + dir.y * (size.y * 0.40), 92.0, size.y - 52.0))
 			draw_circle(cp, 8.0, Color("#f97316") if etype == "crucible" else Color("#ef4444"))
 			draw_circle(cp, 3.5, Color.WHITE)
+
+class _RadarDraw extends Control:
+	var game
+	func _init(g) -> void:
+		game = g; mouse_filter = Control.MOUSE_FILTER_IGNORE
+	func _draw() -> void:
+		var sx := (size.x - 10.0) / ARENA_W
+		var sy := (size.y - 10.0) / ARENA_H
+		var ox := size.x * 0.5; var oy := size.y * 0.5
+		for sl: Rect2 in game._sluices:
+			draw_rect(Rect2(ox + sl.position.x * sx, oy + sl.position.y * sy, maxf(2.0, sl.size.x * sx), maxf(2.0, sl.size.y * sy)), Color(0.92, 0.30, 0.06, 0.55))
+		for w: Rect2 in game._walls:
+			draw_rect(Rect2(ox + w.position.x * sx, oy + w.position.y * sy, maxf(2.0, w.size.x * sx), maxf(2.0, w.size.y * sy)), Color(0.55, 0.42, 0.36, 0.88))
+		for e in game._enemies:
+			var et := str(e["type"])
+			var ep := Vector2(ox + float(e["x"]) * sx, oy + float(e["y"]) * sy)
+			var col := Color("#ef4444") if et == "boss" else (Color("#f97316") if et == "crucible" else Color("#fde047"))
+			draw_circle(ep, 4.2 if et == "boss" else (3.4 if et == "crucible" else 2.0), col)
+		var pp := Vector2(ox + float(game._player["x"]) * sx, oy + float(game._player["y"]) * sy)
+		draw_circle(pp, 3.0, Color.WHITE)

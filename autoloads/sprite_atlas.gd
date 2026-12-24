@@ -66,10 +66,10 @@ const ANIM_FPS_ATTACK: float = 14.0
 const _ATTACK_SEQ: Array[int] = [4, 4, 1, 0]
 const SHEET_KEYS: Array[String] = [
 	"hero_skyship", "enemy_skydrone", "boss_dreadnought",
-	"hero_bathysphere", "enemy_kraken_drone", "boss_leviathan",
-	"hero_mech", "enemy_forge_spider", "boss_colossus",
-	"hero_ronin", "enemy_samurai", "boss_shogun",
-	"hero_paladin", "enemy_void_wraith", "boss_eclipse_warden",
+	"hero_bathysphere", "enemy_kraken_drone", "enemy_angler_lurker", "boss_leviathan",
+	"hero_mech", "enemy_forge_spider", "enemy_cinder_hound", "boss_colossus",
+	"hero_ronin", "enemy_samurai", "enemy_slicer", "boss_shogun",
+	"hero_paladin", "enemy_void_wraith", "enemy_void_charger", "enemy_void_caster", "boss_eclipse_warden",
 	"subboss_crucible", "subboss_relay", "subboss_frigate",
 ]
 var sheet_textures: Dictionary = {}
@@ -650,6 +650,14 @@ func _load_world_art() -> void:
 		var m_tex := load("res://assets/art/bg_%s_mid.png" % extra_theme) as Texture2D
 		var n_tex := load("res://assets/art/bg_%s_near.png" % extra_theme) as Texture2D
 		parallax_textures[extra_theme] = [f_tex, m_tex, n_tex]
+	for tile_theme in ["abyssal", "cinder", "riftblade", "astral"]:
+		var extra_atlas := _load_raw_image("res://assets/art/tiles-%s.png" % tile_theme)
+		if extra_atlas != null:
+			atlas_textures[tile_theme] = ImageTexture.create_from_image(extra_atlas)
+			for row in range(2):
+				for col in range(8):
+					var t_img := extra_atlas.get_region(Rect2i(col * TILE_SIZE, row * TILE_SIZE, TILE_SIZE, TILE_SIZE))
+					tile_cache["%s:%d:%d" % [tile_theme, col, row]] = ImageTexture.create_from_image(t_img)
 
 func draw_parallax_backdrop(ci: CanvasItem, view_size: Vector2, cam_x: float, cam_y: float, theme_key: String, now_sec: float, fallback_col: Color) -> void:
 	ci.draw_rect(Rect2(Vector2.ZERO, view_size), fallback_col)

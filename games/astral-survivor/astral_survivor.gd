@@ -31,6 +31,8 @@ var _solar_flares: Array[Dictionary] = []
 var _gems: Array[Dictionary] = []
 var _arcs: Array[Dictionary] = []
 var _urns: Array[Dictionary] = []
+var _walls: Array[Rect2] = []
+var _wall_caps: Array[Vector2] = []
 var _enemy_orbs: Array[Dictionary] = []
 var _shrine: Dictionary = {}
 var _shrine_spawn_cd: float = 12.0
@@ -65,6 +67,7 @@ var _magnet_r: float = 145.0
 
 var _bg_canvas: _BgDraw
 var _world_node: Node2D
+var _tile_draw: _TileDraw
 var _world_draw: _WorldDraw
 var _hud_layer: CanvasLayer
 var _overlay_draw: _OverlayDraw
@@ -105,6 +108,10 @@ func _setup_layers() -> void:
 
 	_world_node = Node2D.new()
 	add_child(_world_node)
+	_tile_draw = _TileDraw.new(self)
+	_tile_draw.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_tile_draw.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
+	_world_node.add_child(_tile_draw)
 	_world_draw = _WorldDraw.new(self)
 	_world_draw.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	_world_node.add_child(_world_draw)
@@ -118,7 +125,17 @@ func _setup_layers() -> void:
 
 func _seed_world() -> void:
 	_enemies.clear(); _gems.clear(); _arcs.clear(); _spatial.clear(); _solar_flares.clear()
-	_urns.clear(); _enemy_orbs.clear(); _shrine = {}; _shrine_spawn_cd = 12.0
+	_urns.clear(); _walls.clear(); _wall_caps.clear(); _enemy_orbs.clear(); _shrine = {}; _shrine_spawn_cd = 12.0
+	# Starlight Observatory Sanctum — 4 Outer Ruined Marble Bastion Courts (huge 320px+ kite avenues, hard cover vs Orb-Casters!)
+	_walls = [
+		Rect2(-680.0, -450.0, 210.0, 40.0), Rect2(-680.0, -410.0, 40.0, 150.0), # NW Ruined Bastion
+		Rect2(470.0, -450.0, 210.0, 40.0),  Rect2(640.0, -410.0, 40.0, 150.0),  # NE Ruined Bastion
+		Rect2(-680.0, 410.0, 210.0, 40.0),  Rect2(-680.0, 260.0, 40.0, 150.0),  # SW Ruined Bastion
+		Rect2(470.0, 410.0, 210.0, 40.0),   Rect2(640.0, 260.0, 40.0, 150.0),   # SE Ruined Bastion
+	]
+	for w in _walls:
+		_wall_caps.append(w.position)
+		_wall_caps.append(Vector2(w.end.x - 32.0, w.end.y - 32.0))
 	for ui in range(8):
 		var ua := float(ui) * (TAU / 8.0) + 0.35
 		_urns.append({"x": cos(ua) * 340.0, "y": sin(ua) * 280.0, "r": 18.0, "hp": 1.0})
@@ -231,6 +248,7 @@ func _process(_delta: float) -> void:
 	if _started and not _over:
 		_run_elapsed += wall_dt
 	_bg_canvas.queue_redraw()
+	_tile_draw.queue_redraw()
 	_world_draw.queue_redraw()
 	_overlay_draw.queue_redraw()
 
@@ -267,12 +285,15 @@ func _spawn_wave_enemy(forced_type: String = "") -> void:
 			etype = "charger"
 		else:
 			etype = "wraith"
+	var spawn_r := 62.5 if etype == "boss" else (27.5 if etype == "charger" else (24.0 if etype == "caster" else 22.5))
+	var safe_s := AetherPhysics.resolve_circle_rects(Vector2(sx, sy), spawn_r + 16.0, _walls)
+	sx = safe_s.x; sy = safe_s.y
 	var sc := 1.0 + float(_wave - 1) * 0.22
 	if etype == "caster":
 		_enemies.append({
 			"type": "caster", "x": sx, "y": sy, "r": 24.0,
 			"hp": roundf(34.0 * sc), "max_hp": roundf(34.0 * sc),
-			"spd": 96.0, "dmg": 10.0, "xp": 15, "hit_flash": 0.0, "blade_cd": 0.0, "fire_cd": 2.1,
+			"spd": 96.0, "dmg": 10.0, "xp": 15, "hit_flash": 0.0, "blade_cd": 0.0, "fire_cd": 2.1, "atk_anim": 0.0,
 			"anim_t": randf() * 8.0, "phase_t": randf() * TAU,
 		})
 	elif etype == "boss":
@@ -318,6 +339,8 @@ func _step(dt: float) -> void:
 		_player["vy"] = lerpf(float(_player["vy"]), mv.y * spd, minf(1.0, dt * 12.0))
 	var px := clampf(float(_player["x"]) + float(_player["vx"]) * dt, -HALF_W + 30.0, HALF_W - 30.0)
 	var py := clampf(float(_player["y"]) + float(_player["vy"]) * dt, -HALF_H + 30.0, HALF_H - 30.0)
+	var pw_res := AetherPhysics.resolve_circle_rects(Vector2(px, py), 18.0, _walls)
+	px = pw_res.x; py = pw_res.y
 	_player["x"] = px; _player["y"] = py
 
 	# Wave timer & spawner
@@ -435,6 +458,7 @@ func _step(dt: float) -> void:
 					var nd := sqrt(nd2)
 					sep_x += (ndx / nd) * 62.0; sep_y += (ndy / nd) * 62.0
 		if ety == "caster":
+			e["atk_anim"] = maxf(0.0, float(e.get("atk_anim", 0.0)) - dt)
 			if d2 > 280.0 * 280.0:
 				var d := maxf(1.0, sqrt(d2))
 				e["x"] = float(e["x"]) + ((dx / d) * float(e["spd"]) + sep_x) * dt
@@ -442,18 +466,23 @@ func _step(dt: float) -> void:
 			else:
 				e["x"] = float(e["x"]) + sep_x * dt
 				e["y"] = float(e["y"]) + sep_y * dt
+			var cw_res := AetherPhysics.resolve_circle_rects(Vector2(float(e["x"]), float(e["y"])), float(e["r"]), _walls)
+			e["x"] = cw_res.x; e["y"] = cw_res.y
 			e["fire_cd"] = float(e.get("fire_cd", 2.0)) - dt
-			if float(e["fire_cd"]) <= 0.0 and d2 < 520.0 * 520.0:
+			if float(e["fire_cd"]) <= 0.0 and d2 < 520.0 * 520.0 and AetherPhysics.has_line_of_sight(float(e["x"]), float(e["y"]), px, py, _walls):
 				e["fire_cd"] = 2.4
+				e["atk_anim"] = 0.30
 				var d := maxf(1.0, sqrt(d2))
 				_enemy_orbs.append({"x": float(e["x"]), "y": float(e["y"]), "vx": (dx / d) * 210.0, "vy": (dy / d) * 210.0, "r": 8.0, "dmg": 12.0, "life": 3.0})
 		elif d2 > 4.0:
 			var d := sqrt(d2)
-			e["x"] = float(e["x"]) + ((dx / d) * float(e["spd"]) + sep_x) * dt
-			e["y"] = float(e["y"]) + ((dy / d) * float(e["spd"]) + sep_y) * dt
+			var nx_e := float(e["x"]) + ((dx / d) * float(e["spd"]) + sep_x) * dt
+			var ny_e := float(e["y"]) + ((dy / d) * float(e["spd"]) + sep_y) * dt
+			var ew_res := AetherPhysics.resolve_circle_rects(Vector2(nx_e, ny_e), float(e["r"]), _walls)
+			e["x"] = ew_res.x; e["y"] = ew_res.y
 			if ety == "boss" and float(e["hp"]) < float(e["max_hp"]) * 0.5 and d2 < 360.0 * 360.0 and d2 > 80.0 * 80.0:
-				_player["x"] = clampf(px - (dx / d) * 58.0 * dt, -HALF_W + 30.0, HALF_W - 30.0)
-				_player["y"] = clampf(py - (dy / d) * 58.0 * dt, -HALF_H + 30.0, HALF_H - 30.0)
+				var pull := AetherPhysics.resolve_circle_rects(Vector2(clampf(px - (dx / d) * 58.0 * dt, -HALF_W + 30.0, HALF_W - 30.0), clampf(py - (dy / d) * 58.0 * dt, -HALF_H + 30.0, HALF_H - 30.0)), 18.0, _walls)
+				_player["x"] = pull.x; _player["y"] = pull.y
 		var cr := float(e["r"]) + 18.0
 		if d2 <= cr * cr:
 			_damage_player(float(e["dmg"]))
@@ -469,6 +498,13 @@ func _step(dt: float) -> void:
 			_enemy_orbs.remove_at(oi); oi -= 1; continue
 		eo["x"] = float(eo["x"]) + float(eo["vx"]) * dt
 		eo["y"] = float(eo["y"]) + float(eo["vy"]) * dt
+		var eo_hit_w := false
+		for w in _walls:
+			if w.grow(float(eo["r"])).has_point(Vector2(float(eo["x"]), float(eo["y"]))):
+				eo_hit_w = true; break
+		if eo_hit_w:
+			_fx.spawn_burst(float(eo["x"]), float(eo["y"]), Color("#38bdf8"), 4, 90.0)
+			_enemy_orbs.remove_at(oi); oi -= 1; continue
 		if Vector2(float(eo["x"]) - px, float(eo["y"]) - py).length() <= float(eo["r"]) + 16.0:
 			_damage_player(float(eo["dmg"]))
 			_enemy_orbs.remove_at(oi)
@@ -480,7 +516,8 @@ func _step(dt: float) -> void:
 		_shrine_spawn_cd -= dt
 		if _shrine_spawn_cd <= 0.0:
 			var sa := randf() * TAU
-			_shrine = {"x": clampf(px + cos(sa) * 260.0, -HALF_W + 120.0, HALF_W - 120.0), "y": clampf(py + sin(sa) * 220.0, -HALF_H + 120.0, HALF_H - 120.0), "r": 76.0, "prog": 0.0}
+			var sh_p := AetherPhysics.resolve_circle_rects(Vector2(clampf(px + cos(sa) * 260.0, -HALF_W + 140.0, HALF_W - 140.0), clampf(py + sin(sa) * 220.0, -HALF_H + 140.0, HALF_H - 140.0)), 84.0, _walls)
+			_shrine = {"x": sh_p.x, "y": sh_p.y, "r": 76.0, "prog": 0.0}
 			_fx.spawn_text(px, py - 52.0, "✦ SOLAR SHRINE APPEARED! ✦", Color("#fde047"), 1.15)
 	else:
 		var sx_s := float(_shrine["x"]); var sy_s := float(_shrine["y"]); var sr := float(_shrine["r"])
@@ -797,6 +834,59 @@ class _BgDraw extends Control:
 	func _draw() -> void:
 		SpriteAtlas.draw_parallax_backdrop(self, size, game._cam.x, game._cam.y, "astral", game._now_sec, Color("#0a0a22"))
 
+class _TileDraw extends Node2D:
+	## Crisp NEAREST pixel-art Starlight Observatory Sanctum plaza, star-bridges, marble ruins & braziers
+	var game
+	func _init(g) -> void:
+		game = g
+	func _draw() -> void:
+		var vs: Vector2 = game.get_viewport().get_visible_rect().size
+		var alpha := Engine.get_physics_interpolation_fraction()
+		game._cam.apply_to_transform(game._world_node, vs, alpha)
+		var bounds: Rect2 = game._cam.get_visible_bounds(vs, 140.0, alpha)
+		var now: float = game._now_sec
+		# 1. Midnight Celestial Marble Outer Sanctum Floor
+		SpriteAtlas.draw_tiled_rect(self, "astral", 0, 0, Rect2(-HALF_W, -HALF_H, ARENA_W, ARENA_H), 32.0, Color(1, 1, 1, 0.72))
+		# 2. Central Gold-Veined Zodiac Marble Plaza + Astral Border Inlay
+		var plaza := Rect2(-384.0, -352.0, 768.0, 704.0)
+		if plaza.intersects(bounds):
+			SpriteAtlas.draw_tiled_rect(self, "astral", 5, 0, Rect2(-416.0, -384.0, 832.0, 768.0), 32.0, Color(1, 1, 1, 0.85))
+			SpriteAtlas.draw_tiled_rect(self, "astral", 1, 0, plaza, 32.0, Color(1, 1, 1, 0.88))
+		# 3. 4 Wide Starlight Bridges radiating N/S/E/W from the Central Plaza
+		for br: Rect2 in [
+			Rect2(-HALF_W, -80.0, HALF_W - 416.0, 160.0),
+			Rect2(416.0, -80.0, HALF_W - 416.0, 160.0),
+			Rect2(-80.0, -HALF_H, 160.0, HALF_H - 384.0),
+			Rect2(-80.0, 384.0, 160.0, HALF_H - 384.0),
+		]:
+			if br.intersects(bounds):
+				SpriteAtlas.draw_tiled_rect(self, "astral", 4, 0, br, 32.0, Color(1, 1, 1, 0.86))
+		# 4. Zodiac Floor Mosaics at the 4 Cardinal Compass Points & Central Astrolabe
+		for mp: Vector2 in [Vector2(0.0, -256.0), Vector2(0.0, 256.0), Vector2(-288.0, 0.0), Vector2(288.0, 0.0)]:
+			var mr := Rect2(mp.x - 32.0, mp.y - 32.0, 64.0, 64.0)
+			if mr.intersects(bounds):
+				SpriteAtlas.draw_tile(self, "astral", 7, 0, mr, Color(1, 1, 1, 0.88))
+		if bounds.intersects(Rect2(-72.0, -72.0, 144.0, 144.0)):
+			SpriteAtlas.draw_tile(self, "astral", 2, 1, Rect2(-56.0, -56.0, 112.0, 112.0), Color(1, 1, 1, 0.62))
+		# 5. 4 Outer Ruined Celestial Marble Bastion Courts (real cover vs Orb-Casters, wide kite avenues!)
+		for w: Rect2 in game._walls:
+			if not w.intersects(bounds): continue
+			draw_rect(Rect2(w.position + Vector2(6, 8), w.size), Color(0.03, 0.04, 0.12, 0.68))
+			SpriteAtlas.draw_tiled_wall(self, "astral", w, Vector2i(2, 0), Vector2i(3, 0), 32.0)
+			draw_rect(w, Color(0.92, 0.70, 0.03, 0.45), false, 2.0)
+		for cp: Vector2 in game._wall_caps:
+			var cr := Rect2(cp.x, cp.y, 32.0, 32.0)
+			if cr.intersects(bounds):
+				SpriteAtlas.draw_tile(self, "astral", 6, 0, cr)
+		# 6. Golden Star Braziers & Ruined Star Obelisks framing the Plaza & Bridges
+		for pi in range(8):
+			var pa_r := float(pi) * (TAU / 8.0)
+			var pp := Vector2(cos(pa_r) * 412.0, sin(pa_r) * 372.0)
+			if not bounds.has_point(pp): continue
+			draw_circle(pp, 24.0, Color(0.92, 0.70, 0.03, 0.14 + sin(now * 4.0 + float(pi)) * 0.04))
+			SpriteAtlas.draw_tile(self, "astral", 0 if pi % 2 == 0 else 1, 1, Rect2(pp.x - 18.0, pp.y - 18.0, 36.0, 36.0))
+		draw_rect(Rect2(-HALF_W, -HALF_H, ARENA_W, ARENA_H), Color(0.92, 0.70, 0.03, 0.40), false, 3.0)
+
 class _WorldDraw extends Node2D:
 	const COL_FLASH := Color(2.0, 2.0, 2.0, 1.0)
 	const COL_CHARGER := Color("#f472b6")
@@ -815,19 +905,12 @@ class _WorldDraw extends Node2D:
 	func _draw() -> void:
 		var vs: Vector2 = game.get_viewport().get_visible_rect().size
 		var alpha := Engine.get_physics_interpolation_fraction()
-		game._cam.apply_to_transform(game._world_node, vs, alpha)
 		var bounds: Rect2 = game._cam.get_visible_bounds(vs, 140.0, alpha)
 		var now: float = game._now_sec
-		# Celestial Sanctuary Plaza: 3 Concentric Runic Rings, Rotating Astrolabe Sundial & 8 Starlight Pillars
-		draw_circle(Vector2.ZERO, 440.0, Color(0.06, 0.06, 0.18, 0.12))
-		for r_idx: float in [170.0, 320.0, 460.0]:
-			draw_arc(Vector2.ZERO, r_idx, 0.0, TAU, 48, Color(0.92, 0.70, 0.03, 0.10), 1.4)
-		draw_arc(Vector2.ZERO, 118.0, now * 0.4, now * 0.4 + PI * 1.4, 32, Color(0.22, 0.74, 0.97, 0.16), 1.8)
-		for pi in range(8):
-			var pa_r := float(pi) * (TAU / 8.0)
-			var pp := Vector2(cos(pa_r) * 460.0, sin(pa_r) * 460.0)
-			draw_circle(pp, 20.0, Color(0.92, 0.70, 0.03, 0.08 + sin(now * 3.0 + float(pi)) * 0.03))
-			draw_circle(pp, 3.8, Color("#fde047"))
+		# Rotating Celestial Astrolabe Rings, Solar Shrine & Breakable Urns
+		for r_idx: float in [170.0, 320.0]:
+			draw_arc(Vector2.ZERO, r_idx, 0.0, TAU, 48, Color(0.92, 0.70, 0.03, 0.14), 1.4)
+		draw_arc(Vector2.ZERO, 118.0, now * 0.4, now * 0.4 + PI * 1.4, 32, Color(0.22, 0.74, 0.97, 0.22), 1.8)
 		if not game._shrine.is_empty():
 			var sp_s := Vector2(float(game._shrine["x"]), float(game._shrine["y"]))
 			var sr_s := float(game._shrine["r"])
@@ -839,7 +922,6 @@ class _WorldDraw extends Node2D:
 			var up := Vector2(float(u["x"]), float(u["y"]))
 			if not bounds.has_point(up): continue
 			CombatJuice.draw_pixel_urn(self, up.x, up.y, false, now)
-		draw_rect(Rect2(-HALF_W, -HALF_H, ARENA_W, ARENA_H), Color(0.92, 0.70, 0.03, 0.30), false, 3.0)
 
 		# Enemy Orb-Caster projectiles
 		for eo in game._enemy_orbs:
@@ -866,7 +948,7 @@ class _WorldDraw extends Node2D:
 			var flash := float(e["hit_flash"]) > 0.0
 			var eat := float(e["anim_t"])
 			var ph := float(e["phase_t"])
-			var mod := COL_FLASH if flash else (COL_CHARGER if etype == "charger" else Color.WHITE)
+			var mod := COL_FLASH if flash else Color.WHITE
 			if is_boss:
 				var bst := "hurt" if flash else "move"
 				var b_bob := sin(eat * 3.2 + ph) * 4.5
@@ -876,12 +958,24 @@ class _WorldDraw extends Node2D:
 				var ratio := clampf(float(e["hp"]) / float(e["max_hp"]), 0.0, 1.0)
 				draw_rect(Rect2(ep.x - 56, ep.y - 78, 112, 6), COL_HP_BG)
 				draw_rect(Rect2(ep.x - 56, ep.y - 78, 112 * ratio, 6), COL_GOLD)
+			elif etype == "charger":
+				var c_bob := absf(sin(eat * 9.5 + ph)) * 3.8
+				EnemyAI.draw_elite_aura(self, ep + Vector2(0.0, -c_bob), float(e["r"]), e, now)
+				var cst := "hurt" if flash else "move"
+				var c_sc := Vector2(1.0 + sin(eat * 8.0 + ph) * 0.03, 1.0 - sin(eat * 8.0 + ph) * 0.03)
+				# enemy_void_charger faces LEFT natively -> flip when player is to its right
+				SpriteAtlas.draw_entity_state(self, "enemy_void_charger", cst, eat, ep + Vector2(0.0, -c_bob), 74.0, ep.x < ppos.x, 0.0, c_sc, mod)
+			elif etype == "caster":
+				var a_bob := sin(eat * 4.2 + ph) * 4.2
+				EnemyAI.draw_elite_aura(self, ep + Vector2(0.0, a_bob), float(e["r"]), e, now)
+				var casting := float(e.get("atk_anim", 0.0)) > 0.0
+				var ast := "hurt" if flash else ("attack" if casting else "move")
+				var at := maxf(0.0, 0.30 - float(e.get("atk_anim", 0.0))) if casting else eat
+				# enemy_void_caster faces LEFT natively -> flip when player is to its right
+				SpriteAtlas.draw_entity_state(self, "enemy_void_caster", ast, at, ep + Vector2(0.0, a_bob), 68.0, ep.x < ppos.x, 0.0, Vector2.ONE, mod)
 			else:
-				var is_charger := etype == "charger"
-				var e_bob := sin(eat * (5.8 if is_charger else 4.6) + ph) * 3.5
+				var e_bob := sin(eat * 4.6 + ph) * 3.5
 				EnemyAI.draw_elite_aura(self, ep + Vector2(0.0, e_bob), float(e["r"]), e, now)
-				if is_charger:
-					draw_arc(ep + Vector2(0.0, e_bob), 24.0, now * 3.0 + ph, now * 3.0 + ph + PI * 1.3, 14, COL_CHARGER_RING, 2.2)
 				var est := "hurt" if flash else "move"
 				var e_sc := Vector2(1.0 + sin(eat * 5.0 + ph) * 0.03, 1.0 - sin(eat * 5.0 + ph) * 0.03)
 				SpriteAtlas.draw_entity_state(self, "enemy_void_wraith", est, eat, ep + Vector2(0.0, e_bob), 56.0, ep.x > ppos.x, 0.0, e_sc, mod)

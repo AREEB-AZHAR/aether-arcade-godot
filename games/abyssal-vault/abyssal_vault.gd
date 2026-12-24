@@ -31,12 +31,16 @@ var _muzzle_flashes: Array[Dictionary] = []
 var _explosions: Array[Dictionary] = []
 var _bubbles: Array[Dictionary] = []
 var _pillars: Array[Dictionary] = []
+var _walls: Array[Rect2] = []
+var _wall_caps: Array[Vector2] = []
+var _corals: Array[Dictionary] = []
 var _sea_mines: Array[Dictionary] = []
 var _vents: Array[Dictionary] = []
 var _hazards: Array[Dictionary] = []
 var _boss_p2_warned: bool = false
 var _bullets: Array[Dictionary] = []
 var _mines: Array[Dictionary] = []
+var _radar_accum: float = 0.0
 
 var _started: bool = false
 var _over: bool = false
@@ -54,9 +58,11 @@ var _boss_exposed: bool = false
 
 var _bg_canvas: _BgDraw
 var _world_node: Node2D
+var _tile_draw: _TileDraw
 var _world_draw: _WorldDraw
 var _hud_layer: CanvasLayer
 var _overlay_draw: _OverlayDraw
+var _radar_draw: _RadarDraw
 var _modal_root: ColorRect
 var _modal_card: PanelContainer
 var _modal_title: Label
@@ -89,6 +95,10 @@ func _setup_layers() -> void:
 
 	_world_node = Node2D.new()
 	add_child(_world_node)
+	_tile_draw = _TileDraw.new(self)
+	_tile_draw.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_tile_draw.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
+	_world_node.add_child(_tile_draw)
 	_world_draw = _WorldDraw.new(self)
 	_world_draw.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	_world_node.add_child(_world_draw)
@@ -103,26 +113,44 @@ func _setup_layers() -> void:
 func _seed_world() -> void:
 	_bullets.clear(); _mines.clear(); _enemies.clear()
 	_muzzle_flashes.clear(); _explosions.clear(); _bubbles.clear()
-	_pillars.clear(); _sea_mines.clear(); _vents.clear(); _hazards.clear(); _boss_p2_warned = false
+	_pillars.clear(); _walls.clear(); _wall_caps.clear(); _corals.clear()
+	_sea_mines.clear(); _vents.clear(); _hazards.clear(); _boss_p2_warned = false
 	_fx.clear(); _orbs.clear(); _combo.reset(); _pulse.clear()
 	_over = false; _victory_slow_mo = false
 	_portal_active = false; _portal_entered_flag = false
 	_slow_mo_timer = 0.0; _hitstop_timer = 0.0
-	_run_elapsed = 0.0; _last_wall_msec = 0
+	_run_elapsed = 0.0; _last_wall_msec = 0; _radar_accum = 0.0
 	_relays_broken = 0; _boss_exposed = false; _hud_last_state = -1
 
+	# Sunken Cathedral Trench — 3-Chamber Architectural Basalt Walls (generous 200px+ archways)
+	_walls = [
+		Rect2(-460.0, -680.0, 44.0, 240.0), # NW Cloister West Wall
+		Rect2(-340.0, -210.0, 210.0, 44.0), # NW Cloister South Baffle
+		Rect2(-460.0, 440.0, 44.0, 240.0),  # SW Bell-Crypt West Wall
+		Rect2(-340.0, 166.0, 210.0, 44.0),  # SW Bell-Crypt North Baffle
+		Rect2(130.0, -490.0, 44.0, 250.0),  # Central Nave North Spine
+		Rect2(130.0, 240.0, 44.0, 250.0),   # Central Nave South Spine
+		Rect2(470.0, -260.0, 44.0, 130.0),  # Leviathan Gate North Buttress
+		Rect2(470.0, 130.0, 44.0, 130.0),   # Leviathan Gate South Buttress
+	]
+	for w in _walls:
+		_wall_caps.append(w.position)
+		_wall_caps.append(Vector2(w.end.x - 32.0, w.end.y - 32.0))
+	for cd: Array in [[-500.0, -420.0, 2], [-500.0, 410.0, 2], [95.0, -220.0, 3], [95.0, 220.0, 3], [435.0, -135.0, 3], [435.0, 135.0, 3], [220.0, -560.0, 2], [220.0, 560.0, 2], [720.0, -420.0, 2], [720.0, 420.0, 2]]:
+		_corals.append({"x": float(cd[0]), "y": float(cd[1]), "col": int(cd[2])})
+
 	_player = {
-		"x": -620.0, "y": 0.0, "prev_x": -620.0, "prev_y": 0.0,
+		"x": -760.0, "y": 0.0, "prev_x": -760.0, "prev_y": 0.0,
 		"vx": 0.0, "vy": 0.0, "angle": 0.0, "aim_x": 1.0, "aim_y": 0.0,
 		"hp": 100.0, "max_hp": 100.0,
 		"fire_cd": 0.0, "jet_timer": 0.0, "jet_cd": 0.0, "sonar_cd": 0.0,
 		"invuln": 0.0, "hit_flash": 0.0,
 		"recoil": 0.0, "anim_t": 0.0, "atk_anim": 0.0, "atk_dur": 0.16,
 	}
-	_cam.snap_to(-620.0, 0.0)
+	_cam.snap_to(-760.0, 0.0)
 
-	# 3 Sunken Pressure Relays + Kraken-Drone escorts
-	var rpos := [Vector2(-110.0, -400.0), Vector2(-60.0, 410.0), Vector2(410.0, -320.0)]
+	# 3 Sunken Pressure Relays (NW Cloister, SW Bell-Crypt, NE Turbine Vault) + Kraken-Drones & Angler-Lurkers
+	var rpos := [Vector2(-160.0, -440.0), Vector2(-130.0, 440.0), Vector2(390.0, -430.0)]
 	for i in range(rpos.size()):
 		var rp: Vector2 = rpos[i]
 		_enemies.append({
@@ -131,31 +159,45 @@ func _seed_world() -> void:
 			"detect_range": 640.0, "alerted": false, "hit_flash": 0.0, "phase_t": float(i),
 			"recoil": 0.0, "anim_t": float(i) * 0.6, "atk_anim": 0.0, "atk_dur": 0.24,
 		})
-		for d in range(2):
-			var off := Vector2(cos(float(d) * PI + 0.8) * 86.0, sin(float(d) * PI + 0.8) * 86.0)
-			_enemies.append({
-				"type": "drone", "x": rp.x + off.x, "y": rp.y + off.y, "hp": 76.0, "max_hp": 76.0,
-				"r": 24.0, "angle": PI, "fire_cd": 1.3 + float(d) * 0.4, "stun": 0.0,
-				"detect_range": 560.0, "alerted": false, "hit_flash": 0.0, "phase_t": float(i * 2 + d),
-				"recoil": 0.0, "anim_t": float(i * 2 + d) * 0.5, "atk_anim": 0.0, "atk_dur": 0.22,
-			})
-
-	# Abyssal Clockwork Leviathan Boss
+		# 1 Kraken-Drone + 1 Clockwork Angler-Lurker per chamber
+		_enemies.append({
+			"type": "drone", "x": rp.x - 92.0, "y": rp.y - 24.0, "hp": 76.0, "max_hp": 76.0,
+			"r": 24.0, "angle": PI, "fire_cd": 1.3, "stun": 0.0,
+			"detect_range": 560.0, "alerted": false, "hit_flash": 0.0, "phase_t": float(i * 2),
+			"recoil": 0.0, "anim_t": float(i) * 0.5, "atk_anim": 0.0, "atk_dur": 0.22,
+		})
+		_enemies.append({
+			"type": "lurker", "x": rp.x + 92.0, "y": rp.y + 24.0, "hp": 92.0, "max_hp": 92.0,
+			"r": 25.0, "angle": PI, "fire_cd": 0.9 + float(i) * 0.25, "stun": 0.0,
+			"lunge_state": "stalk", "lunge_t": 0.0, "lunge_dir": Vector2.LEFT,
+			"detect_range": 580.0, "alerted": false, "hit_flash": 0.0, "phase_t": float(i * 2 + 1),
+			"recoil": 0.0, "anim_t": float(i) * 0.7, "atk_anim": 0.0, "atk_dur": 0.28,
+		})
+	# Roaming SE Trench Angler-Lurker
 	_enemies.append({
-		"type": "boss", "x": 670.0, "y": 0.0, "hp": 940.0, "max_hp": 940.0,
+		"type": "lurker", "x": 340.0, "y": 390.0, "hp": 96.0, "max_hp": 96.0,
+		"r": 25.0, "angle": PI, "fire_cd": 1.1, "stun": 0.0,
+		"lunge_state": "stalk", "lunge_t": 0.0, "lunge_dir": Vector2.LEFT,
+		"detect_range": 600.0, "alerted": false, "hit_flash": 0.0, "phase_t": 2.4,
+		"recoil": 0.0, "anim_t": 0.9, "atk_anim": 0.0, "atk_dur": 0.28,
+	})
+
+	# Abyssal Clockwork Leviathan Boss (East Leviathan Trench)
+	_enemies.append({
+		"type": "boss", "x": 750.0, "y": 0.0, "hp": 940.0, "max_hp": 940.0,
 		"r": 64.0, "angle": PI, "fire_cd": 1.2, "volley_idx": 0, "stun": 0.0,
 		"detect_range": 860.0, "alerted": false, "hit_flash": 0.0, "phase_t": 0.0,
 		"recoil": 0.0, "anim_t": 0.0, "atk_anim": 0.0, "atk_dur": 0.28,
 	})
-	# 5 Bullet-Blocking Sunken Cathedral Basalt Pillars
-	for pp: Vector2 in [Vector2(-360.0, -180.0), Vector2(-340.0, 190.0), Vector2(30.0, 0.0), Vector2(360.0, -185.0), Vector2(360.0, 185.0)]:
-		_pillars.append({"x": pp.x, "y": pp.y, "r": 32.0})
+	# 4 Sculpted Basalt Sanctuary Pillars (open floor cover, zero wall overlap)
+	for pp: Vector2 in [Vector2(-540.0, -140.0), Vector2(-540.0, 140.0), Vector2(0.0, 0.0), Vector2(330.0, 0.0)]:
+		_pillars.append({"x": pp.x, "y": pp.y, "r": 30.0})
 	# 6 Tethered Naval Mines (shoot or Sonar-pulse to chain-detonate!)
-	for mp: Vector2 in [Vector2(-210.0, -320.0), Vector2(-190.0, 310.0), Vector2(180.0, -270.0), Vector2(170.0, 270.0), Vector2(480.0, -160.0), Vector2(480.0, 160.0)]:
+	for mp: Vector2 in [Vector2(-260.0, -340.0), Vector2(-240.0, 340.0), Vector2(240.0, -270.0), Vector2(240.0, 270.0), Vector2(600.0, -240.0), Vector2(600.0, 240.0)]:
 		_sea_mines.append({"x": mp.x, "y": mp.y, "r": 18.0, "hp": 22.0, "flash": 0.0})
 	# 4 Periodic Hydrothermal Steam Vents
-	for vp: Vector2 in [Vector2(-480.0, -310.0), Vector2(-460.0, 300.0), Vector2(210.0, 0.0), Vector2(510.0, 340.0)]:
-		_vents.append({"x": vp.x, "y": vp.y, "r": 56.0, "t": randf() * 4.0, "period": 4.8})
+	for vp: Vector2 in [Vector2(-590.0, -360.0), Vector2(-590.0, 360.0), Vector2(280.0, -110.0), Vector2(560.0, 380.0)]:
+		_vents.append({"x": vp.x, "y": vp.y, "r": 54.0, "t": randf() * 4.0, "period": 4.8})
 	_update_hud()
 
 func restart_run() -> void:
@@ -298,8 +340,13 @@ func _process(_delta: float) -> void:
 	if _started and not _over and not _victory_slow_mo:
 		_run_elapsed += wall_dt
 	_bg_canvas.queue_redraw()
+	_tile_draw.queue_redraw()
 	_world_draw.queue_redraw()
 	_overlay_draw.queue_redraw()
+	_radar_accum += wall_dt
+	if _radar_draw != null and _radar_accum >= SettingsStore.get_minimap_interval():
+		_radar_accum = 0.0
+		_radar_draw.queue_redraw()
 
 func _physics_process(raw_dt: float) -> void:
 	if _shell_paused or not _started:
@@ -349,6 +396,8 @@ func _step(dt: float) -> void:
 		_player["vy"] = lerpf(float(_player["vy"]), mv.y * spd, minf(1.0, dt * 7.5))
 	var nx_p := clampf(float(_player["x"]) + float(_player["vx"]) * dt, -HALF_W + 48.0, HALF_W - 48.0)
 	var ny_p := clampf(float(_player["y"]) + float(_player["vy"]) * dt, -HALF_H + 48.0, HALF_H - 48.0)
+	var pw_res := AetherPhysics.resolve_circle_rects(Vector2(nx_p, ny_p), 22.0, _walls)
+	nx_p = pw_res.x; ny_p = pw_res.y
 	for pl in _pillars:
 		var res := EnemyAI.resolve_circle_pillar(nx_p, ny_p, 22.0, float(pl["x"]), float(pl["y"]), float(pl["r"]))
 		nx_p = res.x; ny_p = res.y
@@ -445,7 +494,11 @@ func _update_bullets(dt: float, tight: Rect2) -> void:
 		b["x"] = nx; b["y"] = ny
 		if Vector2(nx - float(b["sx"]), ny - float(b["sy"])).length() > MAX_BULLET_RANGE or not tight.has_point(Vector2(nx, ny)):
 			_bullets.remove_at(i); i -= 1; continue
-		if EnemyAI.point_hits_pillar(nx, ny, float(b["r"]), _pillars):
+		var hit_w := false
+		for w in _walls:
+			if w.grow(float(b["r"])).has_point(Vector2(nx, ny)):
+				hit_w = true; break
+		if hit_w or EnemyAI.point_hits_pillar(nx, ny, float(b["r"]), _pillars):
 			_fx.spawn_burst(nx, ny, Color("#5eead4"), 4, 90.0)
 			_bullets.remove_at(i); i -= 1; continue
 		var hit_sm := false
@@ -482,7 +535,11 @@ func _update_mines(dt: float) -> void:
 			_mines.remove_at(i); i -= 1; continue
 		m["x"] = float(m["x"]) + float(m["vx"]) * dt
 		m["y"] = float(m["y"]) + float(m["vy"]) * dt
-		if EnemyAI.point_hits_pillar(float(m["x"]), float(m["y"]), float(m["r"]), _pillars):
+		var m_hit_w := false
+		for w in _walls:
+			if w.grow(float(m["r"])).has_point(Vector2(float(m["x"]), float(m["y"]))):
+				m_hit_w = true; break
+		if m_hit_w or EnemyAI.point_hits_pillar(float(m["x"]), float(m["y"]), float(m["r"]), _pillars):
 			_fx.spawn_burst(float(m["x"]), float(m["y"]), Color("#14b8a6"), 4, 90.0)
 			_mines.remove_at(i); i -= 1; continue
 		if Vector2(float(m["x"]) - px, float(m["y"]) - py).length() < float(m["r"]) + 15.0:
@@ -519,13 +576,15 @@ func _update_enemies(dt: float) -> void:
 			var sep := EnemyAI.compute_separation(e, _enemies, 72.0, 130.0)
 			var flank := 1.0 if int(float(e["phase_t"])) % 2 == 0 else -1.0
 			var spd := 135.0 if dist > 190.0 else -50.0
-			var ex_n := clampf(float(e["x"]) + (cos(ta) * spd + cos(ta + PI * 0.5 * flank) * 82.0 + sep.x) * dt, -HALF_W + 30.0, HALF_W - 30.0)
-			var ey_n := clampf(float(e["y"]) + (sin(ta) * spd + sin(ta + PI * 0.5 * flank) * 82.0 + sep.y) * dt, -HALF_H + 30.0, HALF_H - 30.0)
+			var ex_n := clampf(float(e["x"]) + (cos(ta) * spd + cos(ta + PI * 0.5 * flank) * 82.0 + sep.x) * dt, -HALF_W + 44.0, HALF_W - 44.0)
+			var ey_n := clampf(float(e["y"]) + (sin(ta) * spd + sin(ta + PI * 0.5 * flank) * 82.0 + sep.y) * dt, -HALF_H + 44.0, HALF_H - 44.0)
+			var ew_res := AetherPhysics.resolve_circle_rects(Vector2(ex_n, ey_n), float(e["r"]), _walls)
+			ex_n = ew_res.x; ey_n = ew_res.y
 			for pl in _pillars:
 				var pres := EnemyAI.resolve_circle_pillar(ex_n, ey_n, float(e["r"]), float(pl["x"]), float(pl["y"]), float(pl["r"]))
 				ex_n = pres.x; ey_n = pres.y
 			e["x"] = ex_n; e["y"] = ey_n
-			if float(e["fire_cd"]) <= 0.0 and dist < 500.0:
+			if float(e["fire_cd"]) <= 0.0 and dist < 500.0 and AetherPhysics.has_line_of_sight(ex_n, ey_n, px, py, _walls):
 				e["fire_cd"] = 1.6
 				e["atk_anim"] = 0.22; e["atk_dur"] = 0.22; e["recoil"] = 3.5
 				var ex := float(e["x"]); var ey := float(e["y"])
@@ -537,6 +596,41 @@ func _update_enemies(dt: float) -> void:
 					"a": la, "life": 0.18, "max": 0.18, "s": 0.78, "style": "plasma",
 					"outer": Color("#9333ea"), "mid": Color("#d8b4fe"), "core": Color.WHITE,
 				})
+		elif etype == "lurker":
+			var lst := str(e.get("lunge_state", "stalk"))
+			var ex_n := float(e["x"]); var ey_n := float(e["y"])
+			if lst == "telegraph":
+				e["lunge_t"] = float(e["lunge_t"]) - dt
+				if float(e["lunge_t"]) <= 0.0:
+					e["lunge_state"] = "dash"
+					e["lunge_t"] = 0.28
+					e["atk_anim"] = 0.28; e["atk_dur"] = 0.28
+					AudioFX.play("dash_whoosh", 1.25, -4.0, 90)
+			elif lst == "dash":
+				e["lunge_t"] = float(e["lunge_t"]) - dt
+				var ldir: Vector2 = e["lunge_dir"]
+				ex_n = clampf(ex_n + ldir.x * 495.0 * dt, -HALF_W + 44.0, HALF_W - 44.0)
+				ey_n = clampf(ey_n + ldir.y * 495.0 * dt, -HALF_H + 44.0, HALF_H - 44.0)
+				if Vector2(ex_n - px, ey_n - py).length() <= float(e["r"]) + 20.0 and float(_player["jet_timer"]) <= 0.0:
+					_damage_player(16.0)
+					e["lunge_state"] = "stalk"; e["fire_cd"] = 1.65
+				elif float(e["lunge_t"]) <= 0.0:
+					e["lunge_state"] = "stalk"; e["fire_cd"] = 1.55
+			else:
+				var sep := EnemyAI.compute_separation(e, _enemies, 68.0, 120.0)
+				ex_n = clampf(ex_n + (cos(ta) * 165.0 + sep.x) * dt, -HALF_W + 44.0, HALF_W - 44.0)
+				ey_n = clampf(ey_n + (sin(ta) * 165.0 + sep.y) * dt, -HALF_H + 44.0, HALF_H - 44.0)
+				if float(e["fire_cd"]) <= 0.0 and dist < 290.0 and AetherPhysics.has_line_of_sight(ex_n, ey_n, px, py, _walls):
+					e["lunge_state"] = "telegraph"
+					e["lunge_t"] = 0.50
+					e["lunge_dir"] = Vector2(cos(ta), sin(ta))
+					_fx.spawn_ring(ex_n, ey_n, 48.0, Color("#5eead4"), 0.35, 2.5)
+			var lw_res := AetherPhysics.resolve_circle_rects(Vector2(ex_n, ey_n), float(e["r"]), _walls)
+			ex_n = lw_res.x; ey_n = lw_res.y
+			for pl in _pillars:
+				var pres := EnemyAI.resolve_circle_pillar(ex_n, ey_n, float(e["r"]), float(pl["x"]), float(pl["y"]), float(pl["r"]))
+				ex_n = pres.x; ey_n = pres.y
+			e["x"] = ex_n; e["y"] = ey_n
 		elif etype == "relay":
 			if float(e["fire_cd"]) <= 0.0 and dist < 620.0:
 				e["fire_cd"] = 1.8
@@ -703,6 +797,13 @@ func _build_hud() -> void:
 	_jet_bar = _make_bar(vvb, "JET", Color("#38bdf8"))
 	vit.add_child(vvb); _hud_layer.add_child(vit)
 
+	var radar_box := PanelContainer.new()
+	radar_box.position = Vector2(12, 92); radar_box.custom_minimum_size = Vector2(92, 92)
+	radar_box.add_theme_stylebox_override("panel", AetherTheme.box(Color(5.0/255.0, 12.0/255.0, 22.0/255.0, 0.84), Color(20.0/255.0, 184.0/255.0, 166.0/255.0, 0.36), 1, 14, 0, 0))
+	_radar_draw = _RadarDraw.new(self)
+	_radar_draw.custom_minimum_size = Vector2(92, 92)
+	radar_box.add_child(_radar_draw); _hud_layer.add_child(radar_box)
+
 	var top_c := CenterContainer.new(); top_c.set_anchors_preset(Control.PRESET_TOP_WIDE); top_c.offset_top = 12; top_c.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var ovb := VBoxContainer.new(); ovb.alignment = BoxContainer.ALIGNMENT_CENTER; ovb.add_theme_constant_override("separation", 6)
 	var op := PanelContainer.new(); op.add_theme_stylebox_override("panel", AetherTheme.box(Color(7.0/255.0, 10.0/255.0, 20.0/255.0, 0.86), Color("#14b8a6"), 1, 12, 14, 6))
@@ -777,6 +878,80 @@ class _BgDraw extends Control:
 	func _draw() -> void:
 		SpriteAtlas.draw_parallax_backdrop(self, size, game._cam.x, game._cam.y, "abyssal", game._now_sec, Color("#04101c"))
 
+class _TileDraw extends Node2D:
+	## Crisp NEAREST pixel-art architectural floor, cathedral walls, walkways & tile props
+	var game
+	func _init(g) -> void:
+		game = g
+	func _draw() -> void:
+		var vs: Vector2 = game.get_viewport().get_visible_rect().size
+		var alpha := Engine.get_physics_interpolation_fraction()
+		game._cam.apply_to_transform(game._world_node, vs, alpha)
+		var bounds: Rect2 = game._cam.get_visible_bounds(vs, 140.0, alpha)
+		var now: float = game._now_sec
+		# 1. Deep Abyssal Trench Rim + Tiled Cathedral Flagstone Deck
+		SpriteAtlas.draw_tiled_rect(self, "abyssal", 5, 0, Rect2(-HALF_W, -HALF_H, ARENA_W, ARENA_H), 32.0, Color(1, 1, 1, 0.72))
+		SpriteAtlas.draw_tiled_rect(self, "abyssal", 0, 0, Rect2(-1056.0, -672.0, 2112.0, 1344.0), 32.0, Color(1, 1, 1, 0.78))
+		# 2. Bioluminescent Mossy Chamber Floors (NW Cloister, SW Bell-Crypt, NE Turbine Vault, East Sanctum)
+		for cr: Rect2 in [
+			Rect2(-416.0, -640.0, 544.0, 416.0),
+			Rect2(-416.0, 224.0, 544.0, 416.0),
+			Rect2(192.0, -640.0, 416.0, 384.0),
+			Rect2(544.0, -448.0, 480.0, 896.0),
+		]:
+			if cr.intersects(bounds):
+				SpriteAtlas.draw_tiled_rect(self, "abyssal", 1, 0, cr, 32.0, Color(1, 1, 1, 0.84))
+		# 3. Submerged Brass-Grate Walkways connecting Spawn -> Central Nave -> Leviathan Gate
+		for wr: Rect2 in [
+			Rect2(-960.0, -48.0, 1888.0, 96.0),
+			Rect2(-192.0, -448.0, 64.0, 896.0),
+			Rect2(352.0, -448.0, 64.0, 896.0),
+		]:
+			if wr.intersects(bounds):
+				SpriteAtlas.draw_tiled_rect(self, "abyssal", 4, 0, wr, 32.0, Color(1, 1, 1, 0.88))
+		# 4. Inlaid Bronze Rune Medallions beneath Relays & Leviathan Sanctum
+		for mp: Vector2 in [Vector2(-160.0, -440.0), Vector2(-130.0, 440.0), Vector2(390.0, -430.0), Vector2(750.0, 0.0)]:
+			var mr := Rect2(mp.x - 48.0, mp.y - 48.0, 96.0, 96.0)
+			if mr.intersects(bounds):
+				SpriteAtlas.draw_tile(self, "abyssal", 7, 0, mr, Color(1, 1, 1, 0.90))
+		# 5. Architectural Basalt Cathedral Partition Walls + Bastion End-Caps
+		for w: Rect2 in game._walls:
+			if not w.intersects(bounds): continue
+			draw_rect(Rect2(w.position + Vector2(6, 8), w.size), Color(0.02, 0.05, 0.09, 0.68))
+			SpriteAtlas.draw_tiled_wall(self, "abyssal", w, Vector2i(2, 0), Vector2i(3, 0), 32.0)
+			draw_rect(w, Color(0.08, 0.72, 0.65, 0.45), false, 2.0)
+		for cp: Vector2 in game._wall_caps:
+			var cr := Rect2(cp.x, cp.y, 32.0, 32.0)
+			if cr.intersects(bounds):
+				SpriteAtlas.draw_tile(self, "abyssal", 6, 0, cr)
+		# 6. Sculpted Sanctuary Pillars, Hydrothermal Chimney Vents, Coral Clusters & Naval Mines
+		for pl in game._pillars:
+			var pp := Vector2(float(pl["x"]), float(pl["y"])); var pr := float(pl["r"])
+			if not bounds.has_point(pp): continue
+			draw_circle(pp + Vector2(4, 6), pr + 3.0, Color(0.02, 0.05, 0.09, 0.58))
+			SpriteAtlas.draw_tile(self, "abyssal", 6, 0, Rect2(pp.x - pr, pp.y - pr, pr * 2.0, pr * 2.0))
+			draw_rect(Rect2(pp.x - pr, pp.y - pr, pr * 2.0, pr * 2.0), Color("#14b8a6"), false, 1.8)
+		for v in game._vents:
+			var vp := Vector2(float(v["x"]), float(v["y"]))
+			if not bounds.has_point(vp): continue
+			var warn := clampf((float(v["t"]) - 2.6) / 1.3, 0.0, 1.0)
+			SpriteAtlas.draw_tile(self, "abyssal", 1, 1, Rect2(vp.x - 24.0, vp.y - 24.0, 48.0, 48.0))
+			draw_arc(vp, float(v["r"]) * (0.45 + warn * 0.55), 0.0, TAU, 20, Color(0.37, 0.92, 0.84, 0.28 + warn * 0.60), 2.2)
+		for co in game._corals:
+			var cp2 := Vector2(float(co["x"]), float(co["y"]))
+			if not bounds.has_point(cp2): continue
+			var col_i := int(co["col"])
+			if col_i == 3:
+				draw_circle(cp2, 26.0, Color(0.08, 0.72, 0.65, 0.14 + sin(now * 4.0 + cp2.x) * 0.04))
+			SpriteAtlas.draw_tile(self, "abyssal", col_i, 1, Rect2(cp2.x - 18.0, cp2.y - 18.0, 36.0, 36.0))
+		for sm in game._sea_mines:
+			var mp2 := Vector2(float(sm["x"]), float(sm["y"]))
+			if not bounds.has_point(mp2): continue
+			var sfl := float(sm["flash"]) > 0.0
+			draw_circle(mp2, 22.0, Color(0.66, 0.33, 0.97, 0.16 + sin(now * 5.0 + mp2.x) * 0.06))
+			SpriteAtlas.draw_tile(self, "abyssal", 0, 1, Rect2(mp2.x - 20.0, mp2.y - 20.0, 40.0, 40.0), Color(2.0, 2.0, 2.0, 1.0) if sfl else Color.WHITE)
+		draw_rect(Rect2(-HALF_W, -HALF_H, ARENA_W, ARENA_H), Color(0.08, 0.72, 0.65, 0.42), false, 3.0)
+
 class _WorldDraw extends Node2D:
 	const COL_JET_OUT := Color("#0d9488")
 	const COL_JET_IN := Color("#ccfbf1")
@@ -793,36 +968,17 @@ class _WorldDraw extends Node2D:
 	func _draw() -> void:
 		var vs: Vector2 = game.get_viewport().get_visible_rect().size
 		var alpha := Engine.get_physics_interpolation_fraction()
-		game._cam.apply_to_transform(game._world_node, vs, alpha)
 		var bounds: Rect2 = game._cam.get_visible_bounds(vs, 140.0, alpha)
 		var now: float = game._now_sec
-		# Sunken Cathedral Trench: Diagonal God-Rays, Hydrothermal Vents, Basalt Cover Pillars & Sea-Mines
+		# Sunken Cathedral God-Rays & Dash Corridor Telegraphs
 		for gx_i in range(4):
 			var rx := -680.0 + float(gx_i) * 440.0 + sin(now * 0.4 + float(gx_i)) * 28.0
-			draw_colored_polygon(PackedVector2Array([Vector2(rx - 50.0, -HALF_H), Vector2(rx + 65.0, -HALF_H), Vector2(rx + 260.0, HALF_H), Vector2(rx + 85.0, HALF_H)]), Color(0.20, 0.72, 0.78, 0.055))
-		for v in game._vents:
-			var vp := Vector2(float(v["x"]), float(v["y"]))
-			if not bounds.has_point(vp): continue
-			var vt := float(v["t"])
-			var warn := clampf((vt - 2.6) / 1.3, 0.0, 1.0)
-			draw_circle(vp, float(v["r"]) * 0.55, Color(0.06, 0.14, 0.18, 0.72))
-			draw_arc(vp, float(v["r"]) * (0.45 + warn * 0.55), 0.0, TAU, 20, Color(0.37, 0.92, 0.84, 0.25 + warn * 0.55), 2.2)
+			draw_colored_polygon(PackedVector2Array([Vector2(rx - 50.0, -HALF_H), Vector2(rx + 65.0, -HALF_H), Vector2(rx + 260.0, HALF_H), Vector2(rx + 85.0, HALF_H)]), Color(0.20, 0.72, 0.78, 0.045))
 		for hz in game._hazards:
 			EnemyAI.draw_dash_corridor(self, Vector2(float(hz["x1"]), float(hz["y1"])), Vector2(float(hz["x2"]), float(hz["y2"])), float(hz["hw"]), clampf(float(hz["t"]) / float(hz["dur"]), 0.0, 1.0), Color("#a855f7"))
-		for pl in game._pillars:
-			EnemyAI.draw_cover_pillar(self, Vector2(float(pl["x"]), float(pl["y"])), float(pl["r"]), Color("#1e2d3b"), Color("#14b8a6"), Color(0.08, 0.72, 0.65, 0.14))
-		for sm in game._sea_mines:
-			var mp := Vector2(float(sm["x"]), float(sm["y"]))
-			if not bounds.has_point(mp): continue
-			var sfl := float(sm["flash"]) > 0.0
-			draw_circle(mp, 20.0, Color(0.66, 0.33, 0.97, 0.14 + sin(now * 5.0 + mp.x) * 0.05))
-			for sp_i in range(6):
-				var sa := float(sp_i) * (TAU / 6.0) + now * 0.25
-				draw_line(mp, mp + Vector2(cos(sa), sin(sa)) * (float(sm["r"]) + 5.0), Color("#334155"), 2.4)
-			draw_circle(mp, float(sm["r"]) * 0.82, Color.WHITE if sfl else Color("#111827"))
-			draw_circle(mp, 3.8, Color("#ef4444") if int(now * 3.0) % 2 == 0 else Color("#fbbf24"))
-		draw_rect(Rect2(-HALF_W, -HALF_H, ARENA_W, ARENA_H), Color(0.08, 0.72, 0.65, 0.32), false, 3.0)
 		game._orbs.render(self, now, bounds)
+		var p_ref: Dictionary = game._player
+		var ppos_e := Vector2(lerpf(float(p_ref["prev_x"]), float(p_ref["x"]), alpha), lerpf(float(p_ref["prev_y"]), float(p_ref["y"]), alpha))
 
 		for e in game._enemies:
 			var ep := Vector2(float(e["x"]), float(e["y"]))
@@ -850,6 +1006,19 @@ class _WorldDraw extends Node2D:
 					draw_circle(ep, 32.0, COL_TEAL_GLOW)
 					draw_arc(ep, 30.0, now * 2.0, now * 2.0 + PI * 1.5, 24, COL_TEAL, 3.5)
 					draw_circle(ep, 14.0 + sin(now * 5.0) * 1.8, COL_JET_IN)
+			elif etype == "lurker":
+				var l_tel := str(e.get("lunge_state", "")) == "telegraph"
+				var l_dash := str(e.get("lunge_state", "")) == "dash"
+				if l_tel:
+					var ldir: Vector2 = e["lunge_dir"]
+					draw_line(ep, ep + ldir * 165.0, Color(0.37, 0.92, 0.84, 0.55), 3.0)
+					draw_circle(ep, 32.0, Color(0.08, 0.72, 0.65, 0.25))
+				draw_p.y += sin(now * 4.0 + float(e["phase_t"])) * 3.2
+				var lst := "hurt" if (flash or stunned) else ("attack" if (l_dash or float(e["atk_anim"]) > 0.0) else ("move" if bool(e["alerted"]) else "idle"))
+				var lt := maxf(0.0, float(e["atk_dur"]) - float(e["atk_anim"])) if lst == "attack" else eat
+				var l_sc := Vector2(1.16, 0.88) if l_dash else Vector2.ONE
+				# enemy_angler_lurker faces LEFT natively -> flip when player is to its right
+				SpriteAtlas.draw_entity_state(self, "enemy_angler_lurker", lst, lt, draw_p, 68.0, ep.x < ppos_e.x, 0.0, l_sc, mod)
 			else:
 				draw_p.y += sin(now * 3.0 + float(e["phase_t"])) * 4.5
 				var est := "hurt" if (flash or stunned) else ("attack" if float(e["atk_anim"]) > 0.0 else ("move" if bool(e["alerted"]) else "idle"))
@@ -926,3 +1095,21 @@ class _OverlayDraw extends Control:
 			var cp := Vector2(clampf(c.x + dir.x * (size.x * 0.44), 44.0, size.x - 44.0), clampf(c.y + dir.y * (size.y * 0.40), 92.0, size.y - 52.0))
 			draw_circle(cp, 8.0, Color("#14b8a6") if etype == "relay" else Color("#a855f7"))
 			draw_circle(cp, 3.5, Color.WHITE)
+
+class _RadarDraw extends Control:
+	var game
+	func _init(g) -> void:
+		game = g; mouse_filter = Control.MOUSE_FILTER_IGNORE
+	func _draw() -> void:
+		var sx := (size.x - 10.0) / ARENA_W
+		var sy := (size.y - 10.0) / ARENA_H
+		var ox := size.x * 0.5; var oy := size.y * 0.5
+		for w: Rect2 in game._walls:
+			draw_rect(Rect2(ox + w.position.x * sx, oy + w.position.y * sy, maxf(2.0, w.size.x * sx), maxf(2.0, w.size.y * sy)), Color(0.16, 0.36, 0.46, 0.85))
+		for e in game._enemies:
+			var et := str(e["type"])
+			var ep := Vector2(ox + float(e["x"]) * sx, oy + float(e["y"]) * sy)
+			var col := Color("#a855f7") if et == "boss" else (Color("#14b8a6") if et == "relay" else Color("#fb7185"))
+			draw_circle(ep, 4.2 if et == "boss" else (3.4 if et == "relay" else 2.0), col)
+		var pp := Vector2(ox + float(game._player["x"]) * sx, oy + float(game._player["y"]) * sy)
+		draw_circle(pp, 3.0, Color.WHITE)
