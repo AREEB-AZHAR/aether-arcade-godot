@@ -172,5 +172,12 @@ func duck_music(hold_s: float = 0.9) -> void:
 	_duck_tween.tween_interval(hold_s)
 	_duck_tween.tween_method(func(db: float) -> void: AudioServer.set_bus_volume_db(mus_idx, db), MUSIC_BASE_DB - 6.0, MUSIC_BASE_DB, 0.45)
 
+func set_music_energy(pitch: float = 1.0) -> void:
+	var target := clampf(pitch, 0.92, 1.12)
+	if _music_a != null:
+		_music_a.pitch_scale = target
+	if _music_b != null:
+		_music_b.pitch_scale = target
+
 func get_loaded_counts() -> Dictionary:
 	return {"sfx": _streams.size(), "music": _music_streams.size()}

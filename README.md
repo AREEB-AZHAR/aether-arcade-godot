@@ -34,6 +34,12 @@ A **1:1 visual, mechanical, and UI recreation** of **Aether Arcade** built in **
   - Offline Python DSP generator (`tools/build_studio_audio.py`, `numpy` + `scipy`) producing **21 multi-layered SFX** (`assets/audio/sfx/*.wav`: autocannon, harpoon, slag scatter, katana slash, dash, hit thud, crit shatter, parry clang, graze spark, barrel boom, player hurt, XP chime, level-up arpeggio, overdrive stab, shrine swell, boss foghorn, portal open, victory fanfare, UI click/hover, story radio chirp) and **5 seamless Forward-looping soundtracks** (`assets/audio/music/*.wav`: `bgm_hub`, `bgm_arcane`, `bgm_clockwork`, `bgm_abyss`, `bgm_neon_ronin`).
   - Imported with Godot 4.8 **QOA (`compress/mode=2`)** for tiny APK footprint and ultra-low Android CPU decode overhead.
   - Managed by **`autoloads/audio_fx.gd`** across a clean 4-bus hierarchy (`Master` → `Music`, `SFX`, `UI`) with 12-voice pooling, combo-escalating hit pitch, pentatonic XP chime chains, realm crossfades, automatic music ducking on boss warnings / story transmissions / victory fanfares, and independent **Music** & **SFX** toggles in Settings.
+- **Synergy Boons, Duo Evolutions & High-Velocity Run Loop (`engine/boon_engine.gd` + `ui/boon_draft_modal.gd`)**:
+  - **8 Rule-Bending Boons** across 4 synergy tags (`STORM`, `EMBER`, `PHANTOM`, `BLOOD`): *Chain Arc*, *Echo Volley*, *Volatile Corpses*, *Executioner*, *Dash Nova*, *Shadow Momentum*, *Vampiric Edge*, and *Glass Cannon* — drafted at run start (Second-0 Opening Blessing) and at every sub-boss milestone / odd level-up across **Rift-Blade, Cinder-Rail, Sky-Forge, and Astral Survivor**.
+  - **4 Automatic Duo Evolutions** (highlighted on draft cards when a pick completes a pair): **⚡ Storm Engine** (4-target forked lightning chains), **🔥 Chain Reaction** (corpse blasts auto-execute foes under 45% HP), **💫 Phantom Blitz** (200px double dash shockwaves + kill cooldown reset), and **🩸 Crimson Fury** (lifestealing 1.85× mega-crits under 50% HP).
+  - **True `10×` Overdrive & Last-Stand Adrenaline (`engine/combat_juice.gd`)**: Reaching `10×` combo ignites a 6s golden Overdrive state (`+30%` fire rate, `+22%` DMG, piercing shots/waves, full-arena orb/XP vacuum, `+6%` music energy lift, `+0.85s` per kill). Dropping below `22% HP` triggers a one-shot Last-Stand clutch pulse (`+35%` crit chance).
+  - **3 Readable Elite Affixes (`engine/enemy_ai.gd`)**: *Volatile* (explodes on death damaging neighbors), *Swift* (`+32%` speed, bonus Sparks/XP/HP), and *Shielded* (cyan shell broken by heavy attacks/parries/abilities).
+  - **Death Payouts, Near-Miss Hooks & 0.25s Instant Retry**: Dying in Cinder-Rail or Sky-Forge now routes cleanly to the Universal Run Summary (`ui/wave_end_overlay.gd`), banking **Aether Sparks** into `SaveStore.sparks`, showing your **Forged Build Strip** & boss HP **Near-Miss** callout, with a snappy `0.42s` / `0.95s` (tap-to-skip) transition and instant **`↻ RUN IT BACK (R)`** retry.
 - **Minimalist Anthology Presentation (`autoloads/story_director.gd` + `ui/story_hud.gd` + `ui/codex_modal.gd`)**:
   - Clean *UFO 50* / *Sekiro* / *Dead Cells* style framing with **zero** mid-fight radio popups, **zero** shard/crystal lore dumps, and **zero** header clutter.
   - Each realm opens with a grounded 1-line premise on `LoadingScreen` and a brief **1.8s live-world Title Card** (hairline rule + title + 3-word goal like `HOLD THE BRIDGE` or `BREAK 3 CRUCIBLES`).
@@ -203,9 +209,10 @@ new-game-project/
 ├── engine/
 │   ├── aether_camera.gd             # Follow camera, shake, screen/world projection
 │   ├── aether_physics.gd            # Segment/rect LOS, circle-wall & platformer solver
-│   ├── enemy_ai.gd                  # Boids steering, lead-aim, Combat Director slots & telegraphs
+│   ├── enemy_ai.gd                  # Boids steering, lead-aim, 3 Elite affixes & telegraphs
+│   ├── boon_engine.gd               # 8 Synergy Boons, 4 Duo Evolutions & chain/blast triggers
 │   ├── combat_utils.gd              # Target acquisition, aim assist, lock reticles
-│   ├── combat_juice.gd              # Ghost trails, magnetic orbs, Overdrive, Style Ranks & Android haptics
+│   ├── combat_juice.gd              # Ghost trails, 10x Overdrive, Last-Stand, Style Ranks & haptics
 │   ├── particle_system.gd           # Burst sparks, shockwave rings, floating text
 │   ├── world_art_renderer.gd        # Parallax skies, gears, citadel/valley backdrops
 │   └── sprite_renderer.gd           # Characters, enemies, telegraphs, dashed shapes
@@ -215,8 +222,9 @@ new-game-project/
 │   ├── leaderboard_screen.{tscn,gd}
 │   ├── loading_screen.{tscn,gd}
 │   ├── settings_modal.{tscn,gd}
-│   ├── victory_overlay.{tscn,gd}    # Two-phase victory + Style Rank + epilogue quote
-│   ├── wave_end_overlay.gd          # Dedicated wave-survival end screen + Style Rank + epilogue
+│   ├── victory_overlay.{tscn,gd}    # Fast 0.95s victory + Sparks + Build summary + instant retry
+│   ├── wave_end_overlay.gd          # Universal Run Summary (wave runs + defeat payouts + Build Strip)
+│   ├── boon_draft_modal.gd          # Shared 1-tap / [1][2][3] Synergy Boon & Duo Evolution picker
 │   ├── story_hud.gd                 # 1.8s Entry Title Card, Boss Intro Strip & slim milestone chip
 │   ├── codex_modal.gd               # Clean Cartridge Records modal (bests, clears & premises)
 │   ├── game_shell.{tscn,gd}

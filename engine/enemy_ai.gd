@@ -118,3 +118,45 @@ static func draw_cover_pillar(ci: CanvasItem, pos: Vector2, r: float, body_col: 
 	ci.draw_circle(pos + Vector2(0.0, -5.0), r * 0.78, body_col.lightened(0.18))
 	ci.draw_arc(pos + Vector2(0.0, -5.0), r * 0.78, 0.0, TAU, 20, rim_col, 2.2)
 	ci.draw_arc(pos, r, 0.0, TAU, 24, rim_col.darkened(0.35), 2.0)
+
+static func roll_elite(e: Dictionary, chance: float) -> String:
+	if randf() >= chance:
+		e["elite"] = ""
+		return ""
+	var kinds: Array[String] = ["volatile", "swift", "shielded"]
+	var pick := kinds[randi() % kinds.size()]
+	e["elite"] = pick
+	match pick:
+		"volatile":
+			e["hp"] = roundf(float(e["hp"]) * 1.25)
+			e["max_hp"] = e["hp"]
+		"swift":
+			e["spd"] = float(e.get("spd", 150.0)) * 1.32
+			if e.has("xp"):
+				e["xp"] = float(e["xp"]) * 2.5
+		"shielded":
+			e["shield_hits"] = 2
+	return pick
+
+static func absorb_elite_shield(e: Dictionary, heavy: bool = false) -> bool:
+	var sh := int(e.get("shield_hits", 0))
+	if sh <= 0:
+		return false
+	e["shield_hits"] = 0 if heavy else (sh - 1)
+	return not heavy
+
+static func draw_elite_aura(ci: CanvasItem, pos: Vector2, r: float, e: Dictionary, now: float) -> void:
+	var aff := str(e.get("elite", ""))
+	if aff.is_empty():
+		return
+	match aff:
+		"volatile":
+			var p := 0.78 + sin(now * 9.0) * 0.22
+			ci.draw_arc(pos, r + 9.0, 0.0, TAU, 20, Color(0.98, 0.28, 0.12, 0.60 * p), 2.2)
+		"swift":
+			ci.draw_arc(pos, r + 7.0, now * 6.0, now * 6.0 + PI * 1.2, 16, Color(0.99, 0.86, 0.22, 0.72), 2.0)
+		"shielded":
+			var sh := int(e.get("shield_hits", 0))
+			if sh > 0:
+				ci.draw_circle(pos, r + 10.0, Color(0.22, 0.74, 0.97, 0.11))
+				ci.draw_arc(pos, r + 10.0, 0.0, TAU, 24, Color(0.49, 0.89, 0.99, 0.80), 2.4 if sh >= 2 else 1.4)

@@ -172,6 +172,8 @@ func _mount_realm(auto_start_realm: bool = false) -> void:
 	move_child(_realm_node, 0)
 	if _realm_node.has_signal("victory_triggered"):
 		_realm_node.connect("victory_triggered", _on_realm_victory)
+	if _realm_node.has_signal("run_failed"):
+		_realm_node.connect("run_failed", _on_realm_failed)
 	if _realm_node.has_signal("portal_entered"):
 		_realm_node.connect("portal_entered", _on_gauntlet_portal_entered)
 	if _realm_node.has_signal("exit_requested"):
@@ -226,6 +228,46 @@ func _open_settings() -> void:
 	_active_overlay = st
 	_ui_layer.add_child(st)
 
+func _on_realm_failed(stats: Dictionary) -> void:
+	if _active_overlay != null:
+		return
+	SaveStore.record_result(game_id, false)
+	AudioFX.set_music_energy(1.0)
+	if _touch_controls != null:
+		_touch_controls.reset_inputs()
+		_touch_controls.visible = false
+	var we := WaveEndOverlay.new()
+	we.is_defeat_run = true
+	we.game_id = game_id
+	we.realm_title = str(_meta.get("title", ""))
+	we.accent_color = _meta.get("accent_color", AetherTheme.GOLD)
+	we.run_stats = stats
+	we.sparks_earned = maxi(15, int(stats.get("sparks", 25)))
+	we.near_miss = str(stats.get("near_miss", ""))
+	var b_v: Variant = stats.get("build", [])
+	we.build_items = b_v if typeof(b_v) == TYPE_ARRAY else []
+	we.play_again.connect(func() -> void:
+		AudioFX.play("ui_click")
+		we.queue_free()
+		_active_overlay = null
+		if _story_hud != null:
+			_story_hud.clear_transmissions()
+		if _realm_node != null and _realm_node.has_method("restart_run"):
+			_realm_node.call("restart_run")
+	)
+	we.open_leaderboard.connect(func(gid: String) -> void:
+		we.queue_free()
+		_active_overlay = null
+		open_leaderboard.emit(gid)
+	)
+	we.exit_to_menu.connect(func() -> void:
+		we.queue_free()
+		_active_overlay = null
+		exit_to_menu.emit()
+	)
+	_active_overlay = we
+	_ui_layer.add_child(we)
+
 func _on_realm_victory(elapsed_ms: int, subtitle: String) -> void:
 	if _active_overlay != null:
 		return
@@ -250,7 +292,12 @@ func _on_realm_victory(elapsed_ms: int, subtitle: String) -> void:
 		we.wave_reached = maxi(1, final_ms)
 		we.subtitle = final_sub
 		if _realm_node != null and _realm_node.has_method("get_run_stats"):
-			we.run_stats = _realm_node.call("get_run_stats")
+			var rstats: Dictionary = _realm_node.call("get_run_stats")
+			we.run_stats = rstats
+			we.sparks_earned = maxi(20, int(rstats.get("sparks", maxi(20, final_ms * 18))))
+			we.near_miss = str(rstats.get("near_miss", ""))
+			var bv: Variant = rstats.get("build", [])
+			we.build_items = bv if typeof(bv) == TYPE_ARRAY else []
 		we.play_again.connect(func() -> void:
 			AudioFX.play("ui_click")
 			we.queue_free()
@@ -284,6 +331,13 @@ func _on_realm_victory(elapsed_ms: int, subtitle: String) -> void:
 		var cb_obj: Variant = _realm_node.get("_combo")
 		if cb_obj != null:
 			vo.best_combo = int(cb_obj.best_combo)
+		if _realm_node.has_method("get_run_stats"):
+			var vstats: Dictionary = _realm_node.call("get_run_stats")
+			vo.sparks_earned = maxi(60, int(vstats.get("sparks", 95)))
+			var vbv: Variant = vstats.get("build", [])
+			vo.build_items = vbv if typeof(vbv) == TYPE_ARRAY else []
+		else:
+			vo.sparks_earned = 90 + vo.best_combo * 6
 	vo.play_again.connect(func() -> void:
 		vo.queue_free()
 		_active_overlay = null
@@ -432,6 +486,7 @@ func _process(delta: float) -> void:
 		_fps_frames = 0
 
 func _exit_tree() -> void:
+	AudioFX.set_music_energy(1.0)
 	SpriteAtlas.unload_all_state_sheets()
 
 func _input(event: InputEvent) -> void:

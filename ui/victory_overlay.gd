@@ -13,7 +13,10 @@ var accent_color: Color = Color("#fbbf24")
 var elapsed_ms: int = 10000
 var subtitle: String = ""
 var best_combo: int = 0
+var sparks_earned: int = 0
+var build_items: Array = []
 var _result: Dictionary = {}
+var _phase2_shown: bool = false
 
 @onready var _banner_layer: CenterContainer = %BannerLayer
 @onready var _conquered_tex: TextureRect = %ConqueredTex
@@ -41,9 +44,13 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_result = LeaderboardService.submit_stage_completion(game_id, elapsed_ms)
 	StoryDirector.unlock_realm_codex(game_id)
+	if sparks_earned > 0:
+		SaveStore.add_sparks(sparks_earned)
+	AudioFX.set_music_energy(1.0)
 	AudioFX.play("victory_fanfare", 1.0, 0.0, 200)
 	CombatJuice.trigger_haptic("victory", true)
 
+	_play_again_btn.text = "↻ RUN IT BACK (R)"
 	_play_again_btn.pressed.connect(func() -> void: play_again.emit())
 	_lb_btn.pressed.connect(func() -> void: open_leaderboard.emit(game_id))
 	_menu_btn.pressed.connect(func() -> void: exit_to_menu.emit())
@@ -61,13 +68,20 @@ func _show_phase_1() -> void:
 	pop.tween_property(_conquered_tex, "scale", Vector2(1.04, 1.04), 0.38).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	pop.tween_property(_conquered_tex, "scale", Vector2.ONE, 0.17)
 
-	get_tree().create_timer(2.4, true).timeout.connect(func() -> void:
-		if not is_instance_valid(self):
+	get_tree().create_timer(0.95, true).timeout.connect(func() -> void:
+		if not is_instance_valid(self) or _phase2_shown:
 			return
 		_show_phase_2()
 	)
 
+func _input(event: InputEvent) -> void:
+	if not _phase2_shown and (event is InputEventMouseButton or event is InputEventScreenTouch) and event.pressed:
+		_show_phase_2()
+
 func _show_phase_2() -> void:
+	if _phase2_shown:
+		return
+	_phase2_shown = true
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	var ft := create_tween()
 	ft.tween_property(_banner_layer, "modulate:a", 0.0, 0.30)
@@ -84,9 +98,14 @@ func _show_phase_2() -> void:
 	var rank_info := CombatJuice.compute_style_rank(wave_mode, int(_result.get("wave_reached", elapsed_ms)) if wave_mode else elapsed_ms, best_combo, 0)
 	_sub_lbl.visible = true
 	var ep := StoryDirector.get_epilogue(game_id)
-	var sub_core := ("RANK %s • %s" % [str(rank_info["grade"]), str(rank_info["note"])])
+	var sp_txt := ("  •  +%d ✦ SPARKS" % sparks_earned) if sparks_earned > 0 else ""
+	var b_names: Array[String] = []
+	for bi in build_items.slice(0, 5):
+		b_names.append(str(bi.get("label", "")))
+	var b_line := ("\nBuild: " + " · ".join(b_names)) if not b_names.is_empty() else ""
+	var sub_core := ("RANK %s • %s%s" % [str(rank_info["grade"]), str(rank_info["note"]), sp_txt])
 	var full_sub := sub_core if subtitle.is_empty() else ("%s  —  %s" % [sub_core, subtitle])
-	_sub_lbl.text = (full_sub + "\n" + ep) if not ep.is_empty() else full_sub
+	_sub_lbl.text = (full_sub + ("  •  " + ep if not ep.is_empty() else "") + b_line)
 	if wave_mode:
 		_time_val.text = LeaderboardService.format_wave(int(_result.get("wave_reached", elapsed_ms)))
 		if bool(_result.get("is_new_best", false)):

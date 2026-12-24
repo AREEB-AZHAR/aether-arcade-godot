@@ -14,6 +14,10 @@ var accent_color: Color = Color("#ec4899")
 var wave_reached: int = 1
 var subtitle: String = ""
 var run_stats: Dictionary = {}
+var is_defeat_run: bool = false
+var sparks_earned: int = 0
+var near_miss: String = ""
+var build_items: Array = []
 
 var _result: Dictionary = {}
 var _banner: CenterContainer
@@ -22,9 +26,15 @@ var _modal_layer: Control
 func _ready() -> void:
 	AetherTheme.fill_parent(self)
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	_result = LeaderboardService.submit_stage_completion(game_id, maxi(1, wave_reached))
-	if wave_reached >= 3:
-		StoryDirector.unlock_realm_codex(game_id)
+	if not is_defeat_run:
+		_result = LeaderboardService.submit_stage_completion(game_id, maxi(1, wave_reached))
+		if wave_reached >= 3:
+			StoryDirector.unlock_realm_codex(game_id)
+	else:
+		_result = {}
+	if sparks_earned > 0:
+		SaveStore.add_sparks(sparks_earned)
+	AudioFX.set_music_energy(1.0)
 	AudioFX.play("victory_fanfare" if bool(_result.get("is_new_best", false)) else "portal_open", 1.0, -1.5, 200)
 	CombatJuice.trigger_haptic("overdrive", true)
 
@@ -34,16 +44,17 @@ func _ready() -> void:
 	AetherTheme.fill_parent(dim)
 	add_child(dim)
 
-	# Brief dramatic banner beat (0.7s) before sliding straight into the summary card
+	# Ultra-snappy 0.42s beat before sliding into the Run Summary
 	_banner = CenterContainer.new()
 	AetherTheme.fill_parent(_banner)
 	var bvb := VBoxContainer.new()
 	bvb.alignment = BoxContainer.ALIGNMENT_CENTER
 	bvb.add_theme_constant_override("separation", 6)
-	var headline := "★ NEW RECORD! ★" if is_new_best else "RUN ENDED"
+	var headline := "★ NEW RECORD! ★" if is_new_best else ("SO CLOSE!" if not near_miss.is_empty() else "RUN ENDED")
 	var hcol := AetherTheme.GOLD if is_new_best else Color("#fb7185")
-	bvb.add_child(AetherTheme.make_label(headline, 44, hcol, "cinzel_black", HORIZONTAL_ALIGNMENT_CENTER))
-	bvb.add_child(AetherTheme.make_label("WAVE %d REACHED" % maxi(1, wave_reached), 18, Color.WHITE, "extrabold", HORIZONTAL_ALIGNMENT_CENTER))
+	bvb.add_child(AetherTheme.make_label(headline, 40, hcol, "cinzel_black", HORIZONTAL_ALIGNMENT_CENTER))
+	var sub_b := near_miss if not near_miss.is_empty() else ("WAVE %d REACHED" % maxi(1, wave_reached))
+	bvb.add_child(AetherTheme.make_label(sub_b, 16, Color.WHITE, "extrabold", HORIZONTAL_ALIGNMENT_CENTER))
 	_banner.add_child(bvb)
 	add_child(_banner)
 
@@ -54,22 +65,17 @@ func _ready() -> void:
 	add_child(_modal_layer)
 
 	var pop := create_tween()
-	_banner.scale = Vector2(0.84, 0.84)
+	_banner.scale = Vector2(0.86, 0.86)
 	_banner.pivot_offset = get_viewport_rect().size * 0.5
-	pop.tween_property(_banner, "scale", Vector2(1.03, 1.03), 0.28).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	pop.tween_property(_banner, "scale", Vector2.ONE, 0.14)
-	get_tree().create_timer(0.85, true).timeout.connect(func() -> void:
+	pop.tween_property(_banner, "scale", Vector2.ONE, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	get_tree().create_timer(0.42, true).timeout.connect(func() -> void:
 		if not is_instance_valid(self):
 			return
-		var ft := create_tween()
-		ft.tween_property(_banner, "modulate:a", 0.0, 0.22)
-		ft.tween_callback(func() -> void:
-			_banner.visible = false
-			_modal_layer.visible = true
-			_modal_layer.modulate = Color(1, 1, 1, 0)
-			var mt := create_tween()
-			mt.tween_property(_modal_layer, "modulate:a", 1.0, 0.24)
-		)
+		_banner.visible = false
+		_modal_layer.visible = true
+		_modal_layer.modulate = Color(1, 1, 1, 0)
+		var mt := create_tween()
+		mt.tween_property(_modal_layer, "modulate:a", 1.0, 0.18)
 	)
 
 func _build_modal(is_new_best: bool) -> void:
@@ -91,72 +97,102 @@ func _build_modal(is_new_best: bool) -> void:
 	pill_c.add_child(pill)
 	vb.add_child(pill_c)
 
-	# Title + subtitle + Style Rank badge (S / A / B / C)
+	# Title + Near-Miss Hook + Style Rank badge (S / A / B / C)
 	var rank_info := CombatJuice.compute_style_rank(true, maxi(1, wave_reached), int(run_stats.get("best_combo", 0)), int(run_stats.get("parries", 0)))
-	var title_txt := "★ NEW BEST WAVE!" if is_new_best else "DEFEATED — RUN SUMMARY"
-	vb.add_child(AetherTheme.make_label(title_txt, 24, AetherTheme.GOLD if is_new_best else Color("#fb7185"), "cinzel_black", HORIZONTAL_ALIGNMENT_CENTER))
-	var rpill_c := CenterContainer.new()
+	var title_txt := "★ NEW BEST WAVE!" if is_new_best else ("DOWNED — STILL PAID OUT" if is_defeat_run else "RUN SUMMARY")
+	vb.add_child(AetherTheme.make_label(title_txt, 22, AetherTheme.GOLD if is_new_best else Color("#fb7185"), "cinzel_black", HORIZONTAL_ALIGNMENT_CENTER))
+	var rrow := HBoxContainer.new()
+	rrow.alignment = BoxContainer.ALIGNMENT_CENTER
+	rrow.add_theme_constant_override("separation", 8)
 	var rpill := PanelContainer.new()
 	var rcol: Color = rank_info["col"]
-	rpill.add_theme_stylebox_override("panel", AetherTheme.box(Color(rcol.r, rcol.g, rcol.b, 0.16), rcol, 2, 12, 16, 4))
-	rpill.add_child(AetherTheme.make_label("RANK  %s  •  %s" % [str(rank_info["grade"]), str(rank_info["note"])], 13, rcol, "cinzel_black", HORIZONTAL_ALIGNMENT_CENTER))
-	rpill_c.add_child(rpill)
-	vb.add_child(rpill_c)
-	var ep := StoryDirector.get_epilogue(game_id)
-	if not subtitle.is_empty() or not ep.is_empty():
-		var txt := subtitle if ep.is_empty() else ((subtitle + "\n" + ep) if not subtitle.is_empty() else ep)
-		var sl := AetherTheme.make_label(txt, 11, AetherTheme.TEXT_SEC, "semibold", HORIZONTAL_ALIGNMENT_CENTER)
+	rpill.add_theme_stylebox_override("panel", AetherTheme.box(Color(rcol.r, rcol.g, rcol.b, 0.16), rcol, 2, 12, 12, 4))
+	rpill.add_child(AetherTheme.make_label("RANK %s • %s" % [str(rank_info["grade"]), str(rank_info["note"])], 11, rcol, "cinzel_black", HORIZONTAL_ALIGNMENT_CENTER))
+	rrow.add_child(rpill)
+	if sparks_earned > 0:
+		var spill := PanelContainer.new()
+		spill.add_theme_stylebox_override("panel", AetherTheme.box(Color(0.98, 0.75, 0.14, 0.16), AetherTheme.GOLD, 1, 12, 12, 4))
+		spill.add_child(AetherTheme.make_label("+%d ✦ SPARKS  (Total %d)" % [sparks_earned, SaveStore.sparks], 11, Color("#fde68a"), "black", HORIZONTAL_ALIGNMENT_CENTER))
+		rrow.add_child(spill)
+	vb.add_child(rrow)
+	if not near_miss.is_empty():
+		var nm_lbl := AetherTheme.make_label("⚡ " + near_miss, 12, Color("#fde047"), "extrabold", HORIZONTAL_ALIGNMENT_CENTER)
+		nm_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		vb.add_child(nm_lbl)
+	elif not subtitle.is_empty():
+		var sl := AetherTheme.make_label(subtitle, 11, AetherTheme.TEXT_SEC, "semibold", HORIZONTAL_ALIGNMENT_CENTER)
 		sl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		vb.add_child(sl)
+
+	# Forged Build Strip (Boons + Duo Evolutions)
+	if not build_items.is_empty():
+		var brow_b := HBoxContainer.new()
+		brow_b.alignment = BoxContainer.ALIGNMENT_CENTER
+		brow_b.add_theme_constant_override("separation", 6)
+		for bi in build_items.slice(0, 6):
+			var bcol := Color(str(bi.get("col", "#38bdf8")))
+			var is_evo := bool(bi.get("evo", false))
+			var bp := PanelContainer.new()
+			bp.add_theme_stylebox_override("panel", AetherTheme.box(Color(bcol.r, bcol.g, bcol.b, 0.24 if is_evo else 0.12), AetherTheme.GOLD if is_evo else bcol, 2 if is_evo else 1, 8, 8, 3))
+			bp.add_child(AetherTheme.make_label(str(bi.get("label", "")), 9, Color("#fde047") if is_evo else Color.WHITE, "black", HORIZONTAL_ALIGNMENT_CENTER))
+			brow_b.add_child(bp)
+		vb.add_child(brow_b)
 
 	# 4-stat telemetry cards
 	var stats_row := HBoxContainer.new()
 	stats_row.add_theme_constant_override("separation", 8)
-	var best_w := int(_result.get("best_wave", wave_reached))
-	stats_row.add_child(_make_stat_box("WAVE", "Wave %d" % maxi(1, wave_reached), "★ RECORD!" if is_new_best else ("Best: Wave %d" % best_w), AetherTheme.GOLD if is_new_best else accent_color))
-	stats_row.add_child(_make_stat_box("LEVEL", "Lv. %d" % int(run_stats.get("level", 1)), "Techniques", Color("#38bdf8")))
-	stats_row.add_child(_make_stat_box("SLAIN", str(int(run_stats.get("kills", 0))), "Enemies", Color("#fb7185")))
-	if run_stats.has("parries"):
-		stats_row.add_child(_make_stat_box("PARRIES", str(int(run_stats.get("parries", 0))), "Resets: %d" % int(run_stats.get("resets", 0)), Color("#fde047")))
+	if is_defeat_run:
+		var secs_d := maxi(0, int(roundf(float(run_stats.get("elapsed_sec", 0.0)))))
+		stats_row.add_child(_make_stat_box("PROGRESS", str(run_stats.get("progress", "0/3")), "Objectives", accent_color))
+		stats_row.add_child(_make_stat_box("SLAIN", str(int(run_stats.get("kills", 0))), "Enemies", Color("#fb7185")))
+		stats_row.add_child(_make_stat_box("COMBO", "%dx" % int(run_stats.get("best_combo", 0)), "Overdrive: %d" % int(run_stats.get("overdrives", 0)), Color("#fde047")))
+		stats_row.add_child(_make_stat_box("TIME", "%02d:%02d" % [int(floor(float(secs_d) / 60.0)), secs_d % 60], "Run Clock", Color("#38bdf8")))
 	else:
-		var secs := maxi(0, int(roundf(float(run_stats.get("elapsed_sec", 0.0)))))
-		stats_row.add_child(_make_stat_box("SURVIVED", "%02d:%02d" % [int(floor(float(secs) / 60.0)), secs % 60], "%d Blades" % int(run_stats.get("blades", 2)), Color("#34d399")))
+		var best_w := int(_result.get("best_wave", wave_reached))
+		stats_row.add_child(_make_stat_box("WAVE", "Wave %d" % maxi(1, wave_reached), "★ RECORD!" if is_new_best else ("Best: Wave %d" % best_w), AetherTheme.GOLD if is_new_best else accent_color))
+		stats_row.add_child(_make_stat_box("LEVEL", "Lv. %d" % int(run_stats.get("level", 1)), "Builds", Color("#38bdf8")))
+		stats_row.add_child(_make_stat_box("SLAIN", str(int(run_stats.get("kills", 0))), "Combo %dx" % int(run_stats.get("best_combo", 0)), Color("#fb7185")))
+		if run_stats.has("parries"):
+			stats_row.add_child(_make_stat_box("PARRIES", str(int(run_stats.get("parries", 0))), "Resets: %d" % int(run_stats.get("resets", 0)), Color("#fde047")))
+		else:
+			var secs := maxi(0, int(roundf(float(run_stats.get("elapsed_sec", 0.0)))))
+			stats_row.add_child(_make_stat_box("SURVIVED", "%02d:%02d" % [int(floor(float(secs) / 60.0)), secs % 60], "%d Blades" % int(run_stats.get("blades", 2)), Color("#34d399")))
 	vb.add_child(stats_row)
 
-	# Rank line
-	var rank_txt := "RANK #%d of %d" % [int(_result.get("new_rank", 1)), int(_result.get("total_players", 1))]
-	var gained := int(_result.get("ranks_gained", 0))
-	var rank_col := AetherTheme.EMERALD if gained > 0 else AetherTheme.TEXT_SEC
-	var rank_suffix := ("  •  ▲ +%d Rank%s!" % [gained, "s" if gained > 1 else ""]) if gained > 0 else ""
-	vb.add_child(AetherTheme.make_label(rank_txt + rank_suffix, 12, rank_col, "extrabold", HORIZONTAL_ALIGNMENT_CENTER))
+	# Rank line & standings (only on leaderboard-eligible wave runs)
+	if not is_defeat_run:
+		var rank_txt := "RANK #%d of %d" % [int(_result.get("new_rank", 1)), int(_result.get("total_players", 1))]
+		var gained := int(_result.get("ranks_gained", 0))
+		var rank_col := AetherTheme.EMERALD if gained > 0 else AetherTheme.TEXT_SEC
+		var rank_suffix := ("  •  ▲ +%d Rank%s!" % [gained, "s" if gained > 1 else ""]) if gained > 0 else ""
+		vb.add_child(AetherTheme.make_label(rank_txt + rank_suffix, 12, rank_col, "extrabold", HORIZONTAL_ALIGNMENT_CENTER))
 
-	# Compact standings slice
-	var st_list := VBoxContainer.new()
-	st_list.add_theme_constant_override("separation", 4)
-	var after_slice: Array = _result.get("after_slice", [])
-	var uid := str(_result.get("uid", ""))
-	for row in after_slice:
-		var is_me := bool(row.get("is_current_user", false)) or str(row.get("uid", "")) == uid
-		var rp := PanelContainer.new()
-		rp.add_theme_stylebox_override("panel", AetherTheme.box(Color(251.0 / 255.0, 191.0 / 255.0, 36.0 / 255.0, 0.16) if is_me else Color(18.0 / 255.0, 26.0 / 255.0, 46.0 / 255.0, 0.55), AetherTheme.GOLD if is_me else Color(1, 1, 1, 0.06), 1, 9, 12, 5))
-		var rl := HBoxContainer.new()
-		rl.add_theme_constant_override("separation", 8)
-		var rk := AetherTheme.make_label(LeaderboardService.format_rank_badge(int(row["rank"])), 11, Color.WHITE, "black")
-		rk.custom_minimum_size = Vector2(38, 0)
-		rl.add_child(rk)
-		var nl := AetherTheme.make_label(str(row["player_name"]) + ("  (YOU)" if is_me else ""), 11, AetherTheme.GOLD_BRIGHT if is_me else Color.WHITE, "bold")
-		nl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		rl.add_child(nl)
-		rl.add_child(AetherTheme.make_label(LeaderboardService.format_score(game_id, row), 11, accent_color, "black", HORIZONTAL_ALIGNMENT_RIGHT))
-		rp.add_child(rl)
-		st_list.add_child(rp)
-	vb.add_child(st_list)
+		var st_list := VBoxContainer.new()
+		st_list.add_theme_constant_override("separation", 4)
+		var after_slice: Array = _result.get("after_slice", [])
+		var uid := str(_result.get("uid", ""))
+		for row in after_slice:
+			var is_me := bool(row.get("is_current_user", false)) or str(row.get("uid", "")) == uid
+			var rp := PanelContainer.new()
+			rp.add_theme_stylebox_override("panel", AetherTheme.box(Color(251.0 / 255.0, 191.0 / 255.0, 36.0 / 255.0, 0.16) if is_me else Color(18.0 / 255.0, 26.0 / 255.0, 46.0 / 255.0, 0.55), AetherTheme.GOLD if is_me else Color(1, 1, 1, 0.06), 1, 9, 12, 5))
+			var rl := HBoxContainer.new()
+			rl.add_theme_constant_override("separation", 8)
+			var rk := AetherTheme.make_label(LeaderboardService.format_rank_badge(int(row["rank"])), 11, Color.WHITE, "black")
+			rk.custom_minimum_size = Vector2(38, 0)
+			rl.add_child(rk)
+			var nl := AetherTheme.make_label(str(row["player_name"]) + ("  (YOU)" if is_me else ""), 11, AetherTheme.GOLD_BRIGHT if is_me else Color.WHITE, "bold")
+			nl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			rl.add_child(nl)
+			rl.add_child(AetherTheme.make_label(LeaderboardService.format_score(game_id, row), 11, accent_color, "black", HORIZONTAL_ALIGNMENT_RIGHT))
+			rp.add_child(rl)
+			st_list.add_child(rp)
+		vb.add_child(st_list)
 
 	# Action buttons
 	var brow := HBoxContainer.new()
 	brow.alignment = BoxContainer.ALIGNMENT_CENTER
 	brow.add_theme_constant_override("separation", 10)
-	var retry_btn := AetherTheme.make_button("↻ PLAY AGAIN (R)", "primary", "md")
+	var retry_btn := AetherTheme.make_button("↻ RUN IT BACK (R)", "primary", "md")
 	retry_btn.pressed.connect(func() -> void: play_again.emit())
 	var lb_btn := AetherTheme.make_button("🏆 Leaderboard", "glass", "md")
 	lb_btn.pressed.connect(func() -> void: open_leaderboard.emit(game_id))

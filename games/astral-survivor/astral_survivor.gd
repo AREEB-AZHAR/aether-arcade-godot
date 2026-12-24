@@ -7,6 +7,8 @@ extends Node2D
 signal victory_triggered(score_val: int, subtitle: String)
 signal exit_requested
 
+var auto_start: bool = false
+
 const ARENA_W: float = 2200.0
 const ARENA_H: float = 1480.0
 const HALF_W: float = ARENA_W * 0.5
@@ -18,6 +20,10 @@ var _cam := AetherCamera.new(720.0)
 var _fx := ParticleSystem.new()
 var _combo := CombatJuice.ComboTracker.new()
 var _pulse := CombatJuice.ScreenPulse.new()
+var _boons := BoonEngine.new()
+var _last_stand := CombatJuice.LastStand.new()
+var _sparks: int = 0
+var _boon_modal: BoonDraftModal
 
 var _player: Dictionary = {}
 var _enemies: Array[Dictionary] = []
@@ -84,7 +90,10 @@ func _ready() -> void:
 	_setup_layers()
 	_build_hud()
 	_seed_world()
-	_show_intro_modal()
+	if auto_start:
+		_started = true
+	else:
+		_show_intro_modal()
 
 func _setup_layers() -> void:
 	var bg_layer := CanvasLayer.new()
@@ -113,8 +122,9 @@ func _seed_world() -> void:
 	for ui in range(8):
 		var ua := float(ui) * (TAU / 8.0) + 0.35
 		_urns.append({"x": cos(ua) * 340.0, "y": sin(ua) * 280.0, "r": 18.0, "hp": 1.0})
-	_fx.clear(); _combo.reset(); _pulse.clear()
-	_over = false; _leveling = false
+	_fx.clear(); _combo.reset(); _pulse.clear(); _boons.reset(); _last_stand.reset()
+	_over = false; _leveling = false; _sparks = 0
+	if _boon_modal != null: _boon_modal.visible = false
 	_run_elapsed = 0.0; _last_wall_msec = 0
 	_wave = 1; _wave_timer = WAVE_DURATION; _spawn_cd = 0.3
 	_kills = 0; _level = 1; _xp = 0.0; _xp_next = 35.0
@@ -140,6 +150,29 @@ func restart_run() -> void:
 		_modal_root.visible = false
 	_seed_world()
 	_started = true
+	if not auto_start and _boon_modal != null:
+		_open_boon_draft("SOLAR BLESSING", "Pick your starting Boon — pair tags for a Duo Evolution!")
+
+func _open_boon_draft(header: String, sub: String) -> void:
+	_leveling = true
+	_boon_modal.open_draft(_boons.roll_choices(3), header, sub)
+
+func _on_boon_picked(bid: String) -> void:
+	var res := _boons.pick(bid)
+	_leveling = false
+	if res.is_empty(): return
+	var b: Dictionary = res["boon"]
+	if bid == "vampiric_edge":
+		_player["max_hp"] = maxf(65.0, roundf(float(_player["max_hp"]) * 0.85))
+		_player["hp"] = minf(float(_player["hp"]), float(_player["max_hp"]))
+	var evo: Dictionary = res["evolved"]
+	if not evo.is_empty():
+		_cam.add_shake(13.0); _pulse.trigger(Color(str(evo["col"])), 0.36, 0.32)
+		AudioFX.play("level_up", 1.15, 1.5); CombatJuice.trigger_haptic("victory", true)
+		_fx.spawn_ring(float(_player["x"]), float(_player["y"]), 210.0, Color(str(evo["col"])), 0.48, 5.5)
+		_fx.spawn_text(float(_player["x"]), float(_player["y"]) - 58.0, "%s DUO: %s!" % [str(evo["icon"]), str(evo["name"])], Color("#fde047"), 1.45)
+	else:
+		_fx.spawn_text(float(_player["x"]), float(_player["y"]) - 42.0, "✦ %s" % str(b["name"]).to_upper(), Color(str(b["col"])), 1.2)
 
 func set_shell_paused(p: bool) -> void:
 	_shell_paused = p
@@ -165,6 +198,9 @@ func _trigger_dash() -> void:
 		"outer": Color("#f59e0b"), "mid": Color("#fde047"), "style": "solar",
 	})
 	_fx.spawn_ring(float(_player["x"]), float(_player["y"]), 52.0, Color("#eab308"), 0.24, 3.0)
+	_boons.trigger_dash_nova(Vector2(float(_player["x"]), float(_player["y"])), _enemies, _enemy_orbs, _fx, func(te: Dictionary, td: float) -> void:
+		_damage_enemy(te, td, Color("#c084fc"), true)
+	)
 	CombatJuice.trigger_haptic("dash")
 
 func _input(event: InputEvent) -> void:
@@ -173,6 +209,8 @@ func _input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
 		var ke := event as InputEventKey
 		if _leveling:
+			if _boon_modal != null and _boon_modal.handle_key(ke.keycode):
+				return
 			if ke.keycode == KEY_1: _pick_relic_idx(0)
 			elif ke.keycode == KEY_2: _pick_relic_idx(1)
 			elif ke.keycode == KEY_3: _pick_relic_idx(2)
@@ -258,6 +296,8 @@ func _spawn_wave_enemy(forced_type: String = "") -> void:
 			"spd": 102.0, "dmg": 8.0, "xp": 8, "hit_flash": 0.0, "blade_cd": 0.0,
 			"anim_t": randf() * 8.0, "phase_t": randf() * TAU,
 		})
+	if etype != "boss" and _wave >= 2 and not _enemies.is_empty():
+		EnemyAI.roll_elite(_enemies.back(), clampf(0.12 + float(_wave - 2) * 0.04, 0.12, 0.30))
 
 func _step(dt: float) -> void:
 	_player["prev_x"] = float(_player["x"]); _player["prev_y"] = float(_player["y"])
@@ -273,7 +313,7 @@ func _step(dt: float) -> void:
 	if float(_player["dash_timer"]) > 0.0:
 		_player["dash_timer"] = float(_player["dash_timer"]) - dt
 	else:
-		var spd := 275.0 * _move_mult
+		var spd := 275.0 * _move_mult * _combo.get_speed_mult() * _boons.get_speed_mult()
 		_player["vx"] = lerpf(float(_player["vx"]), mv.x * spd, minf(1.0, dt * 12.0))
 		_player["vy"] = lerpf(float(_player["vy"]), mv.y * spd, minf(1.0, dt * 12.0))
 	var px := clampf(float(_player["x"]) + float(_player["vx"]) * dt, -HALF_W + 30.0, HALF_W - 30.0)
@@ -298,8 +338,9 @@ func _step(dt: float) -> void:
 
 	_rebuild_spatial()
 
-	# 1. Auto-Weapon: Orbital Solar Blades
-	_orbit_angle += dt * (2.6 + float(_blade_count) * 0.25)
+	# 1. Auto-Weapon: Orbital Solar Blades (Overdrive turbos spin speed!)
+	var od_mult := 1.55 if _combo.is_overdrive() else 1.0
+	_orbit_angle += dt * (2.6 + float(_blade_count) * 0.25) * od_mult
 	var blade_r := 86.0
 	for k in range(_blade_count):
 		var a := _orbit_angle + float(k) * (TAU / float(_blade_count))
@@ -327,13 +368,15 @@ func _step(dt: float) -> void:
 						_damage_enemy(e, roundf(28.0 * _dmg_mult), Color("#eab308"))
 
 	# 2. Auto-Weapon: Arc Lightning
-	_lightning_cd -= dt
+	_lightning_cd -= dt * (_combo.get_fire_rate_mult() * (1.25 if _boons.has_evo("storm_engine") else 1.0))
 	if _lightning_cd <= 0.0 and not _enemies.is_empty():
 		_lightning_cd = 1.15
 		_fire_arc_lightning(px, py)
+		if _boons.next_attack_is_echo():
+			_fire_arc_lightning(px, py)
 
 	# 3. Auto-Weapon: Solar Nova Ring (separate radiant starburst flare!)
-	_nova_cd -= dt
+	_nova_cd -= dt * _combo.get_fire_rate_mult()
 	if _nova_cd <= 0.0:
 		_nova_cd = 3.8
 		AudioFX.play("crit_shatter", 0.90, -2.5)
@@ -360,7 +403,7 @@ func _step(dt: float) -> void:
 		for e in _enemies.duplicate():
 			var dx := float(e["x"]) - px; var dy := float(e["y"]) - py
 			if dx * dx + dy * dy <= nr2:
-				_damage_enemy(e, roundf(36.0 * _dmg_mult), Color("#fde047"))
+				_damage_enemy(e, roundf(36.0 * _dmg_mult), Color("#fde047"), true)
 				var d := maxf(1.0, sqrt(dx * dx + dy * dy))
 				e["x"] = float(e["x"]) + (dx / d) * 32.0
 				e["y"] = float(e["y"]) + (dy / d) * 32.0
@@ -459,17 +502,18 @@ func _step(dt: float) -> void:
 		else:
 			_shrine["prog"] = maxf(0.0, float(_shrine["prog"]) - dt * 0.15)
 
-	# Vacuum XP Gems
+	# Vacuum XP Gems (Overdrive vacuums entire sanctuary!)
 	var g := _gems.size() - 1
-	var mr2 := _magnet_r * _magnet_r
+	var eff_mag := 2400.0 if _combo.is_overdrive() else _magnet_r
+	var mr2 := eff_mag * eff_mag
 	while g >= 0:
 		var gm := _gems[g]
 		var dx := px - float(gm["x"]); var dy := py - float(gm["y"])
 		var d2 := dx * dx + dy * dy
 		if d2 <= mr2 and d2 > 1.0:
 			var d := sqrt(d2)
-			gm["x"] = float(gm["x"]) + (dx / d) * 440.0 * dt
-			gm["y"] = float(gm["y"]) + (dy / d) * 440.0 * dt
+			gm["x"] = float(gm["x"]) + (dx / d) * (760.0 if _combo.is_overdrive() else 440.0) * dt
+			gm["y"] = float(gm["y"]) + (dy / d) * (760.0 if _combo.is_overdrive() else 440.0) * dt
 		if d2 <= 28.0 * 28.0:
 			_gain_xp(float(gm["xp"]))
 			_gems.remove_at(g)
@@ -533,19 +577,46 @@ func _fire_arc_lightning(px: float, py: float) -> void:
 			if dd2 < nd2:
 				nd2 = dd2; cur = nxt
 
-func _damage_enemy(e: Dictionary, dmg: float, col: Color) -> void:
+func _damage_enemy(e: Dictionary, dmg: float, col: Color, is_heavy: bool = false) -> void:
 	if float(e["hp"]) <= 0.0: return
-	e["hp"] = float(e["hp"]) - dmg
+	if EnemyAI.absorb_elite_shield(e, is_heavy):
+		e["hit_flash"] = 0.08
+		AudioFX.play("graze_spark", 1.15, -3.0, 60)
+		return
+	var hp_r := float(_player["hp"]) / maxf(1.0, float(_player["max_hp"]))
+	var t_r := float(e["hp"]) / maxf(1.0, float(e["max_hp"]))
+	var ev := _boons.eval_damage(dmg * _combo.get_damage_mult(), hp_r, t_r, false, _last_stand.active)
+	var final_dmg := float(ev["dmg"]); var crit := bool(ev["crit"])
+	e["hp"] = float(e["hp"]) - final_dmg
 	e["hit_flash"] = 0.10
+	if crit:
+		var ch := _boons.get_heal_on_kill_or_crit(hp_r)
+		if ch > 0.0: _player["hp"] = minf(float(_player["max_hp"]), float(_player["hp"]) + ch)
+	if not is_heavy:
+		var segs := _boons.trigger_chain_arc(Vector2(float(e["x"]), float(e["y"])), e, _enemies, final_dmg, _fx, func(ce: Dictionary, cd: float) -> void:
+			_damage_enemy(ce, cd, Color("#38bdf8"), true)
+		)
+		for sg in segs:
+			_arcs.append({"p1": Vector2(float(sg["x1"]), float(sg["y1"])), "p2": Vector2(float(sg["x2"]), float(sg["y2"])), "life": 0.15, "max": 0.15})
 	if float(e["hp"]) <= 0.0:
 		var ex := float(e["x"]); var ey := float(e["y"])
+		var aff := str(e.get("elite", "")); var max_hp_e := float(e["max_hp"])
 		_kills += 1
+		_sparks += 30 if str(e["type"]) == "boss" else (10 if aff == "swift" else 2)
+		var cd_sh := _boons.get_cd_shave_on_kill()
+		if cd_sh > 0.0:
+			_player["dash_cd"] = float(_player["dash_cd"]) * (1.0 - cd_sh)
+		var kh := _boons.get_heal_on_kill_or_crit(hp_r)
+		if kh > 0.0: _player["hp"] = minf(float(_player["max_hp"]), float(_player["hp"]) + kh)
 		_combo.register_kill()
 		var ms := _combo.consume_milestone()
 		if not ms.is_empty():
 			AudioFX.play("overdrive_pop")
-			_fx.spawn_text(float(_player["x"]), float(_player["y"]) - 52.0, ms, Color("#fde047"), 1.35)
-		_gems.append({"x": ex, "y": ey, "xp": float(e["xp"]), "col": Color("#fde047") if str(e["type"]) == "boss" else Color("#06b6d4")})
+			_fx.spawn_text(float(_player["x"]), float(_player["y"]) - 52.0, "⚡ OVERDRIVE!" if _combo.is_overdrive() else ms, Color("#fde047"), 1.40)
+		_boons.trigger_corpse_blast(Vector2(ex, ey), max_hp_e, _enemies, _fx, func(be: Dictionary, bd: float) -> void:
+			_damage_enemy(be, bd, Color("#f97316"), true)
+		, aff == "volatile")
+		_gems.append({"x": ex, "y": ey, "xp": float(e["xp"]), "col": Color("#fde047") if (str(e["type"]) == "boss" or aff == "swift") else Color("#06b6d4")})
 		_fx.spawn_burst(ex, ey, col, 14 if str(e["type"]) == "boss" else 5, 160.0)
 		if str(e["type"]) == "boss":
 			_cam.add_shake(14.0)
@@ -569,7 +640,10 @@ func _gain_xp(amt: float) -> void:
 		_level += 1
 		_xp_next = roundf(_xp_next * 1.32 + 15.0)
 		AudioFX.play("level_up")
-		_open_relic_picker()
+		if _level % 2 == 1 and _boon_modal != null:
+			_open_boon_draft("LEVEL %d SYNERGY BOON" % _level, "Pair matching tags to trigger a Duo Evolution!")
+		else:
+			_open_relic_picker()
 
 var _active_relics: Array[Dictionary] = []
 
@@ -617,11 +691,16 @@ func _pick_relic_idx(idx: int) -> void:
 
 func _damage_player(dmg: float) -> void:
 	if _over or float(_player["invuln"]) > 0.0: return
-	_player["hp"] = maxf(0.0, float(_player["hp"]) - dmg)
+	var taken := roundf(dmg * _boons.get_damage_taken_mult())
+	_player["hp"] = maxf(0.0, float(_player["hp"]) - taken)
 	_player["invuln"] = 0.55; _player["hit_flash"] = 0.14
+	AudioFX.play("player_hurt", 1.0, -1.5)
 	_cam.add_shake(9.0); _pulse.trigger(Color("#ef4444"), 0.30, 0.20)
-	_fx.spawn_text(float(_player["x"]), float(_player["y"]) - 26.0, "-%d" % int(roundf(dmg)), Color("#fb7185"), 1.05)
+	_fx.spawn_text(float(_player["x"]), float(_player["y"]) - 26.0, "-%d" % int(roundf(taken)), Color("#fb7185"), 1.05)
 	CombatJuice.trigger_haptic("damage")
+	if _last_stand.check(float(_player["hp"]) / maxf(1.0, float(_player["max_hp"]))):
+		_pulse.trigger(Color("#fde047"), 0.36, 0.34)
+		_fx.spawn_text(float(_player["x"]), float(_player["y"]) - 52.0, "⚡ LAST STAND!", Color("#fde047"), 1.35)
 	if float(_player["hp"]) <= 0.0:
 		_over = true
 		_player["vx"] = 0.0; _player["vy"] = 0.0
@@ -632,7 +711,20 @@ func _damage_player(dmg: float) -> void:
 		victory_triggered.emit(_wave, "Survived to Wave %d • Lv.%d • %d Void Wraiths Banished" % [_wave, _level, _kills])
 
 func get_run_stats() -> Dictionary:
-	return {"level": _level, "kills": _kills, "blades": _blade_count, "elapsed_sec": _run_elapsed, "best_combo": _combo.best_combo}
+	var nm := ""
+	for e in _enemies:
+		if str(e["type"]) == "boss":
+			var pct := maxi(1, int(roundf((float(e["hp"]) / maxf(1.0, float(e["max_hp"]))) * 100.0)))
+			nm = "Eclipse Warden survived with %d%% HP!" % pct
+			break
+	if nm.is_empty() and _wave_timer <= 5.0:
+		nm = "Only %.1fs away from Wave %d!" % [maxf(0.1, _wave_timer), _wave + 1]
+	return {
+		"level": _level, "kills": _kills, "blades": _blade_count, "elapsed_sec": _run_elapsed,
+		"best_combo": _combo.best_combo, "overdrives": _combo.overdrive_count,
+		"sparks": maxi(20, _sparks + _wave * 14 + _combo.best_combo * 3),
+		"build": _boons.get_build_summary(), "near_miss": nm,
+	}
 
 func _build_hud() -> void:
 	var vit := PanelContainer.new()
@@ -659,6 +751,9 @@ func _build_hud() -> void:
 	rvb.add_child(AetherTheme.make_label("✦ CHOOSE AN ASTRAL RELIC ✦", 20, Color("#fde047"), "cinzel_black", HORIZONTAL_ALIGNMENT_CENTER))
 	_relic_row = HBoxContainer.new(); _relic_row.alignment = BoxContainer.ALIGNMENT_CENTER; _relic_row.add_theme_constant_override("separation", 14)
 	rvb.add_child(_relic_row); rc.add_child(rvb); _relic_root.add_child(rc); _hud_layer.add_child(_relic_root)
+	_boon_modal = BoonDraftModal.new()
+	_boon_modal.boon_picked.connect(_on_boon_picked)
+	_hud_layer.add_child(_boon_modal)
 
 	# Intro Modal
 	_modal_root = ColorRect.new(); _modal_root.color = Color(4.0/255.0, 6.0/255.0, 16.0/255.0, 0.80); _modal_root.visible = false
@@ -784,6 +879,7 @@ class _WorldDraw extends Node2D:
 			else:
 				var is_charger := etype == "charger"
 				var e_bob := sin(eat * (5.8 if is_charger else 4.6) + ph) * 3.5
+				EnemyAI.draw_elite_aura(self, ep + Vector2(0.0, e_bob), float(e["r"]), e, now)
 				if is_charger:
 					draw_arc(ep + Vector2(0.0, e_bob), 24.0, now * 3.0 + ph, now * 3.0 + ph + PI * 1.3, 14, COL_CHARGER_RING, 2.2)
 				var est := "hurt" if flash else "move"
@@ -807,6 +903,8 @@ class _WorldDraw extends Node2D:
 		var ht := maxf(0.0, float(p["atk_dur"]) - float(p["atk_anim"])) if hst == "attack" else pat
 		var p_bob := (absf(sin(pat * 10.0)) * 2.8) if (moving and not dashing) else sin(pat * 3.8) * 1.4
 		var h_sc := Vector2(1.10, 0.92) if dashing else (Vector2(1.0 + 0.05 * clampf(float(p["atk_anim"]) / 0.24, 0.0, 1.0), 1.0 - 0.04 * clampf(float(p["atk_anim"]) / 0.24, 0.0, 1.0)) if float(p["atk_anim"]) > 0.0 else Vector2.ONE)
+		if game._combo.is_overdrive():
+			CombatJuice.draw_overdrive_aura(self, ppos, 36.0, now)
 		SpriteAtlas.draw_entity_state(self, "hero_paladin", hst, ht, ppos + Vector2(0.0, -p_bob), 66.0, float(p["facing"]) < 0.0, 0.0, h_sc, hmod)
 
 		# Separate live solar-burst & plasma discharge flare VFX

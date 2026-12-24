@@ -238,6 +238,9 @@ class ComboTracker:
 	var best_combo: int = 0
 	var pop_timer: float = 0.0
 	var last_milestone: int = 0
+	var overdrive_timer: float = 0.0
+	var overdrive_count: int = 0
+	var _was_overdrive: bool = false
 
 	func register_kill() -> int:
 		count += 1
@@ -245,7 +248,15 @@ class ComboTracker:
 			best_combo = count
 		timer = DECAY_WINDOW
 		pop_timer = 0.24
+		if overdrive_timer > 0.0:
+			overdrive_timer = minf(7.5, overdrive_timer + 0.85)
+		elif count >= 10 and (count % 10) == 0:
+			overdrive_timer = 6.0
+			overdrive_count += 1
 		return count
+
+	func is_overdrive() -> bool:
+		return overdrive_timer > 0.0
 
 	func extend_timer(bonus_sec: float = 2.0) -> void:
 		if count > 0:
@@ -267,11 +278,19 @@ class ComboTracker:
 		return lbl
 
 	func get_fire_rate_mult() -> float:
-		return 1.0 + minf(0.18, maxf(0.0, float(count - 2)) * 0.018)
+		var base := 1.0 + minf(0.18, maxf(0.0, float(count - 2)) * 0.018)
+		return base * (1.30 if overdrive_timer > 0.0 else 1.0)
 
 	func update(dt: float) -> void:
 		if pop_timer > 0.0:
 			pop_timer = maxf(0.0, pop_timer - dt)
+		var now_od := overdrive_timer > 0.0
+		if now_od:
+			overdrive_timer = maxf(0.0, overdrive_timer - dt)
+			now_od = overdrive_timer > 0.0
+		if now_od != _was_overdrive:
+			_was_overdrive = now_od
+			AudioFX.set_music_energy(1.06 if now_od else 1.0)
 		if count <= 0:
 			return
 		timer -= dt
@@ -286,24 +305,34 @@ class ComboTracker:
 		best_combo = 0
 		pop_timer = 0.0
 		last_milestone = 0
+		overdrive_timer = 0.0
+		overdrive_count = 0
+		if _was_overdrive:
+			_was_overdrive = false
+			AudioFX.set_music_energy(1.0)
 
 	func get_damage_mult() -> float:
-		return 1.0 + minf(0.25, maxf(0.0, float(count - 1)) * 0.05)
+		var base := 1.0 + minf(0.25, maxf(0.0, float(count - 1)) * 0.05)
+		return base * (1.22 if overdrive_timer > 0.0 else 1.0)
 
 	func get_speed_mult() -> float:
-		return 1.0 + minf(0.12, maxf(0.0, float(count - 1)) * 0.025)
+		var base := 1.0 + minf(0.12, maxf(0.0, float(count - 1)) * 0.025)
+		return base * (1.18 if overdrive_timer > 0.0 else 1.0)
 
 	var _sb_cache: Dictionary = {}
 
 	func render_hud(ci: CanvasItem, view_size: Vector2, now_sec: float, y_offset: float = 0.0) -> void:
-		if count < 2 or timer <= 0.0:
+		if count < 2 and overdrive_timer <= 0.0:
 			return
-		var tier := 2 if count >= 7 else (1 if count >= 4 else 0)
-		var accent := Color("#fb7185") if tier == 2 else (Color("#fbbf24") if tier == 1 else Color("#38bdf8"))
-		var ratio := clampf(timer / DECAY_WINDOW, 0.0, 1.0)
-		var pop_scale := (1.0 + sin((pop_timer / 0.24) * PI) * 0.16) if pop_timer > 0.0 else 1.0
+		if overdrive_timer <= 0.0 and timer <= 0.0:
+			return
+		var od := overdrive_timer > 0.0
+		var tier := 3 if od else (2 if count >= 7 else (1 if count >= 4 else 0))
+		var accent := Color("#fde047") if od else (Color("#fb7185") if tier == 2 else (Color("#fbbf24") if tier == 1 else Color("#38bdf8")))
+		var ratio := clampf(overdrive_timer / 6.0, 0.0, 1.0) if od else clampf(timer / DECAY_WINDOW, 0.0, 1.0)
+		var pop_scale := (1.0 + sin((pop_timer / 0.24) * PI) * 0.16) if pop_timer > 0.0 else (1.04 + sin(now_sec * 14.0) * 0.03 if od else 1.0)
 		var pulse := 0.92 + sin(now_sec * 10.0) * 0.08
-		var badge_w := 152.0
+		var badge_w := 178.0 if od else 152.0
 		var badge_h := 38.0
 		var cx := roundf(view_size.x * 0.5)
 		var cy := (74.0 if view_size.y <= 520.0 else 88.0) + y_offset
@@ -311,10 +340,12 @@ class ComboTracker:
 
 		ci.draw_set_transform(Vector2(cx, cy), 0.0, Vector2(pop_scale, pop_scale))
 		if not _sb_cache.has(tier):
-			_sb_cache[tier] = AetherTheme.box(Color(9.0/255.0, 13.0/255.0, 26.0/255.0, 0.88), accent, 2, 10, 0, 0)
+			_sb_cache[tier] = AetherTheme.box(Color(24.0/255.0, 16.0/255.0, 6.0/255.0, 0.92) if od else Color(9.0/255.0, 13.0/255.0, 26.0/255.0, 0.88), accent, 2, 10, 0, 0)
 		ci.draw_style_box(_sb_cache[tier], Rect2(-badge_w * 0.5, -badge_h * 0.5, badge_w, badge_h))
-		ci.draw_string(SpriteAtlas.font_inter_black, Vector2(-badge_w * 0.5 + 11.0, 2.0), "%dx COMBO" % count, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, accent)
-		ci.draw_string(SpriteAtlas.font_inter_extrabold, Vector2(0.0, 1.0), "+%d%% DMG" % dmg_pct, HORIZONTAL_ALIGNMENT_RIGHT, int(badge_w * 0.5 - 11.0), 10, Color(248.0/255.0, 250.0/255.0, 252.0/255.0, pulse))
+		var left_txt := "⚡ OVERDRIVE" if od else ("%dx COMBO" % count)
+		var right_txt := ("%.1fs" % overdrive_timer) if od else ("+%d%% DMG" % dmg_pct)
+		ci.draw_string(SpriteAtlas.font_inter_black, Vector2(-badge_w * 0.5 + 11.0, 2.0), left_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 13 if od else 14, accent)
+		ci.draw_string(SpriteAtlas.font_inter_extrabold, Vector2(0.0, 1.0), right_txt, HORIZONTAL_ALIGNMENT_RIGHT, int(badge_w * 0.5 - 11.0), 10, Color(248.0/255.0, 250.0/255.0, 252.0/255.0, pulse))
 		var track_x := -badge_w * 0.5 + 10.0
 		var track_y := badge_h * 0.5 - 9.0
 		var track_w := badge_w - 20.0
@@ -367,6 +398,36 @@ class ScreenPulse:
 
 	func clear() -> void:
 		life = 0.0
+
+
+static func draw_overdrive_aura(ci: CanvasItem, pos: Vector2, r: float, now: float) -> void:
+	var p := 0.85 + sin(now * 14.0) * 0.15
+	ci.draw_circle(pos, r * 1.45 * p, Color(0.98, 0.80, 0.08, 0.14))
+	ci.draw_arc(pos, r * 1.25, now * 5.0, now * 5.0 + PI * 1.3, 24, Color(0.99, 0.88, 0.28, 0.72), 2.5)
+	ci.draw_arc(pos, r * 1.05, -now * 6.5, -now * 6.5 + PI * 1.1, 20, Color(1.0, 0.98, 0.85, 0.55), 1.6)
+
+
+class LastStand:
+	extends RefCounted
+	var active: bool = false
+	var armed: bool = true
+
+	func reset() -> void:
+		active = false
+		armed = true
+
+	func check(hp_ratio: float) -> bool:
+		## Returns true on the exact moment Last-Stand Adrenaline ignites!
+		if hp_ratio > 0.36:
+			armed = true
+			active = false
+			return false
+		if hp_ratio > 0.0 and hp_ratio <= 0.22:
+			active = true
+			if armed:
+				armed = false
+				return true
+		return false
 
 
 static func compute_style_rank(is_wave: bool, score_val: int, best_combo: int = 0, bonus_stat: int = 0) -> Dictionary:
