@@ -7,6 +7,8 @@ var last_game_id: String = ""
 var records: Dictionary = {}
 var unlocked_codex: Dictionary = {}
 var sparks: int = 0
+var unlocked_relics: Dictionary = {}
+var equipped_relics: Array[String] = []
 
 func _ready() -> void:
 	_load_save()
@@ -61,6 +63,72 @@ func add_sparks(amount: int) -> int:
 	_persist()
 	return sparks
 
+func is_relic_unlocked(relic_id: String) -> bool:
+	return bool(unlocked_relics.get(relic_id, false))
+
+func unlock_relic(relic_id: String) -> bool:
+	if relic_id.is_empty() or bool(unlocked_relics.get(relic_id, false)):
+		return false
+	unlocked_relics[relic_id] = true
+	if equipped_relics.size() < 2 and not equipped_relics.has(relic_id):
+		equipped_relics.append(relic_id)
+	_persist()
+	return true
+
+func buy_relic_with_sparks(relic_id: String, cost: int) -> bool:
+	if is_relic_unlocked(relic_id) or sparks < cost:
+		return false
+	sparks -= cost
+	unlocked_relics[relic_id] = true
+	if equipped_relics.size() < 2 and not equipped_relics.has(relic_id):
+		equipped_relics.append(relic_id)
+	_persist()
+	return true
+
+func toggle_equip_relic(relic_id: String) -> Array[String]:
+	if not is_relic_unlocked(relic_id):
+		return equipped_relics
+	if equipped_relics.has(relic_id):
+		equipped_relics.erase(relic_id)
+	else:
+		if equipped_relics.size() >= 2:
+			equipped_relics.pop_front()
+		equipped_relics.append(relic_id)
+	_persist()
+	return equipped_relics
+
+func has_equipped_relic(relic_id: String) -> bool:
+	return equipped_relics.has(relic_id)
+
+func get_unlocked_relic_count() -> int:
+	return unlocked_relics.size()
+
+func _backfill_relics_from_records() -> void:
+	var realm_to_relic := {
+		"runeslinger": "arcane_conduit",
+		"aether-clock": "chrono_rewind",
+		"chrono-siege": "tether_snare",
+		"sky-forge": "graze_capacitor",
+		"abyssal-vault": "sonar_pulse",
+		"cinder-rail": "slag_detonator",
+		"rift-blade": "ronin_afterimage",
+		"astral-survivor": "solar_orbit",
+	}
+	var changed := false
+	for gid_v in realm_to_relic.keys():
+		var gid: String = str(gid_v)
+		var rid: String = str(realm_to_relic[gid])
+		if bool(unlocked_relics.get(rid, false)):
+			continue
+		var rec: Dictionary = records.get(gid, {})
+		var won: bool = int(rec.get("wins", 0)) > 0
+		var wave_ok: bool = (gid == "rift-blade" or gid == "astral-survivor") and float(rec.get("best_numeric", 0.0)) >= 4.0
+		if won or wave_ok or bool(unlocked_codex.get(gid, false)):
+			unlocked_relics[rid] = true
+			changed = true
+	if changed:
+		_persist()
+
 func _load_save() -> void:
 	if not FileAccess.file_exists(SAVE_PATH):
 		return
@@ -77,8 +145,24 @@ func _load_save() -> void:
 		records = d["records"]
 	if typeof(d.get("unlocked_codex")) == TYPE_DICTIONARY:
 		unlocked_codex = d["unlocked_codex"]
+	if typeof(d.get("unlocked_relics")) == TYPE_DICTIONARY:
+		unlocked_relics = d["unlocked_relics"]
+	equipped_relics.clear()
+	if typeof(d.get("equipped_relics")) == TYPE_ARRAY:
+		for r in (d["equipped_relics"] as Array):
+			var rs := str(r)
+			if bool(unlocked_relics.get(rs, false)) and not equipped_relics.has(rs) and equipped_relics.size() < 2:
+				equipped_relics.append(rs)
+	_backfill_relics_from_records()
 
 func _persist() -> void:
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if f != null:
-		f.store_string(JSON.stringify({"last_game_id": last_game_id, "sparks": sparks, "records": records, "unlocked_codex": unlocked_codex}, "\t"))
+		f.store_string(JSON.stringify({
+			"last_game_id": last_game_id,
+			"sparks": sparks,
+			"records": records,
+			"unlocked_codex": unlocked_codex,
+			"unlocked_relics": unlocked_relics,
+			"equipped_relics": equipped_relics,
+		}, "\t"))

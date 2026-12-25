@@ -18,6 +18,8 @@ var is_defeat_run: bool = false
 var sparks_earned: int = 0
 var near_miss: String = ""
 var build_items: Array = []
+var _new_relic: Dictionary = {}
+var _relic_modal: RelicModal = null
 
 var _result: Dictionary = {}
 var _banner: CenterContainer
@@ -30,10 +32,14 @@ func _ready() -> void:
 		_result = LeaderboardService.submit_stage_completion(game_id, maxi(1, wave_reached))
 		if wave_reached >= 3:
 			StoryDirector.unlock_realm_codex(game_id)
+		if wave_reached >= 4:
+			_new_relic = RelicEngine.unlock_for_realm(game_id)
 	else:
 		_result = {}
 	if sparks_earned > 0:
 		SaveStore.add_sparks(sparks_earned)
+	if near_miss.is_empty():
+		near_miss = RelicEngine.get_next_unlock_hint()
 	AudioFX.set_music_energy(1.0)
 	AudioFX.play("victory_fanfare" if bool(_result.get("is_new_best", false)) else "portal_open", 1.0, -1.5, 200)
 	CombatJuice.trigger_haptic("overdrive", true)
@@ -115,6 +121,11 @@ func _build_modal(is_new_best: bool) -> void:
 		spill.add_child(AetherTheme.make_label("+%d ✦ SPARKS  (Total %d)" % [sparks_earned, SaveStore.sparks], 11, Color("#fde68a"), "black", HORIZONTAL_ALIGNMENT_CENTER))
 		rrow.add_child(spill)
 	vb.add_child(rrow)
+	if not _new_relic.is_empty():
+		var nr_p := PanelContainer.new()
+		nr_p.add_theme_stylebox_override("panel", AetherTheme.box(Color(0.98, 0.75, 0.14, 0.22), AetherTheme.GOLD, 2, 12, 14, 6))
+		nr_p.add_child(AetherTheme.make_label("✦ NEW CROSS-REALM RELIC UNLOCKED: %s %s!" % [str(_new_relic["icon"]), str(_new_relic["name"]).to_upper()], 11, Color("#fde047"), "black", HORIZONTAL_ALIGNMENT_CENTER))
+		vb.add_child(nr_p)
 	if not near_miss.is_empty():
 		var nm_lbl := AetherTheme.make_label("⚡ " + near_miss, 12, Color("#fde047"), "extrabold", HORIZONTAL_ALIGNMENT_CENTER)
 		nm_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -194,11 +205,24 @@ func _build_modal(is_new_best: bool) -> void:
 	brow.add_theme_constant_override("separation", 10)
 	var retry_btn := AetherTheme.make_button("↻ RUN IT BACK (R)", "primary", "md")
 	retry_btn.pressed.connect(func() -> void: play_again.emit())
+	var rel_btn := AetherTheme.make_button("⚡ Relics %d/2" % SaveStore.equipped_relics.size(), "glass", "md")
+	rel_btn.pressed.connect(func() -> void:
+		if _relic_modal != null: return
+		AudioFX.play("ui_click")
+		var rm := RelicModal.new()
+		rm.closed.connect(func() -> void:
+			_relic_modal = null
+			rel_btn.text = "⚡ Relics %d/2" % SaveStore.equipped_relics.size()
+		)
+		_relic_modal = rm
+		add_child(rm)
+	)
 	var lb_btn := AetherTheme.make_button("🏆 Leaderboard", "glass", "md")
 	lb_btn.pressed.connect(func() -> void: open_leaderboard.emit(game_id))
 	var menu_btn := AetherTheme.make_button("← Menu", "glass", "md")
 	menu_btn.pressed.connect(func() -> void: exit_to_menu.emit())
 	brow.add_child(retry_btn)
+	brow.add_child(rel_btn)
 	brow.add_child(lb_btn)
 	brow.add_child(menu_btn)
 	vb.add_child(brow)

@@ -21,6 +21,8 @@ var _fx := ParticleSystem.new()
 var _combo := CombatJuice.ComboTracker.new()
 var _pulse := CombatJuice.ScreenPulse.new()
 var _boons := BoonEngine.new()
+var _relics := RelicEngine.new()
+var _events := RunEvents.new()
 var _last_stand := CombatJuice.LastStand.new()
 var _sparks: int = 0
 var _boon_modal: BoonDraftModal
@@ -139,7 +141,7 @@ func _seed_world() -> void:
 	for ui in range(8):
 		var ua := float(ui) * (TAU / 8.0) + 0.35
 		_urns.append({"x": cos(ua) * 340.0, "y": sin(ua) * 280.0, "r": 18.0, "hp": 1.0})
-	_fx.clear(); _combo.reset(); _pulse.clear(); _boons.reset(); _last_stand.reset()
+	_fx.clear(); _combo.reset(); _pulse.clear(); _boons.reset(); _relics.reset(); _events.reset_full(); _last_stand.reset()
 	_over = false; _leveling = false; _sparks = 0
 	if _boon_modal != null: _boon_modal.visible = false
 	_run_elapsed = 0.0; _last_wall_msec = 0
@@ -217,6 +219,10 @@ func _trigger_dash() -> void:
 	_fx.spawn_ring(float(_player["x"]), float(_player["y"]), 52.0, Color("#eab308"), 0.24, 3.0)
 	_boons.trigger_dash_nova(Vector2(float(_player["x"]), float(_player["y"])), _enemies, _enemy_orbs, _fx, func(te: Dictionary, td: float) -> void:
 		_damage_enemy(te, td, Color("#c084fc"), true)
+	)
+	var p1 := Vector2(float(_player["x"]), float(_player["y"]))
+	_relics.on_dash(p1, p1 + dir * 160.0, _enemies, _fx, func(te: Dictionary, td: float) -> void:
+		_damage_enemy(te, td, Color("#ec4899"), true)
 	)
 	CombatJuice.trigger_haptic("dash")
 
@@ -322,7 +328,7 @@ func _spawn_wave_enemy(forced_type: String = "") -> void:
 
 func _step(dt: float) -> void:
 	_player["prev_x"] = float(_player["x"]); _player["prev_y"] = float(_player["y"])
-	_player["dash_cd"] = maxf(0.0, float(_player["dash_cd"]) - dt)
+	_player["dash_cd"] = maxf(0.0, float(_player["dash_cd"]) - dt * _relics.get_cd_rate_mult())
 	_player["invuln"] = maxf(0.0, float(_player["invuln"]) - dt)
 	_player["hit_flash"] = maxf(0.0, float(_player["hit_flash"]) - dt)
 	_player["atk_anim"] = maxf(0.0, float(_player["atk_anim"]) - dt)
@@ -391,7 +397,7 @@ func _step(dt: float) -> void:
 						_damage_enemy(e, roundf(28.0 * _dmg_mult), Color("#eab308"))
 
 	# 2. Auto-Weapon: Arc Lightning
-	_lightning_cd -= dt * (_combo.get_fire_rate_mult() * (1.25 if _boons.has_evo("storm_engine") else 1.0))
+	_lightning_cd -= dt * (_combo.get_fire_rate_mult() * _relics.get_cd_rate_mult() * (1.25 if _boons.has_evo("storm_engine") else 1.0))
 	if _lightning_cd <= 0.0 and not _enemies.is_empty():
 		_lightning_cd = 1.15
 		_fire_arc_lightning(px, py)
@@ -399,9 +405,10 @@ func _step(dt: float) -> void:
 			_fire_arc_lightning(px, py)
 
 	# 3. Auto-Weapon: Solar Nova Ring (separate radiant starburst flare!)
-	_nova_cd -= dt * _combo.get_fire_rate_mult()
+	_nova_cd -= dt * _combo.get_fire_rate_mult() * _relics.get_cd_rate_mult()
 	if _nova_cd <= 0.0:
 		_nova_cd = 3.8
+		_relics.on_ability(Vector2(px, py), _enemies, _fx)
 		AudioFX.play("crit_shatter", 0.90, -2.5)
 		_player["atk_anim"] = 0.26
 		_player["atk_dur"] = 0.26
@@ -570,6 +577,20 @@ func _step(dt: float) -> void:
 			_solar_flares.remove_at(sf_i)
 		sf_i -= 1
 
+	_relics.update(dt, Vector2(px, py), _enemies, _fx, func(te: Dictionary, td: float) -> void:
+		_damage_enemy(te, td, Color("#eab308"), true)
+	)
+	_events.update_altar(dt, Vector2(px, py), Vector2(0.0, -180.0), _fx, func(_ap: Vector2) -> void:
+		for k in range(3):
+			_spawn_wave_enemy("caster" if k == 0 else "charger")
+			if not _enemies.is_empty():
+				EnemyAI.roll_elite(_enemies.back(), 1.0)
+	, func() -> void:
+		_sparks += 85
+		_player["hp"] = minf(float(_player["max_hp"]), float(_player["hp"]) + 24.0)
+		if not auto_start and _boon_modal != null:
+			_open_boon_draft("☠ CURSE CONQUERED!", "Claim your free Bonus Synergy Boon + 85 Sparks!")
+	, _walls)
 	_combo.update(dt); _pulse.update(dt); _fx.update(dt)
 	_cam.follow(px, py, 0.0, 0.0, 0.0, dt, 8.0)
 	_update_hud()
@@ -622,7 +643,7 @@ func _damage_enemy(e: Dictionary, dmg: float, col: Color, is_heavy: bool = false
 		return
 	var hp_r := float(_player["hp"]) / maxf(1.0, float(_player["max_hp"]))
 	var t_r := float(e["hp"]) / maxf(1.0, float(e["max_hp"]))
-	var ev := _boons.eval_damage(dmg * _combo.get_damage_mult(), hp_r, t_r, false, _last_stand.active)
+	var ev := _boons.eval_damage(dmg * _combo.get_damage_mult() * _relics.get_stun_bonus_mult(e), hp_r, t_r, false, _last_stand.active)
 	var final_dmg := float(ev["dmg"]); var crit := bool(ev["crit"])
 	e["hp"] = float(e["hp"]) - final_dmg
 	e["hit_flash"] = 0.10
@@ -635,6 +656,9 @@ func _damage_enemy(e: Dictionary, dmg: float, col: Color, is_heavy: bool = false
 		)
 		for sg in segs:
 			_arcs.append({"p1": Vector2(float(sg["x1"]), float(sg["y1"])), "p2": Vector2(float(sg["x2"]), float(sg["y2"])), "life": 0.15, "max": 0.15})
+		_relics.on_hit(Vector2(float(e["x"]), float(e["y"])), e, final_dmg, crit, _enemies, _fx, func(re: Dictionary, rd: float) -> void:
+			_damage_enemy(re, rd, Color("#38bdf8"), true)
+		)
 	if float(e["hp"]) <= 0.0:
 		var ex := float(e["x"]); var ey := float(e["y"])
 		var aff := str(e.get("elite", "")); var max_hp_e := float(e["max_hp"])
@@ -653,6 +677,9 @@ func _damage_enemy(e: Dictionary, dmg: float, col: Color, is_heavy: bool = false
 		_boons.trigger_corpse_blast(Vector2(ex, ey), max_hp_e, _enemies, _fx, func(be: Dictionary, bd: float) -> void:
 			_damage_enemy(be, bd, Color("#f97316"), true)
 		, aff == "volatile")
+		_relics.on_kill(Vector2(ex, ey), max_hp_e, _combo.count, _enemies, _fx, func(re: Dictionary, rd: float) -> void:
+			_damage_enemy(re, rd, Color("#f97316"), true)
+		)
 		_gems.append({"x": ex, "y": ey, "xp": float(e["xp"]), "col": Color("#fde047") if (str(e["type"]) == "boss" or aff == "swift") else Color("#06b6d4")})
 		_fx.spawn_burst(ex, ey, col, 14 if str(e["type"]) == "boss" else 5, 160.0)
 		if str(e["type"]) == "boss":
@@ -739,6 +766,8 @@ func _damage_player(dmg: float) -> void:
 		_pulse.trigger(Color("#fde047"), 0.36, 0.34)
 		_fx.spawn_text(float(_player["x"]), float(_player["y"]) - 52.0, "⚡ LAST STAND!", Color("#fde047"), 1.35)
 	if float(_player["hp"]) <= 0.0:
+		if _relics.try_chrono_rewind(_player, _fx, _pulse, _cam):
+			return
 		_over = true
 		_player["vx"] = 0.0; _player["vy"] = 0.0
 		_player["prev_x"] = float(_player["x"]); _player["prev_y"] = float(_player["y"])
@@ -760,7 +789,7 @@ func get_run_stats() -> Dictionary:
 		"level": _level, "kills": _kills, "blades": _blade_count, "elapsed_sec": _run_elapsed,
 		"best_combo": _combo.best_combo, "overdrives": _combo.overdrive_count,
 		"sparks": maxi(20, _sparks + _wave * 14 + _combo.best_combo * 3),
-		"build": _boons.get_build_summary(), "near_miss": nm,
+		"build": _relics.append_to_build_summary(_boons.get_build_summary()), "near_miss": nm,
 	}
 
 func _build_hud() -> void:
@@ -1016,6 +1045,8 @@ class _WorldDraw extends Node2D:
 			draw_polyline(_arc_pts, Color(0.02, 0.71, 0.83, 0.65 * al), 5.0)
 			draw_polyline(_arc_pts, Color(1.0, 1.0, 1.0, 0.95 * al), 2.0)
 
+		game._events.render(self, now)
+		game._relics.render(self, ppos, now)
 		game._fx.render(self, bounds)
 
 class _OverlayDraw extends Control:

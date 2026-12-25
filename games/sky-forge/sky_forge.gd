@@ -26,6 +26,8 @@ var _orbs := CombatJuice.MagneticOrbPool.new()
 var _combo := CombatJuice.ComboTracker.new()
 var _pulse := CombatJuice.ScreenPulse.new()
 var _boons := BoonEngine.new()
+var _relics := RelicEngine.new()
+var _events := RunEvents.new()
 var _last_stand := CombatJuice.LastStand.new()
 
 var _player: Dictionary = {}
@@ -122,36 +124,44 @@ func _setup_layers() -> void:
 	_hud_layer.add_child(_overlay_draw)
 	AetherTheme.fill_parent(_overlay_draw)
 
-func _seed_world() -> void:
+func _seed_world(keep_build: bool = false) -> void:
 	_bullets.clear(); _enemy_orbs.clear(); _enemies.clear()
 	_muzzle_flashes.clear(); _explosions.clear(); _shell_sparks.clear(); _chain_arcs.clear()
 	_barrels.clear(); _hazards.clear(); _fever_timer = 0.0; _boss_p2_warned = false
-	_fx.clear(); _orbs.clear(); _combo.reset(); _pulse.clear(); _boons.reset(); _last_stand.reset()
+	_fx.clear(); _orbs.clear(); _pulse.clear()
+	if not keep_build:
+		_combo.reset(); _boons.reset(); _relics.reset(); _events.reset_full(); _last_stand.reset()
+		_kills = 0; _sparks = 0; _run_elapsed = 0.0
 	_over = false; _drafting = false; _victory_slow_mo = false
-	_kills = 0; _sparks = 0
 	if _boon_modal != null: _boon_modal.visible = false
 	_slow_mo_timer = 0.0; _hitstop_timer = 0.0
-	_run_elapsed = 0.0; _last_wall_msec = 0
+	_last_wall_msec = 0
 	_frigates_destroyed = 0; _boss_exposed = false; _hud_last_state = -1
 
+	var prev_hp := float(_player.get("hp", 100.0))
+	var prev_max := float(_player.get("max_hp", 100.0))
+	var start_hp := minf(prev_max, prev_hp + prev_max * 0.40) if keep_build else 100.0
+	var start_max := prev_max if keep_build else 100.0
 	_player = {
 		"x": -620.0, "y": 0.0, "prev_x": -620.0, "prev_y": 0.0,
 		"vx": 0.0, "vy": 0.0, "angle": 0.0, "aim_x": 1.0, "aim_y": 0.0,
-		"hp": 100.0, "max_hp": 100.0,
+		"hp": start_hp, "max_hp": start_max,
 		"nova": 35.0, "max_nova": 100.0,
 		"fire_cd": 0.0, "boost_timer": 0.0, "boost_cd": 0.0,
-		"invuln": 0.0, "hit_flash": 0.0,
+		"invuln": 0.6 if keep_build else 0.0, "hit_flash": 0.0,
 		"recoil": 0.0, "anim_t": 0.0, "atk_anim": 0.0, "atk_dur": 0.14,
 	}
 	_cam.snap_to(-620.0, 0.0)
 
+	var hp_m := _events.get_enemy_hp_mult()
+	var el_b := _events.get_elite_chance_bonus()
 	# 3 Escort Sky-Frigates + Drone Wings
 	var frig_pos := [Vector2(-120.0, -420.0), Vector2(-80.0, 420.0), Vector2(420.0, -340.0)]
 	for i in range(frig_pos.size()):
 		var fp: Vector2 = frig_pos[i]
 		_enemies.append({
 			"type": "frigate", "x": fp.x, "y": fp.y, "vx": 0.0, "vy": 0.0,
-			"hp": 220.0, "max_hp": 220.0, "r": 34.0, "angle": PI,
+			"hp": roundf(220.0 * hp_m), "max_hp": roundf(220.0 * hp_m), "r": 34.0, "angle": PI,
 			"fire_cd": 0.9 + float(i) * 0.3, "detect_range": 660.0, "alerted": false,
 			"hit_flash": 0.0, "phase_t": float(i) * 1.4,
 			"recoil": 0.0, "anim_t": float(i) * 0.7, "atk_anim": 0.0, "atk_dur": 0.24,
@@ -160,18 +170,18 @@ func _seed_world() -> void:
 			var off := Vector2(cos(float(d) * PI + 0.6) * 85.0, sin(float(d) * PI + 0.6) * 85.0)
 			var dr_e := {
 				"type": "drone", "x": fp.x + off.x, "y": fp.y + off.y, "vx": 0.0, "vy": 0.0,
-				"hp": 72.0, "max_hp": 72.0, "r": 22.0, "angle": PI,
+				"hp": roundf(72.0 * hp_m), "max_hp": roundf(72.0 * hp_m), "r": 22.0, "angle": PI,
 				"fire_cd": 1.1 + float(d) * 0.45, "detect_range": 560.0, "alerted": false,
 				"hit_flash": 0.0, "phase_t": float(i * 2 + d),
 				"recoil": 0.0, "anim_t": float(i * 2 + d) * 0.45, "atk_anim": 0.0, "atk_dur": 0.20,
 			}
-			EnemyAI.roll_elite(dr_e, 0.40)
+			EnemyAI.roll_elite(dr_e, 0.40 + el_b)
 			_enemies.append(dr_e)
 
 	# The Aether Dreadnought Boss (East Sky-Dock)
 	_enemies.append({
 		"type": "boss", "x": 660.0, "y": 0.0, "vx": 0.0, "vy": 0.0,
-		"hp": 960.0, "max_hp": 960.0, "r": 64.0, "angle": PI,
+		"hp": roundf(960.0 * hp_m), "max_hp": roundf(960.0 * hp_m), "r": 64.0, "angle": PI,
 		"fire_cd": 1.2, "volley_idx": 0, "detect_range": 860.0, "alerted": false,
 		"hit_flash": 0.0, "phase_t": 0.0,
 		"recoil": 0.0, "anim_t": 0.0, "atk_anim": 0.0, "atk_dur": 0.28,
@@ -270,6 +280,11 @@ func _trigger_boost() -> void:
 		if str(te["type"]) != "boss" or _boss_exposed:
 			_damage_enemy(te, td, true, true)
 	)
+	var p1 := Vector2(float(_player["x"]), float(_player["y"]))
+	_relics.on_dash(p1, p1 + dir * 155.0, _enemies, _fx, func(te: Dictionary, td: float) -> void:
+		if str(te["type"]) != "boss" or _boss_exposed:
+			_damage_enemy(te, td, true, true)
+	)
 	CombatJuice.trigger_haptic("dash")
 
 func _trigger_nova() -> void:
@@ -278,6 +293,7 @@ func _trigger_nova() -> void:
 		return
 	_player["nova"] = 0.0
 	var px := float(_player["x"]); var py := float(_player["y"])
+	_relics.on_ability(Vector2(px, py), _enemies, _fx)
 	# Vaporize enemy plasma orbs (Graze Fever doubles radius & grants brief slow-mo!)
 	var fever_on := _fever_timer > 0.0
 	var blast_r := 520.0 if fever_on else 340.0
@@ -374,13 +390,13 @@ func _step(dt: float) -> void:
 
 	_player["prev_x"] = float(_player["x"]); _player["prev_y"] = float(_player["y"])
 	_player["fire_cd"] = maxf(0.0, float(_player["fire_cd"]) - dt)
-	_player["boost_cd"] = maxf(0.0, float(_player["boost_cd"]) - dt)
+	_player["boost_cd"] = maxf(0.0, float(_player["boost_cd"]) - dt * _relics.get_cd_rate_mult())
 	_player["invuln"] = maxf(0.0, float(_player["invuln"]) - dt)
 	_player["hit_flash"] = maxf(0.0, float(_player["hit_flash"]) - dt)
 	_player["atk_anim"] = maxf(0.0, float(_player["atk_anim"]) - dt)
 	_player["recoil"] = maxf(0.0, float(_player["recoil"]) - dt * 36.0)
 	_player["anim_t"] = float(_player["anim_t"]) + dt
-	_player["nova"] = minf(100.0, float(_player["nova"]) + dt * 4.5)
+	_player["nova"] = minf(100.0, float(_player["nova"]) + dt * 4.5 * _relics.get_cd_rate_mult())
 
 	# Aim
 	if SettingsStore.touch_aiming:
@@ -498,6 +514,45 @@ func _step(dt: float) -> void:
 	for br in _barrels:
 		if float(br["flash"]) > 0.0:
 			br["flash"] = maxf(0.0, float(br["flash"]) - dt)
+	var p_vec := Vector2(float(_player["x"]), float(_player["y"]))
+	_relics.update(dt, p_vec, _enemies, _fx, func(te: Dictionary, td: float) -> void:
+		if str(te["type"]) != "boss" or _boss_exposed:
+			_damage_enemy(te, td, false, true)
+	)
+	if not gauntlet_mode and not _over:
+		_events.update_altar(dt, p_vec, Vector2(0.0, 0.0), _fx, func(ap: Vector2) -> void:
+			var hp_m := _events.get_enemy_hp_mult()
+			for k in range(3):
+				var aa := float(k) * (TAU / 3.0)
+				var ae := {
+					"type": "drone", "x": ap.x + cos(aa) * 140.0, "y": ap.y + sin(aa) * 140.0, "vx": 0.0, "vy": 0.0,
+					"hp": roundf(78.0 * hp_m), "max_hp": roundf(78.0 * hp_m), "r": 22.0, "angle": PI,
+					"fire_cd": 0.9, "detect_range": 900.0, "alerted": true, "hit_flash": 0.0, "phase_t": float(k),
+					"recoil": 0.0, "anim_t": 0.0, "atk_anim": 0.0, "atk_dur": 0.20,
+				}
+				EnemyAI.roll_elite(ae, 1.0)
+				_enemies.append(ae)
+		, func() -> void:
+			_sparks += 85
+			_player["hp"] = minf(float(_player["max_hp"]), float(_player["hp"]) + 20.0)
+			if not auto_start and _boon_modal != null:
+				_open_boon_draft("☠ CURSE CONQUERED!", "Claim your free Bonus Synergy Boon + 85 Sparks!")
+		)
+		var dp := _events.update_dual_portals(dt, p_vec)
+		if dp == "extract":
+			_over = true; _victory_slow_mo = true; _slow_mo_timer = 1.1; _slow_mo_scale = 0.25
+			var ltxt := (" (Loop %d Cleared!)" % _events.loop_level) if _events.loop_level > 0 else ""
+			victory_triggered.emit(maxi(3000, int(roundf(_run_elapsed * 1000.0))), "3 Escort Frigates & Aether Dreadnought shattered" + ltxt)
+			return
+		elif dp == "loop":
+			_events.reset_for_loop(maxi(60, _sparks + _frigates_destroyed * 18))
+			_sparks = 0
+			_seed_world(true)
+			_pulse.trigger(Color("#f43f5e"), 0.42, 0.35)
+			_fx.spawn_text(float(_player["x"]), float(_player["y"]) - 54.0, "☠ LOOP %d (%dx SPARKS) — BUILD KEPT!" % [_events.loop_level, _events.get_loop_mult()], Color("#fda4af"), 1.38)
+			if not auto_start and _boon_modal != null:
+				_open_boon_draft("☠ LOOP %d ASCENSION" % _events.loop_level, "Build kept! Draft another Boon for %dx Sparks!" % _events.get_loop_mult())
+			return
 	if _portal_active and not _portal_entered_flag:
 		if Vector2(float(_player["x"]) - _portal_pos.x, float(_player["y"]) - _portal_pos.y).length() <= 52.0:
 			_portal_entered_flag = true
@@ -577,6 +632,10 @@ func _update_enemy_orbs(dt: float) -> void:
 			AudioFX.play("graze_spark", clampf(0.95 + float(_player["nova"]) * 0.008, 0.9, 1.8), -3.0, 55)
 			_fx.spawn_burst(px, py, Color("#38bdf8"), 5, 105.0)
 			_fx.spawn_text(px, py - 24.0, "GRAZE +10", Color("#7dd3fc"), 0.85)
+			_relics.on_graze_spark(Vector2(px, py), _enemies, _fx, func(te: Dictionary, td: float) -> void:
+				if str(te["type"]) != "boss" or _boss_exposed:
+					_damage_enemy(te, td, true, true)
+			)
 		i -= 1
 
 func _update_enemies(dt: float) -> void:
@@ -721,7 +780,7 @@ func _damage_enemy(e: Dictionary, dmg: float, is_crit: bool = false, is_heavy: b
 		return
 	var hp_r := float(_player["hp"]) / maxf(1.0, float(_player["max_hp"]))
 	var t_r := float(e["hp"]) / maxf(1.0, float(e["max_hp"]))
-	var ev := _boons.eval_damage(dmg, hp_r, t_r, is_crit, _last_stand.active)
+	var ev := _boons.eval_damage(dmg * _relics.get_stun_bonus_mult(e), hp_r, t_r, is_crit, _last_stand.active)
 	var final_dmg := float(ev["dmg"]); var crit := bool(ev["crit"])
 	e["hp"] = float(e["hp"]) - final_dmg
 	e["hit_flash"] = 0.12
@@ -736,6 +795,10 @@ func _damage_enemy(e: Dictionary, dmg: float, is_crit: bool = false, is_heavy: b
 				_damage_enemy(ce, cd, false, true)
 		)
 		for sg in segs: _chain_arcs.append(sg)
+		_relics.on_hit(Vector2(float(e["x"]), float(e["y"])), e, final_dmg, crit, _enemies, _fx, func(re: Dictionary, rd: float) -> void:
+			if str(re["type"]) != "boss" or _boss_exposed:
+				_damage_enemy(re, rd, false, true)
+		)
 	AudioFX.play_hit(_combo.count)
 	CombatJuice.trigger_haptic("hit")
 	if float(e["hp"]) <= 0.0:
@@ -759,6 +822,10 @@ func _damage_enemy(e: Dictionary, dmg: float, is_crit: bool = false, is_heavy: b
 			if str(be["type"]) != "boss" or _boss_exposed:
 				_damage_enemy(be, bd, true, true)
 		, aff == "volatile")
+		_relics.on_kill(Vector2(ex, ey), max_hp_e, _combo.count, _enemies, _fx, func(re: Dictionary, rd: float) -> void:
+			if str(re["type"]) != "boss" or _boss_exposed:
+				_damage_enemy(re, rd, true, true)
+		)
 		if etype != "drone":
 			AudioFX.play("barrel_boom", 0.95 if etype == "boss" else 1.12)
 		_player["nova"] = minf(100.0, float(_player["nova"]) + (28.0 if etype == "frigate" else 14.0))
@@ -786,10 +853,10 @@ func _damage_enemy(e: Dictionary, dmg: float, is_crit: bool = false, is_heavy: b
 				_portal_pos = Vector2(ex, ey)
 				_fx.spawn_text(ex, ey - 54.0, "DREADNOUGHT FALLEN — ENTER ABYSSAL RIFT!", Color("#5eead4"), 1.3)
 				return
-			_over = true; _victory_slow_mo = true
-			_slow_mo_timer = 1.1; _slow_mo_scale = 0.25
-			_fx.spawn_text(ex, ey - 50.0, "AETHER DREADNOUGHT DESTROYED!", Color("#fde047"), 1.35)
-			victory_triggered.emit(maxi(3000, int(roundf(_run_elapsed * 1000.0))), "3 Escort Frigates & Aether Dreadnought shattered")
+			_events.open_dual_portals(Vector2(ex, ey), HALF_W, HALF_H)
+			_obj_lbl.text = "CHOOSE PORTAL: ✦ EXTRACT OR ☠ LOOP +%d!" % (_events.loop_level + 1)
+			_boss_hp_wrap.visible = false
+			_fx.spawn_text(ex, ey - 54.0, "DREADNOUGHT FALLEN — EXTRACT OR LOOP +%d!" % (_events.loop_level + 1), Color("#fde047"), 1.32)
 
 func _damage_player(dmg: float) -> void:
 	if _over or _victory_slow_mo or float(_player["invuln"]) > 0.0:
@@ -808,6 +875,8 @@ func _damage_player(dmg: float) -> void:
 		_pulse.trigger(Color("#fde047"), 0.36, 0.34)
 		_fx.spawn_text(float(_player["x"]), float(_player["y"]) - 52.0, "⚡ LAST STAND!", Color("#fde047"), 1.35)
 	if float(_player["hp"]) <= 0.0:
+		if _relics.try_chrono_rewind(_player, _fx, _pulse, _cam):
+			return
 		_over = true; _mouse_firing = false
 		run_failed.emit(get_run_stats())
 
@@ -820,12 +889,16 @@ func get_run_stats() -> Dictionary:
 			break
 	if nm.is_empty() and _frigates_destroyed < 3:
 		nm = "%d more Frigate(s) to break Dreadnought shields!" % (3 - _frigates_destroyed)
+	var base_sp := maxi(20, _sparks + _frigates_destroyed * 18 + _combo.best_combo * 3)
+	var sp_out := _events.compute_extract_sparks(base_sp) if float(_player.get("hp", 0.0)) > 0.0 else int(_events.compute_death_sparks(base_sp)["sparks"])
+	if float(_player.get("hp", 0.0)) <= 0.0 and _events.loop_level > 0:
+		nm = str(_events.compute_death_sparks(base_sp)["note"])
 	return {
-		"progress": "%d/3 Frigates" % _frigates_destroyed if not _boss_exposed else "Boss Exposed",
+		"progress": ("Loop %d • %d/3" % [_events.loop_level, _frigates_destroyed]) if _events.loop_level > 0 else ("%d/3 Frigates" % _frigates_destroyed if not _boss_exposed else "Boss Exposed"),
 		"kills": _kills, "elapsed_sec": _run_elapsed, "best_combo": _combo.best_combo,
-		"overdrives": _combo.overdrive_count,
-		"sparks": maxi(20, _sparks + _frigates_destroyed * 18 + _combo.best_combo * 3),
-		"build": _boons.get_build_summary(), "near_miss": nm,
+		"overdrives": _combo.overdrive_count, "loop_level": _events.loop_level,
+		"sparks": sp_out,
+		"build": _relics.append_to_build_summary(_boons.get_build_summary()), "near_miss": nm,
 	}
 
 func _build_hud() -> void:
@@ -1118,6 +1191,8 @@ class _WorldDraw extends Node2D:
 
 		if game._portal_active:
 			CombatJuice.draw_rift_portal(self, game._portal_pos, now, "✦ PORTAL: ABYSSAL VAULT ✦", Color("#14b8a6"))
+		game._events.render(self, now)
+		game._relics.render(self, ppos, now)
 		game._fx.render(self, bounds)
 
 class _OverlayDraw extends Control:

@@ -23,6 +23,8 @@ var _orbs := CombatJuice.MagneticOrbPool.new()
 var _combo := CombatJuice.ComboTracker.new()
 var _pulse := CombatJuice.ScreenPulse.new()
 var _boons := BoonEngine.new()
+var _relics := RelicEngine.new()
+var _events := RunEvents.new()
 var _last_stand := CombatJuice.LastStand.new()
 
 var _player: Dictionary = {}
@@ -162,7 +164,7 @@ func _setup_layers() -> void:
 
 func _seed_world() -> void:
 	_enemies.clear(); _gems.clear(); _waves_proj.clear(); _slash_trails.clear(); _flash_arcs.clear(); _chain_arcs.clear(); _ripples.clear()
-	_fx.clear(); _orbs.clear(); _combo.reset(); _pulse.clear(); _boons.reset(); _last_stand.reset()
+	_fx.clear(); _orbs.clear(); _combo.reset(); _pulse.clear(); _boons.reset(); _relics.reset(); _events.reset_full(); _last_stand.reset()
 	_impact_flash_t = 0.0; _sparks = 0
 	if _boon_modal != null:
 		_boon_modal.visible = false
@@ -334,6 +336,10 @@ func _trigger_shadow_step() -> void:
 	_boons.trigger_dash_nova(Vector2(float(_player["x"]), float(_player["y"]) - 20.0), _enemies, _waves_proj, _fx, func(te: Dictionary, td: float) -> void:
 		_damage_enemy(te, td, true, true)
 	)
+	var p1 := Vector2(float(_player["x"]), float(_player["y"]))
+	_relics.on_dash(p1, p1 + Vector2(dir.x * 165.0, dir.y * 60.0), _enemies, _fx, func(te: Dictionary, td: float) -> void:
+		_damage_enemy(te, td, true, true)
+	)
 	CombatJuice.trigger_haptic("dash")
 
 func _trigger_parry() -> void:
@@ -394,6 +400,7 @@ func _execute_combo_slash() -> void:
 			"dmg": w_dmg, "life": 1.35,
 		})
 	if is_finisher:
+		_relics.on_ability(Vector2(nx, py), _enemies, _fx)
 		_boons.trigger_dash_nova(Vector2(nx, py - 20.0), _enemies, _waves_proj, _fx, func(te: Dictionary, td: float) -> void:
 			_damage_enemy(te, td, true, true)
 		)
@@ -450,15 +457,20 @@ func _damage_enemy(e: Dictionary, dmg: float, is_crit: bool = false, is_heavy: b
 		AudioFX.play("graze_spark", 1.15, -2.0, 50)
 		_fx.spawn_text(float(e["x"]), float(e["y"]) - float(e["r"]) - 42.0, "SHIELD!", Color("#38bdf8"), 0.95)
 		return false
-	e["hp"] = float(e["hp"]) - dmg
+	var dealt := roundf(dmg * _relics.get_stun_bonus_mult(e))
+	e["hp"] = float(e["hp"]) - dealt
 	e["hit_flash"] = 0.14
 	var hp_r := float(_player["hp"]) / maxf(1.0, float(_player["max_hp"]))
 	if is_crit:
 		var ch := _boons.get_heal_on_kill_or_crit(hp_r)
 		if ch > 0.0:
 			_player["hp"] = minf(float(_player["max_hp"]), float(_player["hp"]) + ch)
-	_fx.spawn_text(float(e["x"]), float(e["y"]) - float(e["r"]) - 42.0, ("CRIT %d!" if is_crit else "%d") % int(roundf(dmg)), Color("#fde047") if is_crit else Color("#f9a8d4"), 1.2 if is_crit else 1.0)
+	_fx.spawn_text(float(e["x"]), float(e["y"]) - float(e["r"]) - 42.0, ("CRIT %d!" if is_crit else "%d") % int(roundf(dealt)), Color("#fde047") if is_crit else Color("#f9a8d4"), 1.2 if is_crit else 1.0)
 	_fx.spawn_burst(float(e["x"]), float(e["y"]) - 28.0, Color("#ec4899"), 10, 190.0)
+	if not is_heavy:
+		_relics.on_hit(Vector2(float(e["x"]), float(e["y"])), e, dealt, is_crit, _enemies, _fx, func(re: Dictionary, rd: float) -> void:
+			_damage_enemy(re, rd, false, true)
+		)
 	if is_crit:
 		AudioFX.play("crit_shatter", 1.05, -2.0, 50)
 	else:
@@ -485,6 +497,9 @@ func _damage_enemy(e: Dictionary, dmg: float, is_crit: bool = false, is_heavy: b
 		_boons.trigger_corpse_blast(Vector2(ex, ey - 24.0), max_hp_e, _enemies, _fx, func(be: Dictionary, bd: float) -> void:
 			_damage_enemy(be, bd, true, true)
 		, aff == "volatile")
+		_relics.on_kill(Vector2(ex, ey), max_hp_e, _combo.count, _enemies, _fx, func(re: Dictionary, rd: float) -> void:
+			_damage_enemy(re, rd, true, true)
+		)
 		_gems.append({"x": ex, "y": ey, "xp": float(e["xp"]), "col": Color("#fde047") if (is_boss or aff == "swift") else Color("#38bdf8")})
 		if is_boss or aff == "swift" or randf() < 0.24:
 			_orbs.spawn(ex + randf_range(-16.0, 16.0), ey, "hp", 22 if is_boss else 10)
@@ -530,6 +545,8 @@ func _damage_player(dmg: float) -> void:
 		_pulse.trigger(Color("#fde047"), 0.36, 0.34)
 		_fx.spawn_text(float(_player["x"]), float(_player["y"]) - 86.0, "⚡ LAST STAND!", Color("#fde047"), 1.35)
 	if float(_player["hp"]) <= 0.0:
+		if _relics.try_chrono_rewind(_player, _fx, _pulse, _cam):
+			return
 		_over = true
 		_player["vx"] = 0.0; _player["vy"] = 0.0
 		_player["prev_x"] = float(_player["x"]); _player["prev_y"] = float(_player["y"])
@@ -554,7 +571,7 @@ func get_run_stats() -> Dictionary:
 		"elapsed_sec": _run_elapsed, "best_combo": _combo.best_combo,
 		"overdrives": _combo.overdrive_count,
 		"sparks": maxi(20, _sparks + _wave * 14 + _combo.best_combo * 3),
-		"build": _boons.get_build_summary(), "near_miss": nm,
+		"build": _relics.append_to_build_summary(_boons.get_build_summary()), "near_miss": nm,
 	}
 
 func _gain_xp(amt: float) -> void:
@@ -672,8 +689,8 @@ func _step(dt: float) -> void:
 	_player["atk_anim"] = maxf(0.0, float(_player["atk_anim"]) - dt)
 	_player["lunge"] = maxf(0.0, float(_player["lunge"]) - dt * 52.0)
 	_player["parry_timer"] = maxf(0.0, float(_player["parry_timer"]) - dt)
-	_player["parry_cd"] = maxf(0.0, float(_player["parry_cd"]) - dt)
-	_player["step_cd"] = maxf(0.0, float(_player["step_cd"]) - dt)
+	_player["parry_cd"] = maxf(0.0, float(_player["parry_cd"]) - dt * _relics.get_cd_rate_mult())
+	_player["step_cd"] = maxf(0.0, float(_player["step_cd"]) - dt * _relics.get_cd_rate_mult())
 	_player["invuln"] = maxf(0.0, float(_player["invuln"]) - dt)
 	_player["hit_flash"] = maxf(0.0, float(_player["hit_flash"]) - dt)
 	_player["anim_t"] = float(_player["anim_t"]) + dt
@@ -901,6 +918,20 @@ func _step(dt: float) -> void:
 	if _impact_flash_t > 0.0:
 		_impact_flash_t = maxf(0.0, _impact_flash_t - dt)
 
+	_relics.update(dt, Vector2(px, py), _enemies, _fx, func(te: Dictionary, td: float) -> void:
+		_damage_enemy(te, td, false, true)
+	, -28.0)
+	_events.update_altar(dt, Vector2(px, py), Vector2(clampf(px + 250.0, -HALF_W + 140.0, HALF_W - 140.0), (LANE_TOP + LANE_BOTTOM) * 0.5), _fx, func(_ap: Vector2) -> void:
+		for k in range(3):
+			_spawn_enemy("slicer" if k == 0 else "ashigaru")
+			if not _enemies.is_empty():
+				EnemyAI.roll_elite(_enemies.back(), 1.0)
+	, func() -> void:
+		_sparks += 85
+		_player["hp"] = minf(float(_player["max_hp"]), float(_player["hp"]) + 24.0)
+		if not auto_start and _boon_modal != null:
+			_open_boon_draft("☠ CURSE CONQUERED!", "Claim your free Bonus Synergy Boon + 85 Sparks!")
+	)
 	_combo.update(dt); _pulse.update(dt); _fx.update(dt)
 	_orbs.update(dt, px, py, _magnet_r, 30.0, func(k: String, v: int) -> void:
 		if k == "hp":
@@ -927,6 +958,9 @@ func _trigger_parry_success(e: Dictionary, px: float, py: float) -> void:
 	if float(e["stun"]) <= 0.0:
 		e["stun"] = 0.65
 		_fx.spawn_text(float(e["x"]), float(e["y"]) - float(e["r"]) - 50.0, "PARRIED!", Color("#fde047"), 1.2)
+	_relics.on_graze_spark(Vector2(px, py), _enemies, _fx, func(re: Dictionary, rd: float) -> void:
+		_damage_enemy(re, rd, true, true)
+	)
 	CombatJuice.trigger_haptic("parry")
 
 func _build_hud() -> void:
@@ -1175,6 +1209,8 @@ class _WorldDraw extends Node2D:
 				SpriteAtlas.draw_tile(self, "riftblade", 3, 1, Rect2(fg_x - 16.0, LANE_BOTTOM + 14.0, 32.0, 32.0), Color(1.0, 1.0, 1.0, 0.44))
 			fg_x += 220.0
 
+		game._events.render(self, now)
+		game._relics.render(self, Vector2(lerpf(float(p["prev_x"]), float(p["x"]), alpha), py_draw), now, -28.0)
 		game._fx.render(self, bounds)
 
 	func _draw_player(p: Dictionary, alpha: float, _now: float) -> void:

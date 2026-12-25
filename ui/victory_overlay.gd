@@ -14,7 +14,10 @@ var elapsed_ms: int = 10000
 var subtitle: String = ""
 var best_combo: int = 0
 var sparks_earned: int = 0
+var loop_level: int = 0
 var build_items: Array = []
+var _new_relic: Dictionary = {}
+var _relic_modal: RelicModal = null
 var _result: Dictionary = {}
 var _phase2_shown: bool = false
 
@@ -44,6 +47,7 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_result = LeaderboardService.submit_stage_completion(game_id, elapsed_ms)
 	StoryDirector.unlock_realm_codex(game_id)
+	_new_relic = RelicEngine.unlock_for_realm(game_id)
 	if sparks_earned > 0:
 		SaveStore.add_sparks(sparks_earned)
 	AudioFX.set_music_energy(1.0)
@@ -52,6 +56,22 @@ func _ready() -> void:
 
 	_play_again_btn.text = "↻ RUN IT BACK (R)"
 	_play_again_btn.pressed.connect(func() -> void: play_again.emit())
+	var btn_parent := _play_again_btn.get_parent()
+	if btn_parent != null:
+		var rel_btn := AetherTheme.make_button("⚡ Relics %d/2" % SaveStore.equipped_relics.size(), "glass", "md")
+		rel_btn.pressed.connect(func() -> void:
+			if _relic_modal != null: return
+			AudioFX.play("ui_click")
+			var rm := RelicModal.new()
+			rm.closed.connect(func() -> void:
+				_relic_modal = null
+				rel_btn.text = "⚡ Relics %d/2" % SaveStore.equipped_relics.size()
+			)
+			_relic_modal = rm
+			add_child(rm)
+		)
+		btn_parent.add_child(rel_btn)
+		btn_parent.move_child(rel_btn, _play_again_btn.get_index() + 1)
 	_lb_btn.pressed.connect(func() -> void: open_leaderboard.emit(game_id))
 	_menu_btn.pressed.connect(func() -> void: exit_to_menu.emit())
 
@@ -99,13 +119,15 @@ func _show_phase_2() -> void:
 	_sub_lbl.visible = true
 	var ep := StoryDirector.get_epilogue(game_id)
 	var sp_txt := ("  •  +%d ✦ SPARKS" % sparks_earned) if sparks_earned > 0 else ""
+	var lp_txt := ("  •  ☠ LOOP %d CLEAR!" % loop_level) if loop_level > 0 else ""
+	var rl_txt := ("\n✦ NEW RELIC UNLOCKED: %s %s!" % [str(_new_relic["icon"]), str(_new_relic["name"]).to_upper()]) if not _new_relic.is_empty() else ""
 	var b_names: Array[String] = []
-	for bi in build_items.slice(0, 5):
+	for bi in build_items.slice(0, 6):
 		b_names.append(str(bi.get("label", "")))
 	var b_line := ("\nBuild: " + " · ".join(b_names)) if not b_names.is_empty() else ""
-	var sub_core := ("RANK %s • %s%s" % [str(rank_info["grade"]), str(rank_info["note"]), sp_txt])
+	var sub_core := ("RANK %s • %s%s%s" % [str(rank_info["grade"]), str(rank_info["note"]), sp_txt, lp_txt])
 	var full_sub := sub_core if subtitle.is_empty() else ("%s  —  %s" % [sub_core, subtitle])
-	_sub_lbl.text = (full_sub + ("  •  " + ep if not ep.is_empty() else "") + b_line)
+	_sub_lbl.text = (full_sub + ("  •  " + ep if not ep.is_empty() else "") + rl_txt + b_line)
 	if wave_mode:
 		_time_val.text = LeaderboardService.format_wave(int(_result.get("wave_reached", elapsed_ms)))
 		if bool(_result.get("is_new_best", false)):

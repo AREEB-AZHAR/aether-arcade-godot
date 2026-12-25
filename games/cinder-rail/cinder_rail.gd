@@ -22,6 +22,8 @@ var _orbs := CombatJuice.MagneticOrbPool.new()
 var _combo := CombatJuice.ComboTracker.new()
 var _pulse := CombatJuice.ScreenPulse.new()
 var _boons := BoonEngine.new()
+var _relics := RelicEngine.new()
+var _events := RunEvents.new()
 var _last_stand := CombatJuice.LastStand.new()
 
 var _player: Dictionary = {}
@@ -128,16 +130,19 @@ func _is_in_magma(x: float, y: float) -> bool:
 			return true
 	return false
 
-func _seed_world() -> void:
+func _seed_world(keep_build: bool = false) -> void:
 	_bullets.clear(); _magma_bolts.clear(); _enemies.clear(); _corpses.clear(); _muzzle_flashes.clear(); _explosions.clear(); _shell_sparks.clear(); _chain_arcs.clear()
 	_pillars.clear(); _walls.clear(); _wall_caps.clear(); _sluices.clear(); _bridges.clear(); _braziers.clear()
 	_barrels.clear(); _scorch.clear(); _hazards.clear(); _boss_p2_warned = false
-	_fx.clear(); _orbs.clear(); _combo.reset(); _pulse.clear(); _boons.reset(); _last_stand.reset()
+	_fx.clear(); _orbs.clear(); _pulse.clear()
+	if not keep_build:
+		_combo.reset(); _boons.reset(); _relics.reset(); _events.reset_full(); _last_stand.reset()
+		_kills = 0; _sparks = 0; _run_elapsed = 0.0
 	_over = false; _drafting = false; _death_t = 0.0; _victory_slow_mo = false
-	_kills = 0; _sparks = 0; _radar_accum = 0.0
+	_radar_accum = 0.0
 	if _boon_modal != null: _boon_modal.visible = false
 	_slow_mo_timer = 0.0; _hitstop_timer = 0.0
-	_run_elapsed = 0.0; _last_wall_msec = 0
+	_last_wall_msec = 0
 	_crucibles_broken = 0; _boss_exposed = false; _hud_last_state = -1
 
 	# Ironworks Rail-Yard — Magma Sluices bridged by 3 wide Iron Rail-Crossings + Slag-Brick Blast Walls
@@ -167,57 +172,61 @@ func _seed_world() -> void:
 		Vector2(860.0, -280.0), Vector2(860.0, 280.0),
 	]
 
+	var prev_hp := float(_player.get("hp", 115.0))
+	var prev_max := float(_player.get("max_hp", 115.0))
 	_player = {
 		"x": -760.0, "y": 0.0, "prev_x": -760.0, "prev_y": 0.0,
 		"vx": 0.0, "vy": 0.0, "angle": 0.0, "aim_x": 1.0, "aim_y": 0.0,
-		"hp": 115.0, "max_hp": 115.0,
+		"hp": minf(prev_max, prev_hp + prev_max * 0.40) if keep_build else 115.0, "max_hp": prev_max if keep_build else 115.0,
 		"fire_cd": 0.0, "charge_timer": 0.0, "charge_cd": 0.0, "quake_cd": 0.0,
-		"invuln": 0.0, "hit_flash": 0.0,
+		"invuln": 0.6 if keep_build else 0.0, "hit_flash": 0.0,
 		"recoil": 0.0, "anim_t": 0.0, "atk_anim": 0.0, "atk_dur": 0.24,
 	}
 	_cam.snap_to(-760.0, 0.0)
 
+	var hp_m := _events.get_enemy_hp_mult()
+	var el_b := _events.get_elite_chance_bonus()
 	# 3 Magma Crucibles (riveted catwalk bays) + Forge-Spiders & Iron Furnace War-Hounds
 	var cpos := [Vector2(-170.0, -565.0), Vector2(-130.0, 565.0), Vector2(380.0, -565.0)]
 	for i in range(cpos.size()):
 		var cp: Vector2 = cpos[i]
 		_enemies.append({
-			"type": "crucible", "x": cp.x, "y": cp.y, "hp": 230.0, "max_hp": 230.0,
+			"type": "crucible", "x": cp.x, "y": cp.y, "hp": roundf(230.0 * hp_m), "max_hp": roundf(230.0 * hp_m),
 			"r": 36.0, "angle": PI, "fire_cd": 1.0 + float(i) * 0.3, "stun": 0.0,
 			"detect_range": 640.0, "alerted": false, "hit_flash": 0.0, "phase_t": float(i),
 			"recoil": 0.0, "anim_t": float(i) * 0.5, "atk_anim": 0.0, "atk_dur": 0.24,
 		})
 		var sp_e := {
-			"type": "spider", "x": cp.x - 92.0, "y": cp.y + 16.0, "hp": 84.0, "max_hp": 84.0,
+			"type": "spider", "x": cp.x - 92.0, "y": cp.y + 16.0, "hp": roundf(84.0 * hp_m), "max_hp": roundf(84.0 * hp_m),
 			"r": 24.0, "angle": PI, "fire_cd": 1.2, "stun": 0.0,
 			"detect_range": 560.0, "alerted": false, "hit_flash": 0.0, "phase_t": float(i * 2),
 			"recoil": 0.0, "anim_t": float(i) * 0.4, "atk_anim": 0.0, "atk_dur": 0.20,
 		}
-		EnemyAI.roll_elite(sp_e, 0.38)
+		EnemyAI.roll_elite(sp_e, 0.38 + el_b)
 		_enemies.append(sp_e)
 		var hd_e := {
-			"type": "hound", "x": cp.x + 92.0, "y": cp.y + 16.0, "hp": 96.0, "max_hp": 96.0,
+			"type": "hound", "x": cp.x + 92.0, "y": cp.y + 16.0, "hp": roundf(96.0 * hp_m), "max_hp": roundf(96.0 * hp_m),
 			"r": 24.0, "angle": PI, "fire_cd": 0.9 + float(i) * 0.25, "stun": 0.0,
 			"leap_state": "stalk", "leap_t": 0.0, "leap_dir": Vector2.LEFT,
 			"detect_range": 600.0, "alerted": false, "hit_flash": 0.0, "phase_t": float(i * 2 + 1),
 			"recoil": 0.0, "anim_t": float(i) * 0.6, "atk_anim": 0.0, "atk_dur": 0.26,
 		}
-		EnemyAI.roll_elite(hd_e, 0.35)
+		EnemyAI.roll_elite(hd_e, 0.35 + el_b)
 		_enemies.append(hd_e)
 	# Roaming Central Rail-Yard Furnace Hound
 	var roam_h := {
-		"type": "hound", "x": 260.0, "y": 140.0, "hp": 96.0, "max_hp": 96.0,
+		"type": "hound", "x": 260.0, "y": 140.0, "hp": roundf(96.0 * hp_m), "max_hp": roundf(96.0 * hp_m),
 		"r": 24.0, "angle": PI, "fire_cd": 1.0, "stun": 0.0,
 		"leap_state": "stalk", "leap_t": 0.0, "leap_dir": Vector2.LEFT,
 		"detect_range": 580.0, "alerted": false, "hit_flash": 0.0, "phase_t": 2.2,
 		"recoil": 0.0, "anim_t": 0.5, "atk_anim": 0.0, "atk_dur": 0.26,
 	}
-	EnemyAI.roll_elite(roam_h, 0.35)
+	EnemyAI.roll_elite(roam_h, 0.35 + el_b)
 	_enemies.append(roam_h)
 
 	# Molten Anvil Colossus Boss (East Anvil Hall)
 	_enemies.append({
-		"type": "boss", "x": 760.0, "y": 0.0, "hp": 1020.0, "max_hp": 1020.0,
+		"type": "boss", "x": 760.0, "y": 0.0, "hp": roundf(1020.0 * hp_m), "max_hp": roundf(1020.0 * hp_m),
 		"r": 68.0, "angle": PI, "fire_cd": 1.15, "volley_idx": 0, "stun": 0.0,
 		"detect_range": 860.0, "alerted": false, "hit_flash": 0.0, "phase_t": 0.0,
 		"recoil": 0.0, "anim_t": 0.0, "atk_anim": 0.0, "atk_dur": 0.28,
@@ -315,6 +324,11 @@ func _trigger_charge() -> void:
 		if str(te["type"]) != "boss" or _boss_exposed:
 			_damage_enemy(te, td, true, true)
 	)
+	var p1 := Vector2(float(_player["x"]), float(_player["y"]))
+	_relics.on_dash(p1, p1 + dir * 160.0, _enemies, _fx, func(te: Dictionary, td: float) -> void:
+		if str(te["type"]) != "boss" or _boss_exposed:
+			_damage_enemy(te, td, true, true)
+	)
 	CombatJuice.trigger_haptic("dash")
 
 func _trigger_quake() -> void:
@@ -322,6 +336,7 @@ func _trigger_quake() -> void:
 		return
 	_player["quake_cd"] = 4.0
 	var px := float(_player["x"]); var py := float(_player["y"])
+	_relics.on_ability(Vector2(px, py), _enemies, _fx)
 	var cleared := 0
 	var i := _magma_bolts.size() - 1
 	while i >= 0:
@@ -414,8 +429,8 @@ func _step(dt: float) -> void:
 
 	_player["prev_x"] = float(_player["x"]); _player["prev_y"] = float(_player["y"])
 	_player["fire_cd"] = maxf(0.0, float(_player["fire_cd"]) - dt)
-	_player["charge_cd"] = maxf(0.0, float(_player["charge_cd"]) - dt)
-	_player["quake_cd"] = maxf(0.0, float(_player["quake_cd"]) - dt)
+	_player["charge_cd"] = maxf(0.0, float(_player["charge_cd"]) - dt * _relics.get_cd_rate_mult())
+	_player["quake_cd"] = maxf(0.0, float(_player["quake_cd"]) - dt * _relics.get_cd_rate_mult())
 	_player["invuln"] = maxf(0.0, float(_player["invuln"]) - dt)
 	_player["hit_flash"] = maxf(0.0, float(_player["hit_flash"]) - dt)
 	_player["atk_anim"] = maxf(0.0, float(_player["atk_anim"]) - dt)
@@ -557,6 +572,47 @@ func _step(dt: float) -> void:
 	_update_magma_bolts(dt)
 	_update_hazards(dt)
 	_update_enemies(dt)
+	var p_vec := Vector2(float(_player["x"]), float(_player["y"]))
+	_relics.update(dt, p_vec, _enemies, _fx, func(te: Dictionary, td: float) -> void:
+		if str(te["type"]) != "boss" or _boss_exposed:
+			_damage_enemy(te, td, false, true)
+	)
+	if not gauntlet_mode and not _over:
+		_events.update_altar(dt, p_vec, Vector2(0.0, 0.0), _fx, func(ap: Vector2) -> void:
+			var hp_m := _events.get_enemy_hp_mult()
+			for k in range(3):
+				var aa := float(k) * (TAU / 3.0)
+				var sp := AetherPhysics.resolve_circle_rects(ap + Vector2(cos(aa), sin(aa)) * 130.0, 26.0, _walls)
+				var ae := {
+					"type": "hound" if k % 2 == 0 else "spider", "x": sp.x, "y": sp.y,
+					"hp": roundf(92.0 * hp_m), "max_hp": roundf(92.0 * hp_m), "r": 24.0, "angle": PI,
+					"fire_cd": 0.9, "stun": 0.0, "leap_state": "stalk", "leap_t": 0.0, "leap_dir": Vector2.LEFT,
+					"detect_range": 900.0, "alerted": true, "hit_flash": 0.0, "phase_t": float(k),
+					"recoil": 0.0, "anim_t": 0.0, "atk_anim": 0.0, "atk_dur": 0.24,
+				}
+				EnemyAI.roll_elite(ae, 1.0)
+				_enemies.append(ae)
+		, func() -> void:
+			_sparks += 85
+			_player["hp"] = minf(float(_player["max_hp"]), float(_player["hp"]) + 24.0)
+			if not auto_start and _boon_modal != null:
+				_open_boon_draft("☠ CURSE CONQUERED!", "Claim your free Bonus Synergy Boon + 85 Sparks!")
+		, _walls)
+		var dp := _events.update_dual_portals(dt, p_vec)
+		if dp == "extract":
+			_over = true; _victory_slow_mo = true; _slow_mo_timer = 1.1; _slow_mo_scale = 0.25
+			var ltxt := (" (Loop %d Cleared!)" % _events.loop_level) if _events.loop_level > 0 else ""
+			victory_triggered.emit(maxi(3000, int(roundf(_run_elapsed * 1000.0))), "3 Magma Crucibles & Molten Anvil Colossus toppled" + ltxt)
+			return
+		elif dp == "loop":
+			_events.reset_for_loop(maxi(60, _sparks + _crucibles_broken * 18))
+			_sparks = 0
+			_seed_world(true)
+			_pulse.trigger(Color("#f97316"), 0.42, 0.35)
+			_fx.spawn_text(float(_player["x"]), float(_player["y"]) - 54.0, "☠ LOOP %d (%dx SPARKS) — BUILD KEPT!" % [_events.loop_level, _events.get_loop_mult()], Color("#fde047"), 1.38)
+			if not auto_start and _boon_modal != null:
+				_open_boon_draft("☠ LOOP %d ASCENSION" % _events.loop_level, "Build kept! Draft another Boon for %dx Sparks!" % _events.get_loop_mult())
+			return
 	for br in _barrels:
 		if float(br["flash"]) > 0.0:
 			br["flash"] = maxf(0.0, float(br["flash"]) - dt)
@@ -857,7 +913,7 @@ func _damage_enemy(e: Dictionary, dmg: float, is_crit: bool = false, is_heavy: b
 		return
 	var hp_r := float(_player["hp"]) / maxf(1.0, float(_player["max_hp"]))
 	var t_r := float(e["hp"]) / maxf(1.0, float(e["max_hp"]))
-	var ev := _boons.eval_damage(dmg, hp_r, t_r, is_crit, _last_stand.active)
+	var ev := _boons.eval_damage(dmg * _relics.get_stun_bonus_mult(e), hp_r, t_r, is_crit, _last_stand.active)
 	var final_dmg := float(ev["dmg"]); var crit := bool(ev["crit"])
 	e["hp"] = float(e["hp"]) - final_dmg; e["hit_flash"] = 0.12; e["alerted"] = true
 	if crit:
@@ -870,6 +926,10 @@ func _damage_enemy(e: Dictionary, dmg: float, is_crit: bool = false, is_heavy: b
 				_damage_enemy(ce, cd, false, true)
 		)
 		for sg in segs: _chain_arcs.append(sg)
+		_relics.on_hit(Vector2(float(e["x"]), float(e["y"])), e, final_dmg, crit, _enemies, _fx, func(re: Dictionary, rd: float) -> void:
+			if str(re["type"]) != "boss" or _boss_exposed:
+				_damage_enemy(re, rd, false, true)
+		)
 	AudioFX.play_hit(_combo.count)
 	CombatJuice.trigger_haptic("hit")
 	if float(e["hp"]) <= 0.0:
@@ -901,6 +961,10 @@ func _damage_enemy(e: Dictionary, dmg: float, is_crit: bool = false, is_heavy: b
 			if str(be["type"]) != "boss" or _boss_exposed:
 				_damage_enemy(be, bd, true, true)
 		, aff == "volatile")
+		_relics.on_kill(Vector2(ex, ey), max_hp_e, _combo.count, _enemies, _fx, func(re: Dictionary, rd: float) -> void:
+			if str(re["type"]) != "boss" or _boss_exposed:
+				_damage_enemy(re, rd, true, true)
+		)
 		if etype != "spider":
 			AudioFX.play("barrel_boom", 0.95 if etype == "boss" else 1.1)
 		_cam.add_shake(16.0 if etype == "boss" else (10.0 if etype == "crucible" else 5.0))
@@ -917,12 +981,18 @@ func _damage_enemy(e: Dictionary, dmg: float, is_crit: bool = false, is_heavy: b
 			if not auto_start and _boon_modal != null:
 				_open_boon_draft("CRUCIBLE %d/3 SHATTERED" % _crucibles_broken, "Draft a Synergy Boon before facing the Colossus!")
 		elif etype == "boss":
-			_over = true; _victory_slow_mo = true; _slow_mo_timer = 1.1; _slow_mo_scale = 0.25
 			_magma_bolts.clear()
 			_fx.spawn_ring(ex, ey, 240.0, Color("#f97316"), 0.65, 6.0)
 			_fx.spawn_ring(ex, ey, 165.0, Color("#fde047"), 0.55, 5.0)
-			_fx.spawn_text(ex, ey - 50.0, "MOLTEN ANVIL COLOSSUS TOPPLED!", Color("#fde047"), 1.35)
-			victory_triggered.emit(maxi(3000, int(roundf(_run_elapsed * 1000.0))), "3 Magma Crucibles & Molten Anvil Colossus toppled")
+			if gauntlet_mode:
+				_over = true; _victory_slow_mo = true; _slow_mo_timer = 1.1; _slow_mo_scale = 0.25
+				_fx.spawn_text(ex, ey - 50.0, "MOLTEN ANVIL COLOSSUS TOPPLED!", Color("#fde047"), 1.35)
+				victory_triggered.emit(maxi(3000, int(roundf(_run_elapsed * 1000.0))), "3 Magma Crucibles & Molten Anvil Colossus toppled")
+				return
+			_events.open_dual_portals(Vector2(ex, ey), HALF_W, HALF_H, _walls)
+			_obj_lbl.text = "CHOOSE PORTAL: ✦ EXTRACT OR ☠ LOOP +%d!" % (_events.loop_level + 1)
+			_boss_hp_wrap.visible = false
+			_fx.spawn_text(ex, ey - 54.0, "COLOSSUS TOPPLED — EXTRACT OR LOOP +%d!" % (_events.loop_level + 1), Color("#fde047"), 1.32)
 
 func _damage_player(dmg: float) -> void:
 	if _over or _victory_slow_mo or float(_player["invuln"]) > 0.0: return
@@ -939,6 +1009,8 @@ func _damage_player(dmg: float) -> void:
 		_pulse.trigger(Color("#fde047"), 0.36, 0.34)
 		_fx.spawn_text(float(_player["x"]), float(_player["y"]) - 52.0, "⚡ LAST STAND!", Color("#fde047"), 1.35)
 	if float(_player["hp"]) <= 0.0:
+		if _relics.try_chrono_rewind(_player, _fx, _pulse, _cam):
+			return
 		_over = true; _mouse_firing = false
 		run_failed.emit(get_run_stats())
 
@@ -951,12 +1023,16 @@ func get_run_stats() -> Dictionary:
 			break
 	if nm.is_empty() and _crucibles_broken < 3:
 		nm = "%d more Crucible(s) to crack the Colossus shield!" % (3 - _crucibles_broken)
+	var base_sp := maxi(20, _sparks + _crucibles_broken * 18 + _combo.best_combo * 3)
+	var sp_out := _events.compute_extract_sparks(base_sp) if float(_player.get("hp", 0.0)) > 0.0 else int(_events.compute_death_sparks(base_sp)["sparks"])
+	if float(_player.get("hp", 0.0)) <= 0.0 and _events.loop_level > 0:
+		nm = str(_events.compute_death_sparks(base_sp)["note"])
 	return {
-		"progress": "%d/3 Crucibles" % _crucibles_broken if not _boss_exposed else "Boss Exposed",
+		"progress": ("Loop %d • %d/3" % [_events.loop_level, _crucibles_broken]) if _events.loop_level > 0 else ("%d/3 Crucibles" % _crucibles_broken if not _boss_exposed else "Boss Exposed"),
 		"kills": _kills, "elapsed_sec": _run_elapsed, "best_combo": _combo.best_combo,
-		"overdrives": _combo.overdrive_count,
-		"sparks": maxi(20, _sparks + _crucibles_broken * 18 + _combo.best_combo * 3),
-		"build": _boons.get_build_summary(), "near_miss": nm,
+		"overdrives": _combo.overdrive_count, "loop_level": _events.loop_level,
+		"sparks": sp_out,
+		"build": _relics.append_to_build_summary(_boons.get_build_summary()), "near_miss": nm,
 	}
 
 func _build_hud() -> void:
@@ -1267,6 +1343,8 @@ class _WorldDraw extends Node2D:
 			draw_circle(mp, float(m["r"]), mc)
 			draw_circle(mp, float(m["r"]) * 0.45, Color.WHITE)
 
+		game._events.render(self, now)
+		game._relics.render(self, ppos, now)
 		game._fx.render(self, bounds)
 
 class _OverlayDraw extends Control:

@@ -73,6 +73,12 @@ var _loop_lbl: Label
 var _timer_lbl: Label
 var _wing_lbl: Label
 var _seal_badges: Dictionary = {}
+var _boons := BoonEngine.new()
+var _relics := RelicEngine.new()
+var _drafting: bool = false
+var _kills: int = 0
+var _sparks: int = 0
+var _boon_modal: BoonDraftModal
 
 func _ready() -> void:
 	_seed_gears()
@@ -118,6 +124,9 @@ func _setup_layers() -> void:
 	_hud_layer.add_child(_overlay_draw)
 	_hud_layer.move_child(_overlay_draw, 0)
 	AetherTheme.fill_parent(_overlay_draw)
+	_boon_modal = BoonDraftModal.new()
+	_boon_modal.boon_picked.connect(_on_boon_picked)
+	_hud_layer.add_child(_boon_modal)
 
 func _build_loop_world() -> void:
 	_bullets.clear(); _enemy_orbs.clear()
@@ -262,9 +271,35 @@ func restart_run() -> void:
 	if _modal_root != null:
 		_modal_root.visible = false
 	_progression = {"loop_count": 1, "seals": {"dash": false, "wall": false, "phase": false, "kronos": false}}
+	_boons.reset(); _relics.reset()
+	_kills = 0; _sparks = 0; _drafting = false
+	if _boon_modal != null: _boon_modal.visible = false
 	_total_elapsed = 0.0
 	_build_loop_world()
 	_started = true
+	if not auto_start and not gauntlet_mode and _boon_modal != null:
+		_open_boon_draft("CITADEL BLESSING", "Pick your starting Boon — pair tags for a Duo Evolution!")
+
+func _open_boon_draft(header: String, sub: String) -> void:
+	_drafting = true
+	_boon_modal.open_draft(_boons.roll_choices(3), header, sub)
+
+func _on_boon_picked(bid: String) -> void:
+	var res := _boons.pick(bid)
+	_drafting = false
+	if res.is_empty(): return
+	var b: Dictionary = res["boon"]
+	if bid == "vampiric_edge":
+		_player["max_hp"] = maxf(65.0, roundf(float(_player["max_hp"]) * 0.85))
+		_player["hp"] = minf(float(_player["hp"]), float(_player["max_hp"]))
+	var evo: Dictionary = res["evolved"]
+	if not evo.is_empty():
+		_cam.add_shake(13.0); _pulse.trigger(Color(str(evo["col"])), 0.36, 0.32)
+		AudioFX.play("level_up", 1.15, 1.5); CombatJuice.trigger_haptic("victory", true)
+		_fx.spawn_ring(float(_player["x"]), float(_player["y"]), 190.0, Color(str(evo["col"])), 0.45, 5.0)
+		_fx.spawn_text(float(_player["x"]), float(_player["y"]) - 48.0, "%s DUO: %s!" % [str(evo["icon"]), str(evo["name"])], Color("#fde047"), 1.40)
+	else:
+		_fx.spawn_text(float(_player["x"]), float(_player["y"]) - 38.0, "✦ %s" % str(b["name"]).to_upper(), Color(str(b["col"])), 1.2)
 
 func get_touch_dash_label() -> String:
 	if bool(_progression["seals"].get("phase", false)):
@@ -290,7 +325,7 @@ func _on_citadel_cleared(sx: float, sy: float) -> void:
 	victory_triggered.emit(ms, "All 4 Seals claimed in %d loop(s) (%.1fs left on clock)" % [int(_progression["loop_count"]), _time_left])
 
 func is_gameplay_active() -> bool:
-	return _started and not _over and not _shell_paused
+	return _started and not _over and not _drafting and not _shell_paused
 
 func handle_touch_action(action_name: String, pressed: bool) -> void:
 	if not is_gameplay_active():
@@ -374,6 +409,13 @@ func _trigger_dash() -> void:
 	_ghosts.spawn("seraphina", float(_player["x"]), float(_player["y"]) - 2.0, 50.0, 5, float(_player["facing"]) < 0.0, gv, 0.22)
 	_fx.spawn_directional_sparks(float(_player["x"]), float(_player["y"]), atan2(-dir.y, -dir.x), 0.65, Color("#c084fc") if bool(seals["phase"]) else Color("#38bdf8"), 18 if upg else 14, 260.0)
 	_fx.spawn_burst(float(_player["x"]), float(_player["y"]), Color("#c084fc") if bool(seals["phase"]) else Color("#38bdf8"), 10, 145.0)
+	var p1 := Vector2(float(_player["x"]), float(_player["y"]))
+	_boons.trigger_dash_nova(p1, _enemies, _enemy_orbs, _fx, func(te: Dictionary, td: float) -> void:
+		_damage_enemy(te, td, 0.0, true, true)
+	)
+	_relics.on_dash(p1, p1 + dir * 155.0, _enemies, _fx, func(te: Dictionary, td: float) -> void:
+		_damage_enemy(te, td, 0.0, true, true)
+	)
 	CombatJuice.trigger_haptic("dash")
 
 func _fire_flintlock() -> void:
@@ -467,23 +509,47 @@ func _shatter_urn(u: Dictionary) -> void:
 	_orbs.spawn(ux + 6.0, uy - 6.0, "shell", 1)
 	CombatJuice.trigger_haptic("light")
 
-func _damage_enemy(e: Dictionary, dmg: float, kb_x: float, is_crit: bool = false) -> void:
+func _damage_enemy(e: Dictionary, dmg: float, kb_x: float, is_crit: bool = false, is_sub: bool = false) -> void:
 	if not _enemies.has(e):
 		return
-	e["hp"] = float(e["hp"]) - dmg
+	var hp_r := float(_player["hp"]) / maxf(1.0, float(_player["max_hp"]))
+	var t_r := float(e["hp"]) / maxf(1.0, float(e["max_hp"]))
+	var ev := _boons.eval_damage(dmg * _relics.get_stun_bonus_mult(e), hp_r, t_r, is_crit, false)
+	var final_d := float(ev["dmg"]); var crit := bool(ev["crit"])
+	e["hp"] = float(e["hp"]) - final_d
 	e["hit_flash"] = 0.14
 	e["kb_x"] = float(e["kb_x"]) + kb_x * (0.65 if str(e["type"]) == "automaton" else 1.0)
 	e["alerted"] = true
 	e["lose_sight_timer"] = 3.0
+	if crit:
+		var ch := _boons.get_heal_on_kill_or_crit(hp_r)
+		if ch > 0.0: _player["hp"] = minf(float(_player["max_hp"]), float(_player["hp"]) + ch)
 	if str(e["ai_state"]) == "PATROL":
 		e["ai_state"] = "CHASE"
-	_fx.spawn_text(float(e["x"]), float(e["y"]) - 34.0, ("CRIT %d!" if is_crit else "%d") % int(roundf(dmg)), Color("#fde047") if is_crit else Color.WHITE, 1.2 if is_crit else 1.0)
-	CombatJuice.trigger_haptic("crit" if is_crit else "hit")
+	_fx.spawn_text(float(e["x"]), float(e["y"]) - 34.0, ("CRIT %d!" if crit else "%d") % int(roundf(final_d)), Color("#fde047") if crit else Color.WHITE, 1.2 if crit else 1.0)
+	if not is_sub:
+		_boons.trigger_chain_arc(Vector2(float(e["x"]), float(e["y"])), e, _enemies, final_d, _fx, func(ce: Dictionary, cd: float) -> void:
+			_damage_enemy(ce, cd, 0.0, false, true)
+		)
+		_relics.on_hit(Vector2(float(e["x"]), float(e["y"])), e, final_d, crit, _enemies, _fx, func(re: Dictionary, rd: float) -> void:
+			_damage_enemy(re, rd, 0.0, false, true)
+		)
+	CombatJuice.trigger_haptic("crit" if crit else "hit")
 	if float(e["hp"]) <= 0.0:
 		var ex := float(e["x"]); var ey := float(e["y"])
 		var heavy := str(e["type"]) == "automaton"
+		var max_hp_e := float(e["max_hp"])
 		_enemies.erase(e)
+		_kills += 1; _sparks += 12 if heavy else 7
 		_combo.register_kill()
+		var kh := _boons.get_heal_on_kill_or_crit(hp_r)
+		if kh > 0.0: _player["hp"] = minf(float(_player["max_hp"]), float(_player["hp"]) + kh)
+		_boons.trigger_corpse_blast(Vector2(ex, ey), max_hp_e, _enemies, _fx, func(be: Dictionary, bd: float) -> void:
+			_damage_enemy(be, bd, 0.0, true, true)
+		)
+		_relics.on_kill(Vector2(ex, ey), max_hp_e, _combo.count, _enemies, _fx, func(re: Dictionary, rd: float) -> void:
+			_damage_enemy(re, rd, 0.0, true, true)
+		)
 		_cam.add_shake(8.0 if heavy else 5.0)
 		_fx.spawn_burst(ex, ey, Color("#f59e0b") if heavy else Color("#fb7185"), 22, 230.0)
 		if bool(_progression["seals"]["dash"]):
@@ -496,7 +562,8 @@ func _damage_enemy(e: Dictionary, dmg: float, kb_x: float, is_crit: bool = false
 func _damage_player(dmg: float, kb_vx: float = 0.0, kb_vy: float = 0.0) -> void:
 	if _over or _victory_slow_mo:
 		return
-	_player["hp"] = maxf(0.0, float(_player["hp"]) - dmg)
+	var taken := roundf(dmg * _boons.get_damage_taken_mult())
+	_player["hp"] = maxf(0.0, float(_player["hp"]) - taken)
 	_player["invuln"] = 0.62
 	_player["hit_flash"] = 0.14
 	if kb_vx != 0.0 or kb_vy != 0.0:
@@ -504,10 +571,20 @@ func _damage_player(dmg: float, kb_vx: float = 0.0, kb_vy: float = 0.0) -> void:
 	_cam.add_shake(11.0)
 	_pulse.trigger(Color("#ef4444"), 0.34, 0.24)
 	_fx.spawn_burst(float(_player["x"]), float(_player["y"]), Color("#ef4444"), 14, 180.0)
-	_fx.spawn_text(float(_player["x"]), float(_player["y"]) - 28.0, "-%d" % int(roundf(dmg)), Color("#fb7185"), 1.1)
+	_fx.spawn_text(float(_player["x"]), float(_player["y"]) - 28.0, "-%d" % int(roundf(taken)), Color("#fb7185"), 1.1)
 	CombatJuice.trigger_haptic("damage")
 	if float(_player["hp"]) <= 0.0:
+		if _relics.try_chrono_rewind(_player, _fx, _pulse, _cam):
+			return
 		_trigger_collapse("HP")
+
+func get_run_stats() -> Dictionary:
+	return {
+		"kills": _kills, "elapsed_sec": _total_elapsed, "best_combo": _combo.best_combo,
+		"overdrives": _combo.overdrive_count, "loop_level": 0,
+		"sparks": maxi(75, _sparks + 60 + _combo.best_combo * 3),
+		"build": _relics.append_to_build_summary(_boons.get_build_summary()),
+	}
 
 func _trigger_collapse(reason: String) -> void:
 	if _over or _victory_slow_mo:
@@ -519,10 +596,14 @@ func _trigger_collapse(reason: String) -> void:
 		if bool(_progression["seals"][k]):
 			kept += 1
 	var title := "THE CITADEL COLLAPSED!" if reason == "TIME" else "MORTALLY WOUNDED"
-	_make_modal(title, Color("#fb7185"), "Time rewinds... You retain %d/4 Elemental Seals for Loop #%d." % [kept, int(_progression["loop_count"])], "BEGIN LOOP #%d (120.0s)" % int(_progression["loop_count"]), false)
+	SaveStore.add_sparks(25)
+	_make_modal(title, Color("#fb7185"), "Time rewinds... (+25 ✦ Sparks banked!) You retain %d/4 Elemental Seals for Loop #%d." % [kept, int(_progression["loop_count"])], "BEGIN LOOP #%d (120.0s)" % int(_progression["loop_count"]), false)
 
 func _input(event: InputEvent) -> void:
-	if not _started or _over or _shell_paused:
+	if _drafting and event is InputEventKey and event.pressed and not event.echo:
+		if _boon_modal != null and _boon_modal.handle_key((event as InputEventKey).keycode):
+			return
+	if not _started or _over or _drafting or _shell_paused:
 		return
 	if event is InputEventMouseButton and event.pressed:
 		if SettingsStore.should_show_touch_controls():
@@ -560,7 +641,7 @@ func _process(_delta: float) -> void:
 	var wall_dt := clampf(float(now_ms - _last_wall_msec) / 1000.0, 0.0, 0.5)
 	_last_wall_msec = now_ms
 	_now_sec += wall_dt
-	if _shell_paused:
+	if _shell_paused or _drafting:
 		return
 	if _started and not _over and not _victory_slow_mo:
 		_total_elapsed += wall_dt
@@ -575,7 +656,7 @@ func _process(_delta: float) -> void:
 		_minimap_draw.queue_redraw()
 
 func _physics_process(raw_dt: float) -> void:
-	if _shell_paused or not _started:
+	if _shell_paused or _drafting or not _started:
 		return
 	if _hitstop_timer > 0.0:
 		_hitstop_timer = maxf(0.0, _hitstop_timer - raw_dt)
@@ -594,10 +675,10 @@ func _step(dt: float) -> void:
 	_player["prev_x"] = float(_player["x"]); _player["prev_y"] = float(_player["y"])
 	_player["invuln"] = maxf(0.0, float(_player["invuln"]) - dt)
 	_player["hit_flash"] = maxf(0.0, float(_player["hit_flash"]) - dt)
-	_player["dash_cd"] = maxf(0.0, float(_player["dash_cd"]) - dt)
+	_player["dash_cd"] = maxf(0.0, float(_player["dash_cd"]) - dt * _relics.get_cd_rate_mult())
 	_player["phase_timer"] = maxf(0.0, float(_player["phase_timer"]) - dt)
 	_player["slash_timer"] = maxf(0.0, float(_player["slash_timer"]) - dt)
-	_player["slash_cd"] = maxf(0.0, float(_player["slash_cd"]) - dt)
+	_player["slash_cd"] = maxf(0.0, float(_player["slash_cd"]) - dt * _relics.get_cd_rate_mult())
 	_player["attack_anim"] = maxf(0.0, float(_player["attack_anim"]) - dt)
 	_player["coyote_timer"] = maxf(0.0, float(_player["coyote_timer"]) - dt)
 	_player["jump_buffer"] = maxf(0.0, float(_player["jump_buffer"]) - dt)
@@ -639,7 +720,7 @@ func _step(dt: float) -> void:
 	else:
 		if absf(mv.x) > 0.16:
 			_player["facing"] = 1.0 if mv.x > 0.0 else -1.0
-		var max_run := 315.0 * _combo.get_speed_mult()
+		var max_run := 315.0 * _combo.get_speed_mult() * _boons.get_speed_mult()
 		var accel := 18.0 if bool(_player["on_ground"]) else 10.0
 		_player["vx"] = lerpf(float(_player["vx"]), mv.x * max_run, minf(1.0, dt * accel))
 		var grav := 1380.0
@@ -719,6 +800,8 @@ func _step(dt: float) -> void:
 			CombatJuice.trigger_haptic("crit")
 			if collected_count >= 4:
 				_on_citadel_cleared(float(s["x"]), float(s["y"]))
+			elif not auto_start and not gauntlet_mode and _boon_modal != null:
+				_open_boon_draft("SEAL %d/4 CLAIMED" % collected_count, "Draft a Synergy Boon for the Citadel climb!")
 
 	if _portal_active and not _portal_entered_flag:
 		if Vector2(float(_player["x"]) - _portal_pos.x, float(_player["y"]) - _portal_pos.y).length() <= 46.0:
@@ -732,6 +815,9 @@ func _step(dt: float) -> void:
 	_update_bullets(dt, tight)
 	_update_enemy_orbs(dt)
 	_update_enemies(dt)
+	_relics.update(dt, Vector2(float(_player["x"]), float(_player["y"])), _enemies, _fx, func(te: Dictionary, td: float) -> void:
+		_damage_enemy(te, td, 0.0, false, true)
+	)
 	_ghosts.update(dt)
 	_combo.update(dt)
 	_pulse.update(dt)
@@ -1137,6 +1223,7 @@ class _WorldDraw extends Node2D:
 
 		if game._portal_active:
 			CombatJuice.draw_rift_portal(self, game._portal_pos, now, "✦ PORTAL: CHRONO-SIEGE ✦", Color("#34d399"))
+		game._relics.render(self, ppos, now)
 		game._fx.render(self, bounds)
 
 class _OverlayDraw extends Control:

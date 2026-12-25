@@ -12,6 +12,8 @@ signal launch_gauntlet
 var _cards_scroll: ScrollContainer = null
 var _codex_overlay: CodexModal = null
 var _codex_btn: Button = null
+var _relic_overlay: RelicModal = null
+var _relic_btn: Button = null
 
 @onready var _brand: HBoxContainer = %Brand
 @onready var _lb_btn: Button = %LeaderboardButton
@@ -34,6 +36,10 @@ func _ready() -> void:
 		_codex_btn.pressed.connect(_open_codex)
 		actions.add_child(_codex_btn)
 		actions.move_child(_codex_btn, 0)
+		_relic_btn = AetherTheme.make_button(_format_relic_btn(), "primary" if not SaveStore.equipped_relics.is_empty() else "glass", "sm")
+		_relic_btn.pressed.connect(_open_relics)
+		actions.add_child(_relic_btn)
+		actions.move_child(_relic_btn, 0)
 	_lb_btn.pressed.connect(func() -> void:
 		AudioFX.play("ui_click")
 		open_leaderboard.emit()
@@ -61,6 +67,22 @@ func _ready() -> void:
 	get_viewport().size_changed.connect(_fit_to_viewport)
 	_fit_to_viewport()
 	_rebuild_cards()
+
+func _format_relic_btn() -> String:
+	return "⚡ Relics %d/2" % SaveStore.equipped_relics.size()
+
+func _open_relics() -> void:
+	if _relic_overlay != null:
+		return
+	AudioFX.play("ui_click")
+	var rm := RelicModal.new()
+	rm.closed.connect(func() -> void:
+		_relic_overlay = null
+		if _relic_btn != null:
+			_relic_btn.text = _format_relic_btn()
+	)
+	_relic_overlay = rm
+	add_child(rm)
 
 func _open_codex() -> void:
 	if _codex_overlay != null:

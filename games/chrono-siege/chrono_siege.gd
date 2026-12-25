@@ -3,6 +3,7 @@ extends Node2D
 ## Tactical Single-Bolt Tether Crossbow RPG across an inverted-T highland fortress valley.
 
 signal victory_triggered(elapsed_ms: int, subtitle: String)
+signal run_failed(stats: Dictionary)
 signal portal_entered(elapsed_ms: int)
 signal exit_requested
 
@@ -66,6 +67,13 @@ var _boulders: Array[Dictionary] = []
 var _traps: Array[Dictionary] = []
 var _pending_explosions: Array[Dictionary] = []
 var _arcs: Array[Dictionary] = []
+var _boons := BoonEngine.new()
+var _relics := RelicEngine.new()
+var _events := RunEvents.new()
+var _drafting: bool = false
+var _kills: int = 0
+var _sparks: int = 0
+var _boon_modal: BoonDraftModal
 
 var _player := {}
 var _bolt := {}
@@ -136,21 +144,27 @@ func _is_inside_plateau(x: float, y: float, margin: float) -> bool:
 	var in_north := x >= -396.0 + margin and x <= 396.0 - margin and y >= -1016.0 + margin and y <= -200.0
 	return in_main or in_north
 
-func _seed_world() -> void:
-	_fx.clear(); _ghosts.clear(); _orbs.clear(); _combo.reset(); _pulse.clear()
+func _seed_world(keep_build: bool = false) -> void:
+	_fx.clear(); _ghosts.clear(); _orbs.clear(); _pulse.clear()
+	if not keep_build:
+		_combo.reset(); _boons.reset(); _relics.reset(); _events.reset_full()
+		_kills = 0; _sparks = 0; _elapsed = 0.0
 	_boulders.clear(); _traps.clear(); _pending_explosions.clear(); _arcs.clear()
 	_upgrades = {"lightning": false, "explosive": false}
 	_yank_crit_ready = false
-	_elapsed = 0.0; _over = false; _victory_slow_mo = false
+	_over = false; _drafting = false; _victory_slow_mo = false
+	if _boon_modal != null: _boon_modal.visible = false
 	_slow_mo_timer = 0.0; _hitstop_timer = 0.0
 
+	var prev_hp := float(_player.get("hp", 100.0))
+	var prev_max := float(_player.get("max_hp", 100.0))
 	_player = {
 		"x": 0.0, "y": 260.0, "prev_x": 0.0, "prev_y": 260.0,
 		"vx": 0.0, "vy": 0.0, "r": 16.0,
-		"hp": 100.0, "max_hp": 100.0, "traps": 2,
+		"hp": minf(prev_max, prev_hp + prev_max * 0.40) if keep_build else 100.0, "max_hp": prev_max if keep_build else 100.0, "traps": 2,
 		"aim_x": 0.0, "aim_y": -1.0,
 		"dash_cd": 0.0, "dash_time": 0.0, "dash_dx": 0.0, "dash_dy": -1.0,
-		"invuln": 0.0, "hit_flash": 0.0, "attack_anim": 0.0, "kb_timer": 0.0,
+		"invuln": 0.6 if keep_build else 0.0, "hit_flash": 0.0, "attack_anim": 0.0, "kb_timer": 0.0,
 	}
 	_bolt = {
 		"state": "LOADED", "x": 0.0, "y": 240.0, "prev_x": 0.0, "prev_y": 240.0,
@@ -286,6 +300,11 @@ func _seed_world() -> void:
 		if ok:
 			_props.append({"x": px, "y": py, "kind": "rubble" if i % 4 == 0 else "fern"})
 
+	if _events.loop_level > 0:
+		var hp_m := _events.get_enemy_hp_mult()
+		for e in _enemies:
+			e["hp"] = roundf(float(e["hp"]) * hp_m)
+			e["max_hp"] = float(e["hp"])
 	_update_hud()
 
 func _make_enemy(etype: String, x: float, y: float, r: float, hp: float, facing: float, cd: float, dr: float, op_id: int) -> Dictionary:
@@ -303,9 +322,32 @@ func restart_run() -> void:
 		_modal_root.visible = false
 	_seed_world()
 	_started = true
+	if not auto_start and not gauntlet_mode and _boon_modal != null:
+		_open_boon_draft("BASTION BLESSING", "Pick your starting Boon — pair tags for a Duo Evolution!")
+
+func _open_boon_draft(header: String, sub: String) -> void:
+	_drafting = true
+	_boon_modal.open_draft(_boons.roll_choices(3), header, sub)
+
+func _on_boon_picked(bid: String) -> void:
+	var res := _boons.pick(bid)
+	_drafting = false
+	if res.is_empty(): return
+	var b: Dictionary = res["boon"]
+	if bid == "vampiric_edge":
+		_player["max_hp"] = maxf(65.0, roundf(float(_player["max_hp"]) * 0.85))
+		_player["hp"] = minf(float(_player["hp"]), float(_player["max_hp"]))
+	var evo: Dictionary = res["evolved"]
+	if not evo.is_empty():
+		_cam.add_shake(13.0); _pulse.trigger(Color(str(evo["col"])), 0.36, 0.32)
+		AudioFX.play("level_up", 1.15, 1.5); CombatJuice.trigger_haptic("victory", true)
+		_fx.spawn_ring(float(_player["x"]), float(_player["y"]), 200.0, Color(str(evo["col"])), 0.45, 5.0)
+		_fx.spawn_text(float(_player["x"]), float(_player["y"]) - 52.0, "%s DUO: %s!" % [str(evo["icon"]), str(evo["name"])], Color("#fde047"), 1.40)
+	else:
+		_fx.spawn_text(float(_player["x"]), float(_player["y"]) - 42.0, "✦ %s" % str(b["name"]).to_upper(), Color(str(b["col"])), 1.2)
 
 func is_gameplay_active() -> bool:
-	return _started and not _over and not _shell_paused
+	return _started and not _over and not _drafting and not _shell_paused
 
 func get_touch_bolt_state() -> String:
 	return str(_bolt.get("state", "LOADED"))
@@ -383,6 +425,7 @@ func _recall_bolt() -> void:
 		e["hit_cd"] = 0.0
 	if bool(_upgrades["explosive"]) and st == "PINNED":
 		_trigger_shockwave(float(_bolt["x"]), float(_bolt["y"]), 118.0, 45.0, Color("#fbbf24"))
+	_relics.on_ability(Vector2(float(_bolt["x"]), float(_bolt["y"])), _enemies, _fx)
 	_bolt["state"] = "RECALLING"
 	_fx.spawn_burst(float(_bolt["x"]), float(_bolt["y"]), Color("#fbbf24"), 12, 180.0)
 	_update_hud()
@@ -398,6 +441,13 @@ func _trigger_roll() -> void:
 	_player["kb_timer"] = 0.0
 	_ghosts.spawn("kaelen", float(_player["x"]), float(_player["y"]) - 3.0, 48.0, 5, float(_player["aim_x"]) < -0.02, "ghost_emerald", 0.22)
 	_fx.spawn_burst(float(_player["x"]), float(_player["y"]), Color("#6ee7b7"), 12, 170.0)
+	var p1 := Vector2(float(_player["x"]), float(_player["y"]))
+	_boons.trigger_dash_nova(p1, _enemies, _boulders, _fx, func(te: Dictionary, td: float) -> void:
+		_damage_enemy(te, td, Color("#c084fc"), 0.0, 0.0)
+	)
+	_relics.on_dash(p1, p1 + d * 155.0, _enemies, _fx, func(te: Dictionary, td: float) -> void:
+		_damage_enemy(te, td, Color("#ec4899"), 0.0, 0.0)
+	)
 	CombatJuice.trigger_haptic("dash")
 
 func _place_trap() -> void:
@@ -412,7 +462,10 @@ func _place_trap() -> void:
 	_update_hud()
 
 func _input(event: InputEvent) -> void:
-	if not _started or _over or _shell_paused:
+	if _drafting and event is InputEventKey and event.pressed and not event.echo:
+		if _boon_modal != null and _boon_modal.handle_key((event as InputEventKey).keycode):
+			return
+	if not _started or _over or _drafting or _shell_paused:
 		return
 	if event is InputEventMouseButton and event.pressed:
 		if SettingsStore.should_show_touch_controls():
@@ -442,7 +495,7 @@ func _process(_delta: float) -> void:
 	var wall_dt := clampf(float(now_ms - _last_wall_msec) / 1000.0, 0.0, 0.5)
 	_last_wall_msec = now_ms
 	_now_sec += wall_dt
-	if _shell_paused:
+	if _shell_paused or _drafting:
 		return
 	if _started and not _over and not _victory_slow_mo:
 		_elapsed += wall_dt
@@ -454,7 +507,7 @@ func _process(_delta: float) -> void:
 		_radar_draw.queue_redraw()
 
 func _physics_process(raw_dt: float) -> void:
-	if _shell_paused or not _started:
+	if _shell_paused or _drafting or not _started:
 		return
 	if _hitstop_timer > 0.0:
 		_hitstop_timer = maxf(0.0, _hitstop_timer - raw_dt)
@@ -472,7 +525,7 @@ func _step(dt: float) -> void:
 	_player["prev_x"] = float(_player["x"]); _player["prev_y"] = float(_player["y"])
 	_player["invuln"] = maxf(0.0, float(_player["invuln"]) - dt)
 	_player["hit_flash"] = maxf(0.0, float(_player["hit_flash"]) - dt)
-	_player["dash_cd"] = maxf(0.0, float(_player["dash_cd"]) - dt)
+	_player["dash_cd"] = maxf(0.0, float(_player["dash_cd"]) - dt * _relics.get_cd_rate_mult())
 	_player["attack_anim"] = maxf(0.0, float(_player["attack_anim"]) - dt)
 	_player["kb_timer"] = maxf(0.0, float(_player["kb_timer"]) - dt)
 
@@ -497,7 +550,7 @@ func _step(dt: float) -> void:
 		_fx.spawn_burst(float(_player["x"]), float(_player["y"]), Color("#10b981"), 1, 35.0)
 	else:
 		var mv := SettingsStore.get_move_vector("chrono-siege")
-		var spd := 285.0 * _combo.get_speed_mult()
+		var spd := 285.0 * _combo.get_speed_mult() * _boons.get_speed_mult()
 		var accel := 5.5 if float(_player["kb_timer"]) > 0.0 else 15.0
 		_player["vx"] = lerpf(float(_player["vx"]), mv.x * spd, minf(1.0, dt * accel))
 		_player["vy"] = lerpf(float(_player["vy"]), mv.y * spd, minf(1.0, dt * accel))
@@ -516,6 +569,26 @@ func _step(dt: float) -> void:
 	_update_enemies(dt)
 	_update_boulders(dt)
 	_check_outposts()
+	var p_vec := Vector2(float(_player["x"]), float(_player["y"]))
+	_relics.update(dt, p_vec, _enemies, _fx, func(te: Dictionary, td: float) -> void:
+		_damage_enemy(te, td, Color("#eab308"), 0.0, 0.0)
+	)
+	if not gauntlet_mode and not _over:
+		var dp := _events.update_dual_portals(dt, p_vec)
+		if dp == "extract":
+			_over = true; _victory_slow_mo = true; _slow_mo_timer = 1.1; _slow_mo_scale = 0.25
+			var ltxt := (" (Loop %d Cleared!)" % _events.loop_level) if _events.loop_level > 0 else ""
+			victory_triggered.emit(maxi(3000, int(roundf(_elapsed * 1000.0))), "All 3 valley outposts & Siege Golem defeated" + ltxt)
+			return
+		elif dp == "loop":
+			_events.reset_for_loop(maxi(65, _sparks + 54))
+			_sparks = 0
+			_seed_world(true)
+			_pulse.trigger(Color("#34d399"), 0.42, 0.35)
+			_fx.spawn_text(float(_player["x"]), float(_player["y"]) - 50.0, "☠ LOOP %d (%dx SPARKS) — BUILD KEPT!" % [_events.loop_level, _events.get_loop_mult()], Color("#fde047"), 1.38)
+			if not auto_start and _boon_modal != null:
+				_open_boon_draft("☠ LOOP %d ASCENSION" % _events.loop_level, "Build kept! Draft another Boon for %dx Sparks!" % _events.get_loop_mult())
+			return
 
 	if _sim_tick % 6 == 0:
 		_yank_crit_ready = _compute_yank_crit(tight)
@@ -727,10 +800,17 @@ func _alert_pack(cx: float, cy: float, rng: float) -> void:
 			e["alerted"] = true
 			_fx.spawn_text(float(e["x"]), float(e["y"]) - float(e["r"]) - 22.0, "!", Color("#fde047"), 1.1)
 
-func _damage_enemy(e: Dictionary, dmg: float, col: Color, kbx: float, kby: float, suppress_txt: bool = false) -> void:
+func _damage_enemy(e: Dictionary, dmg: float, col: Color, kbx: float, kby: float, suppress_txt: bool = false, is_sub: bool = false) -> void:
 	if not _enemies.has(e): return
-	e["hp"] = float(e["hp"]) - dmg
+	var hp_r := float(_player["hp"]) / maxf(1.0, float(_player["max_hp"]))
+	var t_r := float(e["hp"]) / maxf(1.0, float(e["max_hp"]))
+	var ev := _boons.eval_damage(dmg * _relics.get_stun_bonus_mult(e), hp_r, t_r, col == Color("#fde047") or col == Color("#fbbf24"), false)
+	var final_d := float(ev["dmg"]); var crit := bool(ev["crit"])
+	e["hp"] = float(e["hp"]) - final_d
 	e["flash"] = 0.14
+	if crit:
+		var ch := _boons.get_heal_on_kill_or_crit(hp_r)
+		if ch > 0.0: _player["hp"] = minf(float(_player["max_hp"]), float(_player["hp"]) + ch)
 	var kw := 0.42 if str(e["type"]) == "golem" else (0.78 if str(e["type"]) == "bulwark" else 1.0)
 	e["kb_x"] = float(e["kb_x"]) + kbx * kw
 	e["kb_y"] = float(e["kb_y"]) + kby * kw
@@ -738,11 +818,32 @@ func _damage_enemy(e: Dictionary, dmg: float, col: Color, kbx: float, kby: float
 		e["alerted"] = true
 		_alert_pack(float(e["x"]), float(e["y"]), 180.0)
 	if not suppress_txt:
-		_fx.spawn_text(float(e["x"]), float(e["y"]) - float(e["r"]) - 12.0, str(int(roundf(dmg))), col, 1.0)
+		_fx.spawn_text(float(e["x"]), float(e["y"]) - float(e["r"]) - 12.0, str(int(roundf(final_d))), Color("#fde047") if crit else col, 1.1 if crit else 1.0)
 		CombatJuice.trigger_haptic("hit")
+	if not is_sub:
+		var segs := _boons.trigger_chain_arc(Vector2(float(e["x"]), float(e["y"])), e, _enemies, final_d, _fx, func(ce: Dictionary, cd: float) -> void:
+			_damage_enemy(ce, cd, Color("#38bdf8"), 0.0, 0.0, false, true)
+		)
+		for sg in segs:
+			_arcs.append({"x1": float(sg["x1"]), "y1": float(sg["y1"]), "x2": float(sg["x2"]), "y2": float(sg["y2"]), "life": 0.18, "max_life": 0.18})
+		_relics.on_hit(Vector2(float(e["x"]), float(e["y"])), e, final_d, crit, _enemies, _fx, func(re: Dictionary, rd: float) -> void:
+			_damage_enemy(re, rd, Color("#38bdf8"), 0.0, 0.0, false, true)
+		)
 	if float(e["hp"]) <= 0.0:
 		var ex := float(e["x"]); var ey := float(e["y"]); var is_golem := str(e["type"]) == "golem"
-		_enemies.erase(e); _combo.register_kill()
+		var max_hp_e := float(e["max_hp"])
+		_enemies.erase(e); _kills += 1; _sparks += 45 if is_golem else 9; _combo.register_kill()
+		var cd_sh := _boons.get_cd_shave_on_kill()
+		if cd_sh > 0.0:
+			_player["dash_cd"] = float(_player["dash_cd"]) * (1.0 - cd_sh)
+		var kh := _boons.get_heal_on_kill_or_crit(hp_r)
+		if kh > 0.0: _player["hp"] = minf(float(_player["max_hp"]), float(_player["hp"]) + kh)
+		_boons.trigger_corpse_blast(Vector2(ex, ey), max_hp_e, _enemies, _fx, func(be: Dictionary, bd: float) -> void:
+			_damage_enemy(be, bd, Color("#f97316"), 0.0, 0.0, false, true)
+		)
+		_relics.on_kill(Vector2(ex, ey), max_hp_e, _combo.count, _enemies, _fx, func(re: Dictionary, rd: float) -> void:
+			_damage_enemy(re, rd, Color("#f97316"), 0.0, 0.0, false, true)
+		)
 		_hitstop_timer = 0.048 if is_golem else 0.036
 		_cam.add_shake(14.0 if is_golem else 7.0)
 		_pulse.trigger(Color("#fbbf24"), 0.34 if is_golem else 0.22, 0.22)
@@ -758,18 +859,39 @@ func _damage_enemy(e: Dictionary, dmg: float, col: Color, kbx: float, kby: float
 func _damage_player(dmg: float, kbx: float = 0.0, kby: float = 0.0, kb_dur: float = 0.0) -> void:
 	if _over or _victory_slow_mo or float(_player["invuln"]) > 0.0 or float(_player["dash_time"]) > 0.0:
 		return
-	_player["hp"] = maxf(0.0, float(_player["hp"]) - dmg)
+	var taken := roundf(dmg * _boons.get_damage_taken_mult())
+	_player["hp"] = maxf(0.0, float(_player["hp"]) - taken)
 	_player["invuln"] = 0.6; _player["hit_flash"] = 0.14
 	if kb_dur > 0.0:
 		_player["vx"] = kbx; _player["vy"] = kby; _player["kb_timer"] = maxf(float(_player["kb_timer"]), kb_dur)
 	_cam.add_shake(11.0); _pulse.trigger(Color("#fb7185"), 0.34, 0.24)
 	_fx.spawn_burst(float(_player["x"]), float(_player["y"]), Color("#ef4444"), 14, 180.0)
-	_fx.spawn_text(float(_player["x"]), float(_player["y"]) - 24.0, "-%d" % int(roundf(dmg)), Color("#fb7185"), 1.1)
+	_fx.spawn_text(float(_player["x"]), float(_player["y"]) - 24.0, "-%d" % int(roundf(taken)), Color("#fb7185"), 1.1)
 	CombatJuice.trigger_haptic("damage")
 	if float(_player["hp"]) <= 0.0:
+		if _relics.try_chrono_rewind(_player, _fx, _pulse, _cam):
+			return
 		_over = true
-		SaveStore.record_result("chrono-siege", false)
-		_make_modal("FALLEN IN THE VALLEY", Color("#fb7185"), "Tip: Shoot past Iron Bulwark shields, roll behind them, and yank your Tether-Bolt for 1.5x backstab crits.", "PLAY NEW SIEGE", false)
+		run_failed.emit(get_run_stats())
+
+func get_run_stats() -> Dictionary:
+	var freed := 0
+	for op in _outposts:
+		if bool(op["liberated"]): freed += 1
+	var nm := ""
+	if freed < 3:
+		nm = "%d more Outpost(s) to liberate the Bastion!" % (3 - freed)
+	var base_sp := maxi(20, _sparks + freed * 18 + _combo.best_combo * 3)
+	var sp_out := _events.compute_extract_sparks(base_sp) if float(_player.get("hp", 0.0)) > 0.0 else int(_events.compute_death_sparks(base_sp)["sparks"])
+	if float(_player.get("hp", 0.0)) <= 0.0 and _events.loop_level > 0:
+		nm = str(_events.compute_death_sparks(base_sp)["note"])
+	return {
+		"progress": ("Loop %d • %d/3" % [_events.loop_level, freed]) if _events.loop_level > 0 else "%d/3 Outposts" % freed,
+		"kills": _kills, "elapsed_sec": _elapsed, "best_combo": _combo.best_combo,
+		"overdrives": _combo.overdrive_count, "loop_level": _events.loop_level,
+		"sparks": sp_out,
+		"build": _relics.append_to_build_summary(_boons.get_build_summary()), "near_miss": nm,
+	}
 
 func _update_enemies(dt: float) -> void:
 	var px := float(_player["x"]); var py := float(_player["y"])
@@ -932,6 +1054,8 @@ func _check_outposts() -> void:
 				_fx.spawn_text(float(op["x"]), float(op["y"]) - 30.0, "EAST MILL FREED! +DETONATOR YANK", Color("#fbbf24"), 1.15)
 			else:
 				_fx.spawn_text(float(op["x"]), float(op["y"]) - 30.0, "NORTH KEEP FREED!", Color("#34d399"), 1.2)
+			if freed < 3 and not auto_start and not gauntlet_mode and _boon_modal != null:
+				_open_boon_draft("OUTPOST %d/3 LIBERATED" % freed, "Draft a Synergy Boon before the next Outpost!")
 	if _portal_active and not _portal_entered_flag:
 		if Vector2(float(_player["x"]) - _portal_pos.x, float(_player["y"]) - _portal_pos.y).length() <= 48.0:
 			_portal_entered_flag = true
@@ -939,7 +1063,7 @@ func _check_outposts() -> void:
 			_pulse.trigger(Color("#f43f5e"), 0.45, 0.35)
 			portal_entered.emit(maxi(3000, int(roundf(_elapsed * 1000.0))))
 			return
-	if freed >= 3 and not _portal_active:
+	if freed >= 3 and not _portal_active and not _events.dual_active:
 		_boulders.clear(); _pending_explosions.clear()
 		_cam.add_shake(16.0)
 		var px := float(_player["x"]); var py := float(_player["y"])
@@ -953,16 +1077,18 @@ func _check_outposts() -> void:
 			_portal_pos = _last_golem_pos if _last_golem_pos != Vector2.ZERO else Vector2(px, py - 56.0)
 			_fx.spawn_text(_portal_pos.x, _portal_pos.y - 54.0, "BASTION LIBERATED — ENTER SKY-FORGE RIFT!", Color("#fde68a"), 1.25)
 			return
-		_over = true; _victory_slow_mo = true
-		_slow_mo_timer = 2.4; _slow_mo_scale = 0.2
-		_fx.spawn_text(px, py - 42.0, "BASTION LIBERATED!", Color("#fde68a"), 1.35)
-		victory_triggered.emit(maxi(3000, int(roundf(_elapsed * 1000.0))), "All 3 valley outposts & Siege Golem defeated")
+		var anchor := _last_golem_pos if _last_golem_pos != Vector2.ZERO else Vector2(px, py - 40.0)
+		_events.open_dual_portals(anchor, 360.0, 960.0, _walls)
+		_fx.spawn_text(anchor.x, anchor.y - 56.0, "BASTION LIBERATED — EXTRACT OR LOOP +%d!" % (_events.loop_level + 1), Color("#fde68a"), 1.32)
 
 func _build_hud() -> void:
 	_hp_bar = %HpBar
 	_dash_bar = %DashBar
 	_bolt_pill_panel = %BoltPillPanel
 	_bolt_pill_lbl = %BoltPillLabel
+	_boon_modal = BoonDraftModal.new()
+	_boon_modal.boon_picked.connect(_on_boon_picked)
+	_hud_layer.add_child(_boon_modal)
 	_op_tags = [
 		{"panel": %OpTag0, "label": %OpTagLbl0},
 		{"panel": %OpTag1, "label": %OpTagLbl1},
@@ -1224,6 +1350,8 @@ class _WorldDraw extends Node2D:
 
 		if game._portal_active:
 			CombatJuice.draw_rift_portal(self, game._portal_pos, now, "✦ PORTAL: SKY-FORGE ✦", Color("#f43f5e"))
+		game._events.render(self, now)
+		game._relics.render(self, Vector2(lerpf(float(game._player["prev_x"]), float(game._player["x"]), alpha), lerpf(float(game._player["prev_y"]), float(game._player["y"]), alpha)), now)
 		game._fx.render(self, bounds)
 
 class _OverlayDraw extends Control:

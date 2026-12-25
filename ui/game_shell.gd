@@ -334,6 +334,7 @@ func _on_realm_victory(elapsed_ms: int, subtitle: String) -> void:
 		if _realm_node.has_method("get_run_stats"):
 			var vstats: Dictionary = _realm_node.call("get_run_stats")
 			vo.sparks_earned = maxi(60, int(vstats.get("sparks", 95)))
+			vo.loop_level = int(vstats.get("loop_level", 0))
 			var vbv: Variant = vstats.get("build", [])
 			vo.build_items = vbv if typeof(vbv) == TYPE_ARRAY else []
 		else:
@@ -493,6 +494,8 @@ func _input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
 		var kc := (event as InputEventKey).keycode
 		if kc == KEY_R and _active_overlay != null and _active_overlay.has_signal("play_again"):
+			if _active_overlay.get("_relic_modal") != null:
+				return
 			get_viewport().set_input_as_handled()
 			_active_overlay.emit_signal("play_again")
 			return
