@@ -151,6 +151,8 @@ class MagneticOrbPool:
 			slots.append({"active": false})
 
 	func spawn(x: float, y: float, kind: String, value: int) -> void:
+		if kind == "hp" and EndgameDirector.block_heal_orbs():
+			return
 		var idx := -1
 		for i in range(CAP):
 			var c := (cursor + i) % CAP

@@ -300,9 +300,10 @@ func _seed_world(keep_build: bool = false) -> void:
 		if ok:
 			_props.append({"x": px, "y": py, "kind": "rubble" if i % 4 == 0 else "fern"})
 
-	if _events.loop_level > 0:
-		var hp_m := _events.get_enemy_hp_mult()
-		for e in _enemies:
+	for e in _enemies:
+		var is_b: bool = str(e["type"]) == "golem"
+		var hp_m := _events.get_enemy_hp_mult(is_b)
+		if hp_m != 1.0:
 			e["hp"] = roundf(float(e["hp"]) * hp_m)
 			e["max_hp"] = float(e["hp"])
 	_update_hud()
@@ -928,11 +929,12 @@ func _update_enemies(dt: float) -> void:
 		var target_a := atan2(dy, dx)
 		if etype == "golem":
 			e["facing"] = AetherPhysics.rotate_towards(float(e["facing"]), target_a, 3.8 * dt)
+			var espd_m := _events.get_enemy_spd_mult()
 			if dist > 145.0:
-				var np := _resolve_env(Vector2(float(e["x"]) + cos(float(e["facing"])) * 78.0 * dt, float(e["y"]) + sin(float(e["facing"])) * 78.0 * dt), float(e["r"]))
+				var np := _resolve_env(Vector2(float(e["x"]) + cos(float(e["facing"])) * 78.0 * espd_m * dt, float(e["y"]) + sin(float(e["facing"])) * 78.0 * espd_m * dt), float(e["r"]))
 				e["x"] = np.x; e["y"] = np.y
 			if float(e["attack_cd"]) <= 0.0 and dist <= dr * 1.25:
-				e["attack_cd"] = 1.45
+				e["attack_cd"] = 1.45 / (espd_m * (1.20 if EndgameDirector.get_enemy_hp_mult(true) > 1.0 else 1.0))
 				var heavy := bool(e["volley_heavy"])
 				e["volley_heavy"] = not heavy
 				var k_max := 2 if heavy else 1
@@ -953,7 +955,7 @@ func _update_enemies(dt: float) -> void:
 				"CHASE":
 					e["facing"] = AetherPhysics.rotate_towards(float(e["facing"]), target_a, (1.65 if is_b else 5.2) * dt)
 					if dist > (44.0 if is_b else 34.0):
-						var spd := 96.0 if is_b else 172.0
+						var spd := (96.0 if is_b else 172.0) * _events.get_enemy_spd_mult()
 						var np := _resolve_env(Vector2(float(e["x"]) + cos(float(e["facing"])) * spd * dt, float(e["y"]) + sin(float(e["facing"])) * spd * dt), float(e["r"]))
 						e["x"] = np.x; e["y"] = np.y
 					var can_start := dist <= (80.0 if is_b else 92.0) and float(e["attack_cd"]) <= 0.0 and ((not is_b) or AetherPhysics.angle_diff(float(e["facing"]), target_a) < 1.05) and AetherPhysics.has_line_of_sight(float(e["x"]), float(e["y"]), px, py, _walls)

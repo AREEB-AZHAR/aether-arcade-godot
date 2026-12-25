@@ -120,7 +120,8 @@ static func draw_cover_pillar(ci: CanvasItem, pos: Vector2, r: float, body_col: 
 	ci.draw_arc(pos, r, 0.0, TAU, 24, rim_col.darkened(0.35), 2.0)
 
 static func roll_elite(e: Dictionary, chance: float) -> String:
-	if randf() >= chance:
+	var eff_chance := clampf(chance + EndgameDirector.get_elite_bonus(), 0.0, 0.95)
+	if randf() >= eff_chance:
 		e["elite"] = ""
 		return ""
 	var kinds: Array[String] = ["volatile", "swift", "shielded"]

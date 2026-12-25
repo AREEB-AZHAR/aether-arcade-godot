@@ -257,11 +257,13 @@ func _build_loop_world() -> void:
 
 func _make_enemy(etype: String, x: float, y: float, vx: float, min_x: float, max_x: float, hp: float) -> Dictionary:
 	var heavy := etype == "automaton"
+	var spd_m := EndgameDirector.get_enemy_spd_mult()
+	var sc_hp := roundf(hp * EndgameDirector.get_enemy_hp_mult(heavy))
 	return {
-		"type": etype, "x": x, "y": y, "vx": vx, "kb_x": 0.0,
-		"patrol_speed": absf(vx), "chase_speed": 136.0 if heavy else 190.0,
+		"type": etype, "x": x, "y": y, "vx": vx * spd_m, "kb_x": 0.0,
+		"patrol_speed": absf(vx) * spd_m, "chase_speed": (136.0 if heavy else 190.0) * spd_m,
 		"facing": 1.0 if vx >= 0.0 else -1.0, "min_x": min_x, "max_x": max_x,
-		"hp": hp, "max_hp": hp, "hit_flash": 0.0,
+		"hp": sc_hp, "max_hp": sc_hp, "hit_flash": 0.0,
 		"detect_range": 340.0 if heavy else 300.0, "attack_range": 195.0 if heavy else 84.0,
 		"ai_state": "PATROL", "state_timer": 0.0, "alerted": false,
 		"lose_sight_timer": 0.0, "dealt_hit": false, "cached_sees": false,

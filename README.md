@@ -1,6 +1,6 @@
-# Aether Arcade — Godot 4.8 Edition (`v1.6.3`)
+# Aether Arcade — Godot 4.8 Edition (`v1.6.4`)
 
-A **1:1 visual, mechanical, and UI recreation** of **Aether Arcade** built in **Godot 4.8 (`GL Compatibility`)**, expanded to **eight** distinct playable pixel-art fantasy realms — the **6-Realm Shattered Realms Gauntlet** (`runeslinger`, `aether-clock`, `chrono-siege`, `sky-forge`, `abyssal-vault`, `cinder-rail`) **plus two standalone wave-survival arenas** (**Rift-Blade: Neon Ronin** and **Astral Survivor: Solar Vanguard**) scored by **Highest Wave** on dedicated Firebase leaderboards — now featuring **26 real studio `.wav` audio files** (21 layered SFX + 5 seamless looping soundtracks on a 4-bus mixer), ***The Shattered Meridian* story & dynamic objective system with Story Codex**, **overhauled interactive arenas & smart Enemy AI**, **fixed Android haptics**, **0 errors / 0 warnings** across all 16 scenes, custom launcher icons, and signed APK export support.
+A **1:1 visual, mechanical, and UI recreation** of **Aether Arcade** built in **Godot 4.8 (`GL Compatibility`)**, expanded to **eight** distinct playable pixel-art fantasy realms — the **6-Realm Shattered Realms Gauntlet** (`runeslinger`, `aether-clock`, `chrono-siege`, `sky-forge`, `abyssal-vault`, `cinder-rail`), **two standalone wave-survival arenas** (**Rift-Blade: Neon Ronin** and **Astral Survivor: Solar Vanguard**), and the **☄ Seeded UTC Daily Rift** — powered by **12 Synergy Boons & 6 Duo Evolutions**, **8 Cross-Realm Signature Relics**, **Dual Boss Portals (`EXTRACT` vs. `LOOP +1`)**, **Stackable Heat Dial (`3.1×` Sparks)**, **24 Mastery Stars**, **26 real studio `.wav` audio files**, **7 GPU-batched pixel-art tile atlases**, **23 animated sprite sheets**, **0 errors / 0 warnings** across all 16 scenes, custom launcher icons, and signed APK export support.
 
 ---
 
@@ -25,8 +25,8 @@ A **1:1 visual, mechanical, and UI recreation** of **Aether Arcade** built in **
 ### Hub & Shell (All Editable `.tscn` Scenes)
 - **Animated Startup Loading Screen (`ui/splash_screen.gd`)**: Boots cleanly on a `#070914` frame (`application/boot_splash/show_image = false` — no static icon flash) directly into an animated cosmic observatory loading screen with rotating clockwork gears, concentric arcane rings, rising starlight embers, Cinzel title fade-in, shimmering loading bar with percentage readout, and tap/click/key skip.
 - **Home Screen (`ui/home_screen.tscn`)**: Minimalist cosmic clockwork hub with animated rotating brass gears (`HubBackground` sleeps completely when hidden during gameplay), brand emblem, live Game ID pill, Play / Leaderboard / Settings actions, and first-launch **Choose Your Game ID** modal.
-- **Realm Selection (`ui/menu_screen.tscn`)**: Mobile-responsive horizontal carousel (`ScrollContainer` constrained to viewport width with `MOUSE_FILTER_PASS` touch dragging) featuring the **✦ Shattered Realms Gauntlet** as a dedicated gold-bordered card at the front of the deck alongside all 8 realms, live animated `CardArtwork` previews, persistent play/win/wave badges, and clean header chrome (overflowing genre filter chips removed for mobile legibility).
-- **Realm Leaderboards (`ui/leaderboard_screen.tscn` + `autoloads/leaderboard_service.gd`)**: Live Cloud Firestore REST sync (`leaderboards/{gameId}/entries/{uid}`) with persistent anonymous Firebase Auth (`user://auth.json`) and automatic ID token refresh across **9 scrollable tabs** (all 8 realms + `★ Gauntlet (All 6)`), supporting both **speedrun time rankings** (ascending `BEST TIME`) and **wave-survival rankings** (descending `BEST WAVE` with time tie-breaker for `rift-blade` and `astral-survivor`), plus offline fallback standings cached in `user://leaderboard_cache.json` (8 seeded rivals per board). Reads credentials from gitignored `res://firebase_config.cfg` (bundled into local Android APK exports via `include_filter`).
+- **Realm Selection (`ui/menu_screen.tscn`)**: Mobile-responsive horizontal carousel (`ScrollContainer` constrained to viewport width with `MOUSE_FILTER_PASS` touch dragging) featuring both the **✦ Shattered Realms Gauntlet** and **☄ Daily Rift Challenge** (live preview of today's UTC realm + 2 wild mutators + `2× ✦ SPARKS`) as featured cards at the front of the deck alongside all 8 realms, per-realm **Mastery Stars (`★★★`) + Best Heat (`🔥H<N>`)** badges, top-bar **`⚡ Vault`** & **`★ Stars X/24`** buttons, live animated `CardArtwork` previews, and persistent play/win/wave badges.
+- **Realm Leaderboards (`ui/leaderboard_screen.tscn` + `autoloads/leaderboard_service.gd`)**: Live Cloud Firestore REST sync (`leaderboards/{gameId}/entries/{uid}`, with daily UTC partitions `leaderboards/daily-rift-YYYY-MM-DD/entries/{uid}` for the Daily Rift) with persistent anonymous Firebase Auth (`user://auth.json`) and automatic ID token refresh across **10 scrollable tabs** (all 8 realms + `★ Gauntlet (All 6)` + `☄ Daily Rift`), supporting both **speedrun time rankings** (ascending `BEST TIME`) and **wave-survival rankings** (descending `BEST WAVE` with time tie-breaker), plus offline fallback standings cached in `user://leaderboard_cache.json` (8 seeded rivals per board). Reads credentials from gitignored `res://firebase_config.cfg` (bundled into local Android APK exports via `include_filter`).
 - **Settings & Controls (`ui/settings_modal.tscn` + `ui/touch_layout_editor.gd`)**: Game ID editor, granular **Graphics & Motion** controls (**Graphics Quality** preset, **Background Parallax Motion** `Full`/`Reduced`/`Static`, **Particle & Combat Effects** `Full`/`Reduced`/`Minimal`, **Ambient & UI Animations** `Full`/`Reduced`/`Off`, **Target Frame Rate** `Auto`/`30 FPS`/`60 FPS`, and **Screen Shake & Hit Flash** toggle), **UI Scale** (`Auto` 1.30× on mobile / `100%` / `120%` / `135%`), **On-Screen Touch Controls** (`Auto` / `Always On` / `Off`), **Touch Controls Opacity** (`50%` / `75%` / `86%` / `100%`), mobile Joystick/D-Pad preference, gameplay toggles, interactive **Customize Touch Layout** drag-and-resize editor for **all 8 realms** (`70%`–`140%` scale + Reset), and desktop-only rebindable Keyboard Keybinds (automatically hidden on Android/iOS).
 - **In-Game Shell (`ui/game_shell.tscn`)**: Minimalist single top-right `⏸ Pause` button shown **only** during active gameplay (hidden on Intro, Pause, Settings, Victory, and Game Over modals; Settings and Back to Menu live cleanly inside the Pause menu), live bottom-right FPS & frame-time badge, Pause modal (`Esc`), and Two-Phase Victory flow supporting both time clears and wave records.
 - **Touch Controls Overlay (`ui/touch_controls.gd`)**: Multi-touch gameplay-only virtual controls that read live custom positions & scales from `SettingsStore`, redraw only on input/state changes (zero idle CPU overhead), and ignore synthesized touch-to-mouse clicks inside realms so moving the joystick never triggers weapon fire. Switches live between floating **Joystick** and **4-Way D-Pad**, with Brawl-style 1-tap auto-aim + hold/drag manual aim override and per-realm action clusters (`CAST`/`DASH`, `SHOOT`/`JUMP`/`DASH`/`SLASH`/`R`, `FIRE`/`YANK!`/`RECALL`/`ROLL`/`TRAP`, `FIRE`/`BOOST`/`NOVA`, `HARPOON`/`JET`/`SONAR`, `FIRE`/`RAM`/`QUAKE`, `SLASH`/`PARRY`/`STEP` for Rift-Blade, and `DASH` for Astral Survivor).
@@ -34,8 +34,17 @@ A **1:1 visual, mechanical, and UI recreation** of **Aether Arcade** built in **
   - Offline Python DSP generator (`tools/build_studio_audio.py`, `numpy` + `scipy`) producing **21 multi-layered SFX** (`assets/audio/sfx/*.wav`: autocannon, harpoon, slag scatter, katana slash, dash, hit thud, crit shatter, parry clang, graze spark, barrel boom, player hurt, XP chime, level-up arpeggio, overdrive stab, shrine swell, boss foghorn, portal open, victory fanfare, UI click/hover, story radio chirp) and **5 seamless Forward-looping soundtracks** (`assets/audio/music/*.wav`: `bgm_hub`, `bgm_arcane`, `bgm_clockwork`, `bgm_abyss`, `bgm_neon_ronin`).
   - Imported with Godot 4.8 **QOA (`compress/mode=2`)** for tiny APK footprint and ultra-low Android CPU decode overhead.
   - Managed by **`autoloads/audio_fx.gd`** across a clean 4-bus hierarchy (`Master` → `Music`, `SFX`, `UI`) with 12-voice pooling, combo-escalating hit pitch, pentatonic XP chime chains, realm crossfades, automatic music ducking on boss warnings / story transmissions / victory fanfares, and independent **Music** & **SFX** toggles in Settings.
-- **Synergy Boons, Cross-Realm Relics, Dual Boss Portals & Push-Your-Luck Loop (`engine/boon_engine.gd`, `engine/relic_engine.gd`, `engine/run_events.gd`, `ui/boon_draft_modal.gd`, `ui/relic_modal.gd`)**:
-  - **8 Cross-Realm Signature Relics (*"Beat One Realm, Break Another!"*)**: Clearing any boss realm (or reaching **Wave 4** in `rift-blade` / `astral-survivor`, or early-unlocking with **Aether Sparks**) permanently unlocks its Signature Relic in the **⚡ Cross-Realm Relic Vault** (`ui/relic_modal.gd`, 1-tap from Realm Selection, Victory, and Run Summary — equip any **2** across **ALL 8 realms**!):
+- **Endgame Mastery Loop: 3-Tab Vault, Heat Dial, Seeded Daily Rift, 24 Mastery Stars & Boon Expansions (`engine/endgame_director.gd`, `engine/boon_engine.gd`, `engine/relic_engine.gd`, `engine/run_events.gd`, `ui/boon_draft_modal.gd`, `ui/relic_modal.gd`)**:
+  - **Unified 3-Tab Endgame Vault (`⚡ AETHER ENDGAME VAULT` — `ui/relic_modal.gd`)**: Accessible in 1 tap from Realm Selection, Victory, and Run Summary with live tabs for **⚡ Relics**, **✦ Boon Pool**, and **🔥 Heat Dial**.
+  - **Stackable Heat Dial (`0..6` Heat → up to `3.10×` Aether Sparks)**: Toggle any combination of 4 global challenge modifiers across all 8 realms:
+	- **🔥 Turbo Foes (`+1` Heat)**: Enemies move & attack `+22%` faster (`+35%` Sparks).
+	- **⚡ Double Elites (`+1` Heat)**: `+35%` Elite spawn chance across every encounter (`+35%` Sparks).
+	- **🩸 Blood Drought (`+2` Heat)**: Slain foes drop zero HP heal orbs (`+70%` Sparks).
+	- **☠ Enraged Boss (`+2` Heat)**: Bosses & sub-bosses gain `+45%` HP & `+24%` faster volleys (`+70%` Sparks).
+  - **☄ Seeded UTC Daily Rift (`daily-rift`)**: Every UTC day deterministically rolls 1 featured Realm + 2 wild Mutators (*Hyper-Crit*, *Glass Hyperdrive*, *Elite Swarm*, *Mach Pace*, *Blood Moon*, *Titan Overlord*) with **`2×–2.5×` Sparks**, shared RNG seed on retries, automatic direct finish on boss death, and a dedicated daily-partitioned **`☄ Daily Rift`** leaderboard tab.
+  - **24 Mastery Stars (`0..3` per Realm — `SaveStore.record_mastery`)**: Earn `★` Clear (or Wave 4+), `★★` S-Rank, and `★★★` Skill (Heat `≥ 2`, Loop `≥ 1`, or Wave `8+`) per realm, tracked on Realm Selection cards, Mastery & Records (`CodexModal`), VictoryOverlay, and WaveEndOverlay alongside each realm's **Best Heat (`🔥H<N>`)**.
+  - **12 Synergy Boons & 6 Duo Evolutions (*Dead Cells*–style Pool Expansions)**: Starts with 8 base Boons (`STORM` / `EMBER` / `PHANTOM` / `BLOOD` → **⚡ Storm Engine**, **🔥 Chain Reaction**, **💫 Phantom Blitz**, **🩸 Crimson Fury**) plus **4 permanently unlockable Tier-2 Expansion Boons** purchasable with Aether Sparks inside the Vault (**❄ Frostbite**, **🧊 Glacial Shards**, **⚙ Overclock Core**, **🌀 Singularity Pull**) that unlock **2 explosive Tier-2 Duo Evolutions**: **❄ ABSOLUTE ZERO** (*Cryo Shatter*) and **🌀 SINGULARITY ENGINE** (*Gravity Collapse*).
+  - **8 Cross-Realm Signature Relics (*"Beat One Realm, Break Another!"*)**: Clearing any boss realm (or reaching **Wave 4** in `rift-blade` / `astral-survivor`, or early-unlocking with **Aether Sparks**) permanently unlocks its Signature Relic in the Vault — equip any **2** across **ALL 8 realms**:
     - **⚡ Arcane Conduit** (*Runeslinger*): Crits arc chain lightning to 2 nearby foes.
     - **⏳ Chrono Rewind** (*Aether-Clock*): Once per run, a lethal hit rewinds you `2s` with `45% HP` + `1.45s` invuln burst.
     - **🪝 Tether Snare** (*Chrono-Siege*): Abilities & finishers yank nearby enemies together before impact.
@@ -44,11 +53,10 @@ A **1:1 visual, mechanical, and UI recreation** of **Aether Arcade** built in **
     - **🔥 Slag Detonator** (*Cinder-Rail*): Kills at `4×+` combo explode in chain-detonating molten shrapnel.
     - **⚔ Ronin Afterimage** (*Rift-Blade*): Every dash slices enemies along your dash path with a neon katana arc.
     - **☀ Solar Orbit** (*Astral Survivor*): 2 permanent spinning solar blades orbit your hero.
-  - **Dual Boss Portals (`EXTRACT` vs. `LOOP +1` — `runeslinger`, `chrono-siege`, `sky-forge`, `abyssal-vault`, `cinder-rail`)**: Defeating a non-gauntlet boss opens side-by-side **✦ GOLD EXTRACT** (lock official time, bank `100%` Sparks, claim the realm's Signature Relic) and **☠ CRIMSON LOOP +1** (**keep your entire Boon + Duo Evolution build** into an overcharged Loop for `2× → 3× → 5×` Sparks; dying mid-Loop keeps `100%` base Sparks + `50%` of the unbanked Loop jackpot).
+  - **Dual Boss Portals (`EXTRACT` vs. `LOOP +1` — `runeslinger`, `chrono-siege`, `sky-forge`, `abyssal-vault`, `cinder-rail`)**: Defeating a non-gauntlet, non-daily boss opens side-by-side **✦ GOLD EXTRACT** (lock official time, bank `100%` Sparks, claim the realm's Signature Relic) and **☠ CRIMSON LOOP +1** (**keep your entire Boon + Duo Evolution build** into an overcharged Loop for `2× → 3× → 5×` Sparks; dying mid-Loop keeps `100%` base Sparks + `50%` of the unbanked Loop jackpot).
   - **Mid-Run Cursed Altars (`engine/run_events.gd`)**: Optional glowing crimson altars appear mid-run across action & wave realms — touch to survive a **15-second Elite Ambush** for **`+85 ✦ SPARKS`** + a **Bonus Synergy Boon Draft**.
-  - **8 Rule-Bending Boons & 4 Duo Evolutions across ALL 8 Realms**: Second-0 Opening Draft & milestone/level-up drafts across `STORM` / `EMBER` / `PHANTOM` / `BLOOD` (*Chain Arc*, *Echo Volley*, *Volatile Corpses*, *Executioner*, *Dash Nova*, *Shadow Momentum*, *Vampiric Edge*, *Glass Cannon*) evolving automatically into **⚡ Storm Engine**, **🔥 Chain Reaction**, **💫 Phantom Blitz**, and **🩸 Crimson Fury**.
   - **True `10×` Overdrive, Last-Stand Adrenaline & 3 Elite Affixes**: Golden Overdrive aura (`+30%` fire rate, `+22%` DMG, piercing, full-map vacuum, `+6%` music energy lift), Last-Stand clutch pulse below `22% HP`, and *Volatile* / *Swift* / *Shielded* Elites.
-  - **Unified Run Summary, Death Payouts & 0.25s Instant Retry**: Dying in any realm banks **Aether Sparks** into `SaveStore.sparks`, shows your **Forged Build Strip** (Boons + Evolutions + equipped Relics), a **Near-Miss / Next Relic Unlock** hook, a **1-tap `⚡ Relics`** swap button, and **`↻ RUN IT BACK (R)`**.
+  - **Unified Run Summary, Death Payouts & 0.25s Instant Retry**: Dying in any realm banks **Aether Sparks** into `SaveStore.sparks`, shows your **Forged Build Strip** (Boons + Evolutions + equipped Relics), a **Near-Miss / Next Relic Unlock** hook, a **1-tap `⚡ Vault`** swap button, and **`↻ RUN IT BACK (R)`**.
 - **Minimalist Anthology Presentation (`autoloads/story_director.gd` + `ui/story_hud.gd` + `ui/codex_modal.gd`)**:
   - Clean *UFO 50* / *Sekiro* / *Dead Cells* style framing with **zero** mid-fight radio popups, **zero** shard/crystal lore dumps, and **zero** header clutter.
   - Each realm opens with a grounded 1-line premise on `LoadingScreen` and a brief **1.8s live-world Title Card** (hairline rule + title + 3-word goal like `HOLD THE BRIDGE` or `BREAK 3 CRUCIBLES`).
@@ -191,14 +199,14 @@ Never commit `firebase_config.cfg` to Git.
 ### Build from Godot Editor
 1. Open **Project → Export…**
 2. Select the **Android** preset (already configured in `export_presets.cfg`).
-3. Click **Export Project…** → save to `builds/aether-arcade-v1.6.3.apk`.
+3. Click **Export Project…** → save to `builds/aether-arcade-v1.6.4.apk`.
 
 ### Build from Command Line (Windows PowerShell)
 ```powershell
 $env:JAVA_HOME = "C:\Program Files\Java\jdk-21.0.11"
 $env:ANDROID_HOME = "$env:LOCALAPPDATA\Android\Sdk"
 $godot = "D:\SteamLibrary\steamapps\common\Godot Engine\godot.windows.opt.tools.64.exe"
-& $godot --headless --path "." --export-debug "Android" "builds/aether-arcade-v1.6.3.apk"
+& $godot --headless --path "." --export-debug "Android" "builds/aether-arcade-v1.6.4.apk"
 ```
 
 ---
@@ -214,11 +222,11 @@ new-game-project/
 ├── tools/
 │   └── build_studio_audio.py        # Offline numpy/scipy DSP generator for 26 WAV files
 ├── autoloads/
-│   ├── game_registry.gd             # Realm metadata & HEROIC_PRESETS ID generator
+│   ├── game_registry.gd             # Realm metadata, Gauntlet, Daily Rift & HEROIC_PRESETS
 │   ├── settings_store.gd            # user://settings.json, keybinds, audio & quality tiers
-│   ├── save_store.gd                # user://save.json plays/wins/bests & unlocked_codex
+│   ├── save_store.gd                # user://save.json records, sparks, relics, heat, boons & 24 mastery stars
 │   ├── sprite_atlas.gd              # Fonts, atlases, 6-frame sheet playback & zero-alloc live VFX helpers
-│   ├── leaderboard_service.gd       # Local cache + optional Firestore REST sync
+│   ├── leaderboard_service.gd       # Local cache + optional Firestore REST sync (incl. daily-rift-YYYY-MM-DD)
 │   ├── audio_fx.gd                  # Real WAV SFX pool, looping music crossfade & auto-ducking
 │   └── story_director.gd            # Minimalist anthology premises, entry goals & boss epithets
 ├── theme/
@@ -227,7 +235,10 @@ new-game-project/
 │   ├── aether_camera.gd             # Follow camera, shake, screen/world projection
 │   ├── aether_physics.gd            # Segment/rect LOS, circle-wall & platformer solver
 │   ├── enemy_ai.gd                  # Boids steering, lead-aim, 3 Elite affixes & telegraphs
-│   ├── boon_engine.gd               # 8 Synergy Boons, 4 Duo Evolutions & chain/blast triggers
+│   ├── boon_engine.gd               # 12 Synergy Boons (4 unlockable), 6 Duo Evolutions & mutator hooks
+│   ├── relic_engine.gd              # 8 Cross-Realm Signature Relics & 2-slot loadout triggers
+│   ├── run_events.gd                # Dual Boss Portals (EXTRACT vs LOOP +1) & Cursed Altars
+│   ├── endgame_director.gd          # Stackable Heat Dial (0..6 -> 3.1x Sparks) & UTC Seeded Daily Rift
 │   ├── combat_utils.gd              # Target acquisition, aim assist, lock reticles
 │   ├── combat_juice.gd              # Ghost trails, 10x Overdrive, Last-Stand, Style Ranks & haptics
 │   ├── particle_system.gd           # Burst sparks, shockwave rings, floating text
@@ -239,11 +250,12 @@ new-game-project/
 │   ├── leaderboard_screen.{tscn,gd}
 │   ├── loading_screen.{tscn,gd}
 │   ├── settings_modal.{tscn,gd}
-│   ├── victory_overlay.{tscn,gd}    # Fast 0.95s victory + Sparks + Build summary + instant retry
-│   ├── wave_end_overlay.gd          # Universal Run Summary (wave runs + defeat payouts + Build Strip)
+│   ├── victory_overlay.{tscn,gd}    # Fast 0.95s victory + Sparks + Mastery Stars + Build summary
+│   ├── wave_end_overlay.gd          # Universal Run Summary (wave runs + defeat payouts + Stars + Build Strip)
 │   ├── boon_draft_modal.gd          # Shared 1-tap / [1][2][3] Synergy Boon & Duo Evolution picker
+│   ├── relic_modal.gd               # Unified 3-Tab Endgame Vault (Relics / Boon Pool / Heat Dial)
 │   ├── story_hud.gd                 # 1.8s Entry Title Card, Boss Intro Strip & slim milestone chip
-│   ├── codex_modal.gd               # Clean Cartridge Records modal (bests, clears & premises)
+│   ├── codex_modal.gd               # Mastery & Records modal (24 Mastery Stars, Best Heat & personal bests)
 │   ├── game_shell.{tscn,gd}
 │   ├── splash_screen.gd             # Animated widescreen startup splash
 │   ├── touch_controls.gd            # Multi-touch Joystick/D-Pad + action buttons
@@ -260,8 +272,8 @@ new-game-project/
 │   └── astral-survivor/astral_survivor.{tscn,gd}
 ├── assets/
 │   ├── audio/                       # 26 real QOA-compressed WAV files (21 sfx/ + 5 music/ loops)
-│   ├── art/                         # Tile atlases, seamless parallax skies, loading art, icons
-│   ├── sprites/                     # 18 fallback 6×1 sheets, state_manifest.json & vfx/ (6 HD animated sheets)
+│   ├── art/                         # 7 pixel-art tile atlases, parallax skies, loading art, icons
+│   ├── sprites/                     # 23 unified 6×1 sheets, state_manifest.json & vfx/ (6 HD animated sheets)
 │   └── fonts/                       # Cinzel (700, 900) & Inter (400, 600, 700, 800, 900)
 └── docs/screenshots/                # Verified in-game & hub captures
 ```
@@ -269,7 +281,7 @@ new-game-project/
 ---
 
 ## Credits & Version
-- **Version:** `v1.6.3`
+- **Version:** `v1.6.4`
 - **Engine:** Godot 4.8 (`GL Compatibility`)
 - **Typography:** Cinzel & Inter (Google Fonts)
 - **Editor Integration:** Godot MCP Toolkit v1.1.2

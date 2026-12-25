@@ -9,6 +9,9 @@ var unlocked_codex: Dictionary = {}
 var sparks: int = 0
 var unlocked_relics: Dictionary = {}
 var equipped_relics: Array[String] = []
+var active_heat: Dictionary = {}
+var unlocked_boons: Dictionary = {}
+var mastery_stars: Dictionary = {}
 
 func _ready() -> void:
 	_load_save()
@@ -103,6 +106,76 @@ func has_equipped_relic(relic_id: String) -> bool:
 func get_unlocked_relic_count() -> int:
 	return unlocked_relics.size()
 
+func is_heat_on(flag_id: String) -> bool:
+	return bool(active_heat.get(flag_id, false))
+
+func toggle_heat(flag_id: String) -> bool:
+	var nxt := not bool(active_heat.get(flag_id, false))
+	if nxt:
+		active_heat[flag_id] = true
+	else:
+		active_heat.erase(flag_id)
+	_persist()
+	return nxt
+
+func get_heat_level() -> int:
+	var lvl := 0
+	if bool(active_heat.get("turbo_foes", false)): lvl += 1
+	if bool(active_heat.get("double_elites", false)): lvl += 1
+	if bool(active_heat.get("no_heal_orbs", false)): lvl += 2
+	if bool(active_heat.get("enraged_boss", false)): lvl += 2
+	return lvl
+
+func is_boon_unlocked(boon_id: String) -> bool:
+	return bool(unlocked_boons.get(boon_id, false))
+
+func buy_boon_with_sparks(boon_id: String, cost: int) -> bool:
+	if is_boon_unlocked(boon_id) or sparks < cost:
+		return false
+	sparks -= cost
+	unlocked_boons[boon_id] = true
+	_persist()
+	return true
+
+func get_unlocked_boon_count() -> int:
+	return unlocked_boons.size()
+
+func get_mastery(game_id: String) -> Dictionary:
+	return mastery_stars.get(game_id, {"clear": false, "s_rank": false, "skill": false, "best_heat": 0})
+
+func get_mastery_count(game_id: String) -> int:
+	var m := get_mastery(game_id)
+	return (1 if bool(m.get("clear", false)) else 0) + (1 if bool(m.get("s_rank", false)) else 0) + (1 if bool(m.get("skill", false)) else 0)
+
+func get_total_mastery_stars() -> int:
+	var tot := 0
+	for gid in ["runeslinger", "aether-clock", "chrono-siege", "sky-forge", "abyssal-vault", "cinder-rail", "rift-blade", "astral-survivor"]:
+		tot += get_mastery_count(gid)
+	return tot
+
+func record_mastery(game_id: String, cleared: bool, style_grade: String, heat_lvl: int, loop_lvl: int = 0, wave_reached: int = 0) -> Dictionary:
+	if game_id == "gauntlet" or game_id == "daily-rift":
+		return {"stars": 0, "newly_earned": 0}
+	var m: Dictionary = (mastery_stars.get(game_id, {"clear": false, "s_rank": false, "skill": false, "best_heat": 0}) as Dictionary).duplicate()
+	var before := get_mastery_count(game_id)
+	var is_wave := game_id == "rift-blade" or game_id == "astral-survivor"
+	if cleared or (is_wave and wave_reached >= 4):
+		m["clear"] = true
+	if style_grade == "S":
+		m["s_rank"] = true
+	if (cleared and (heat_lvl >= 2 or loop_lvl >= 1)) or (is_wave and (wave_reached >= 8 or (wave_reached >= 4 and heat_lvl >= 2))):
+		m["skill"] = true
+	if cleared or (is_wave and wave_reached >= 4):
+		m["best_heat"] = maxi(int(m.get("best_heat", 0)), heat_lvl)
+	mastery_stars[game_id] = m
+	var after := get_mastery_count(game_id)
+	_persist()
+	return {"stars": after, "newly_earned": maxi(0, after - before)}
+
+func format_stars(game_id: String) -> String:
+	var n := get_mastery_count(game_id)
+	return "★".repeat(n) + "☆".repeat(maxi(0, 3 - n))
+
 func _backfill_relics_from_records() -> void:
 	var realm_to_relic := {
 		"runeslinger": "arcane_conduit",
@@ -125,6 +198,10 @@ func _backfill_relics_from_records() -> void:
 		var wave_ok: bool = (gid == "rift-blade" or gid == "astral-survivor") and float(rec.get("best_numeric", 0.0)) >= 4.0
 		if won or wave_ok or bool(unlocked_codex.get(gid, false)):
 			unlocked_relics[rid] = true
+			var m: Dictionary = (mastery_stars.get(gid, {"clear": false, "s_rank": false, "skill": false, "best_heat": 0}) as Dictionary).duplicate()
+			if not bool(m.get("clear", false)):
+				m["clear"] = true
+				mastery_stars[gid] = m
 			changed = true
 	if changed:
 		_persist()
@@ -147,6 +224,12 @@ func _load_save() -> void:
 		unlocked_codex = d["unlocked_codex"]
 	if typeof(d.get("unlocked_relics")) == TYPE_DICTIONARY:
 		unlocked_relics = d["unlocked_relics"]
+	if typeof(d.get("active_heat")) == TYPE_DICTIONARY:
+		active_heat = d["active_heat"]
+	if typeof(d.get("unlocked_boons")) == TYPE_DICTIONARY:
+		unlocked_boons = d["unlocked_boons"]
+	if typeof(d.get("mastery_stars")) == TYPE_DICTIONARY:
+		mastery_stars = d["mastery_stars"]
 	equipped_relics.clear()
 	if typeof(d.get("equipped_relics")) == TYPE_ARRAY:
 		for r in (d["equipped_relics"] as Array):
@@ -165,4 +248,7 @@ func _persist() -> void:
 			"unlocked_codex": unlocked_codex,
 			"unlocked_relics": unlocked_relics,
 			"equipped_relics": equipped_relics,
+			"active_heat": active_heat,
+			"unlocked_boons": unlocked_boons,
+			"mastery_stars": mastery_stars,
 		}, "\t"))

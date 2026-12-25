@@ -293,11 +293,15 @@ func _seed_world(keep_build: bool = false) -> void:
 		min_y = minf(min_y, float(isl["y"]) - float(isl["ry"]))
 		max_y = maxf(max_y, float(isl["y"]) + float(isl["ry"]))
 	_world_bounds = Rect2(min_x - 80.0, min_y - 80.0, (max_x - min_x) + 160.0, (max_y - min_y) + 160.0)
-	if _events.loop_level > 0:
-		var hp_m := _events.get_enemy_hp_mult()
-		for e in _enemies:
+	var spd_m := _events.get_enemy_spd_mult()
+	for e in _enemies:
+		var is_b: bool = str(e["type"]) == "BOSS" or str(e["type"]) == "WARDEN"
+		var hp_m := _events.get_enemy_hp_mult(is_b)
+		if hp_m != 1.0:
 			e["hp"] = roundf(float(e["hp"]) * hp_m)
 			e["max_hp"] = float(e["hp"])
+		if spd_m != 1.0 and e.has("speed"):
+			e["speed"] = float(e["speed"]) * spd_m
 	_update_hud()
 
 func _add_bridge(a_id: int, b_id: int, width: float, active: bool, is_boss: bool) -> void:

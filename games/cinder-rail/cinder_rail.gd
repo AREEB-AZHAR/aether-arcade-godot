@@ -184,14 +184,15 @@ func _seed_world(keep_build: bool = false) -> void:
 	}
 	_cam.snap_to(-760.0, 0.0)
 
-	var hp_m := _events.get_enemy_hp_mult()
+	var hp_m := _events.get_enemy_hp_mult(false)
+	var boss_hp_m := _events.get_enemy_hp_mult(true)
 	var el_b := _events.get_elite_chance_bonus()
 	# 3 Magma Crucibles (riveted catwalk bays) + Forge-Spiders & Iron Furnace War-Hounds
 	var cpos := [Vector2(-170.0, -565.0), Vector2(-130.0, 565.0), Vector2(380.0, -565.0)]
 	for i in range(cpos.size()):
 		var cp: Vector2 = cpos[i]
 		_enemies.append({
-			"type": "crucible", "x": cp.x, "y": cp.y, "hp": roundf(230.0 * hp_m), "max_hp": roundf(230.0 * hp_m),
+			"type": "crucible", "x": cp.x, "y": cp.y, "hp": roundf(230.0 * boss_hp_m), "max_hp": roundf(230.0 * boss_hp_m),
 			"r": 36.0, "angle": PI, "fire_cd": 1.0 + float(i) * 0.3, "stun": 0.0,
 			"detect_range": 640.0, "alerted": false, "hit_flash": 0.0, "phase_t": float(i),
 			"recoil": 0.0, "anim_t": float(i) * 0.5, "atk_anim": 0.0, "atk_dur": 0.24,
@@ -226,7 +227,7 @@ func _seed_world(keep_build: bool = false) -> void:
 
 	# Molten Anvil Colossus Boss (East Anvil Hall)
 	_enemies.append({
-		"type": "boss", "x": 760.0, "y": 0.0, "hp": roundf(1020.0 * hp_m), "max_hp": roundf(1020.0 * hp_m),
+		"type": "boss", "x": 760.0, "y": 0.0, "hp": roundf(1020.0 * boss_hp_m), "max_hp": roundf(1020.0 * boss_hp_m),
 		"r": 68.0, "angle": PI, "fire_cd": 1.15, "volley_idx": 0, "stun": 0.0,
 		"detect_range": 860.0, "alerted": false, "hit_flash": 0.0, "phase_t": 0.0,
 		"recoil": 0.0, "anim_t": 0.0, "atk_anim": 0.0, "atk_dur": 0.28,
@@ -693,6 +694,8 @@ func _update_magma_bolts(dt: float) -> void:
 		i -= 1
 
 func _update_enemies(dt: float) -> void:
+	dt *= _events.get_enemy_spd_mult()
+	var enraged_b := EndgameDirector.get_enemy_hp_mult(true) > 1.0
 	var px := float(_player["x"]); var py := float(_player["y"])
 	for e in _enemies:
 		var dx := px - float(e["x"]); var dy := py - float(e["y"])
@@ -704,7 +707,8 @@ func _update_enemies(dt: float) -> void:
 		e["stun"] = maxf(0.0, float(e["stun"]) - dt)
 		if float(e["stun"]) > 0.0:
 			continue
-		e["fire_cd"] = maxf(0.0, float(e["fire_cd"]) - dt)
+		var b_rate := 1.24 if (enraged_b and (str(e["type"]) == "boss" or str(e["type"]) == "crucible")) else 1.0
+		e["fire_cd"] = maxf(0.0, float(e["fire_cd"]) - dt * b_rate)
 		e["atk_anim"] = maxf(0.0, float(e["atk_anim"]) - dt)
 		e["recoil"] = maxf(0.0, float(e["recoil"]) - dt * 28.0)
 		e["anim_t"] = float(e["anim_t"]) + dt

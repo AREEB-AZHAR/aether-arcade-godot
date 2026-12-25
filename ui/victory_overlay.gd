@@ -8,6 +8,7 @@ signal open_leaderboard(game_id: String)
 signal exit_to_menu
 
 var game_id: String = "runeslinger"
+var source_realm_id: String = ""
 var realm_title: String = ""
 var accent_color: Color = Color("#fbbf24")
 var elapsed_ms: int = 10000
@@ -15,8 +16,13 @@ var subtitle: String = ""
 var best_combo: int = 0
 var sparks_earned: int = 0
 var loop_level: int = 0
+var heat_level: int = 0
+var is_daily: bool = false
 var build_items: Array = []
 var _new_relic: Dictionary = {}
+var _mastery_res: Dictionary = {}
+var _rank_info: Dictionary = {}
+var _spark_mult: float = 1.0
 var _relic_modal: RelicModal = null
 var _result: Dictionary = {}
 var _phase2_shown: bool = false
@@ -46,10 +52,17 @@ func _ready() -> void:
 	AetherTheme.fill_parent(self)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_result = LeaderboardService.submit_stage_completion(game_id, elapsed_ms)
-	StoryDirector.unlock_realm_codex(game_id)
-	_new_relic = RelicEngine.unlock_for_realm(game_id)
+	var mastery_gid := source_realm_id if not source_realm_id.is_empty() else game_id
+	StoryDirector.unlock_realm_codex(mastery_gid)
+	_new_relic = RelicEngine.unlock_for_realm(mastery_gid)
+	_spark_mult = EndgameDirector.get_spark_mult()
 	if sparks_earned > 0:
+		sparks_earned = int(roundf(float(sparks_earned) * _spark_mult))
 		SaveStore.add_sparks(sparks_earned)
+	var wave_mode_r := LeaderboardService.is_wave_game(game_id)
+	_rank_info = CombatJuice.compute_style_rank(wave_mode_r, int(_result.get("wave_reached", elapsed_ms)) if wave_mode_r else elapsed_ms, best_combo, 0)
+	if game_id != "gauntlet":
+		_mastery_res = SaveStore.record_mastery(mastery_gid, true, str(_rank_info["grade"]), heat_level, loop_level, 0)
 	AudioFX.set_music_energy(1.0)
 	AudioFX.play("victory_fanfare", 1.0, 0.0, 200)
 	CombatJuice.trigger_haptic("victory", true)
@@ -58,14 +71,14 @@ func _ready() -> void:
 	_play_again_btn.pressed.connect(func() -> void: play_again.emit())
 	var btn_parent := _play_again_btn.get_parent()
 	if btn_parent != null:
-		var rel_btn := AetherTheme.make_button("⚡ Relics %d/2" % SaveStore.equipped_relics.size(), "glass", "md")
+		var rel_btn := AetherTheme.make_button(("⚡ Vault • 🔥%d" % SaveStore.get_heat_level()) if SaveStore.get_heat_level() > 0 else "⚡ Vault", "glass", "md")
 		rel_btn.pressed.connect(func() -> void:
 			if _relic_modal != null: return
 			AudioFX.play("ui_click")
 			var rm := RelicModal.new()
 			rm.closed.connect(func() -> void:
 				_relic_modal = null
-				rel_btn.text = "⚡ Relics %d/2" % SaveStore.equipped_relics.size()
+				rel_btn.text = ("⚡ Vault • 🔥%d" % SaveStore.get_heat_level()) if SaveStore.get_heat_level() > 0 else "⚡ Vault"
 			)
 			_relic_modal = rm
 			add_child(rm)
@@ -115,17 +128,24 @@ func _show_phase_2() -> void:
 	_player_lbl.text = str(_result.get("player_name", "Wanderer"))
 	_title_lbl.add_theme_color_override("font_color", accent_color)
 	var wave_mode := LeaderboardService.is_wave_game(game_id)
-	var rank_info := CombatJuice.compute_style_rank(wave_mode, int(_result.get("wave_reached", elapsed_ms)) if wave_mode else elapsed_ms, best_combo, 0)
+	var rank_info := _rank_info if not _rank_info.is_empty() else CombatJuice.compute_style_rank(wave_mode, int(_result.get("wave_reached", elapsed_ms)) if wave_mode else elapsed_ms, best_combo, 0)
 	_sub_lbl.visible = true
-	var ep := StoryDirector.get_epilogue(game_id)
-	var sp_txt := ("  •  +%d ✦ SPARKS" % sparks_earned) if sparks_earned > 0 else ""
+	var mastery_gid := source_realm_id if not source_realm_id.is_empty() else game_id
+	var ep := StoryDirector.get_epilogue(mastery_gid)
+	var mult_note := (" (×%.1f)" % _spark_mult) if _spark_mult > 1.05 else ""
+	var sp_txt := ("  •  +%d ✦ SPARKS%s" % [sparks_earned, mult_note]) if sparks_earned > 0 else ""
+	var heat_txt := ("  •  ☄ DAILY RIFT" if is_daily else (("  •  🔥 HEAT %d" % heat_level) if heat_level > 0 else ""))
 	var lp_txt := ("  •  ☠ LOOP %d CLEAR!" % loop_level) if loop_level > 0 else ""
+	var star_txt := ""
+	if game_id != "gauntlet":
+		var ne := int(_mastery_res.get("newly_earned", 0))
+		star_txt = "  •  " + SaveStore.format_stars(mastery_gid) + ((" (+%d NEW!)" % ne) if ne > 0 else "")
 	var rl_txt := ("\n✦ NEW RELIC UNLOCKED: %s %s!" % [str(_new_relic["icon"]), str(_new_relic["name"]).to_upper()]) if not _new_relic.is_empty() else ""
 	var b_names: Array[String] = []
 	for bi in build_items.slice(0, 6):
 		b_names.append(str(bi.get("label", "")))
 	var b_line := ("\nBuild: " + " · ".join(b_names)) if not b_names.is_empty() else ""
-	var sub_core := ("RANK %s • %s%s%s" % [str(rank_info["grade"]), str(rank_info["note"]), sp_txt, lp_txt])
+	var sub_core := ("RANK %s • %s%s%s%s%s" % [str(rank_info["grade"]), str(rank_info["note"]), sp_txt, heat_txt, lp_txt, star_txt])
 	var full_sub := sub_core if subtitle.is_empty() else ("%s  —  %s" % [sub_core, subtitle])
 	_sub_lbl.text = (full_sub + ("  •  " + ep if not ep.is_empty() else "") + rl_txt + b_line)
 	if wave_mode:

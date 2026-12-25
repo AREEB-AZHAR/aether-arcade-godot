@@ -294,37 +294,38 @@ func _spawn_wave_enemy(forced_type: String = "") -> void:
 	var spawn_r := 62.5 if etype == "boss" else (27.5 if etype == "charger" else (24.0 if etype == "caster" else 22.5))
 	var safe_s := AetherPhysics.resolve_circle_rects(Vector2(sx, sy), spawn_r + 16.0, _walls)
 	sx = safe_s.x; sy = safe_s.y
-	var sc := 1.0 + float(_wave - 1) * 0.22
+	var sc := (1.0 + float(_wave - 1) * 0.22) * EndgameDirector.get_enemy_hp_mult(etype == "boss")
+	var spd_m := EndgameDirector.get_enemy_spd_mult()
 	if etype == "caster":
 		_enemies.append({
 			"type": "caster", "x": sx, "y": sy, "r": 24.0,
 			"hp": roundf(34.0 * sc), "max_hp": roundf(34.0 * sc),
-			"spd": 96.0, "dmg": 10.0, "xp": 15, "hit_flash": 0.0, "blade_cd": 0.0, "fire_cd": 2.1, "atk_anim": 0.0,
+			"spd": 96.0 * spd_m, "dmg": 10.0, "xp": 15, "hit_flash": 0.0, "blade_cd": 0.0, "fire_cd": 2.1, "atk_anim": 0.0,
 			"anim_t": randf() * 8.0, "phase_t": randf() * TAU,
 		})
 	elif etype == "boss":
 		_enemies.append({
 			"type": "boss", "x": sx, "y": sy, "r": 62.5,
 			"hp": roundf(360.0 * sc), "max_hp": roundf(360.0 * sc),
-			"spd": 110.0, "dmg": 22.0, "xp": 35, "hit_flash": 0.0, "blade_cd": 0.0,
+			"spd": 110.0 * spd_m, "dmg": 22.0, "xp": 35, "hit_flash": 0.0, "blade_cd": 0.0,
 			"anim_t": randf() * 8.0, "phase_t": randf() * TAU,
 		})
 	elif etype == "charger":
 		_enemies.append({
 			"type": "charger", "x": sx, "y": sy, "r": 27.5,
 			"hp": roundf(42.0 * sc), "max_hp": roundf(42.0 * sc),
-			"spd": 148.0, "dmg": 12.0, "xp": 12, "hit_flash": 0.0, "blade_cd": 0.0,
+			"spd": 148.0 * spd_m, "dmg": 12.0, "xp": 12, "hit_flash": 0.0, "blade_cd": 0.0,
 			"anim_t": randf() * 8.0, "phase_t": randf() * TAU,
 		})
 	else:
 		_enemies.append({
 			"type": "wraith", "x": sx, "y": sy, "r": 22.5,
 			"hp": roundf(24.0 * sc), "max_hp": roundf(24.0 * sc),
-			"spd": 102.0, "dmg": 8.0, "xp": 8, "hit_flash": 0.0, "blade_cd": 0.0,
+			"spd": 102.0 * spd_m, "dmg": 8.0, "xp": 8, "hit_flash": 0.0, "blade_cd": 0.0,
 			"anim_t": randf() * 8.0, "phase_t": randf() * TAU,
 		})
-	if etype != "boss" and _wave >= 2 and not _enemies.is_empty():
-		EnemyAI.roll_elite(_enemies.back(), clampf(0.12 + float(_wave - 2) * 0.04, 0.12, 0.30))
+	if etype != "boss" and (_wave >= 2 or EndgameDirector.get_elite_bonus() > 0.0) and not _enemies.is_empty():
+		EnemyAI.roll_elite(_enemies.back(), clampf(0.12 + float(maxi(0, _wave - 2)) * 0.04, 0.12, 0.30))
 
 func _step(dt: float) -> void:
 	_player["prev_x"] = float(_player["x"]); _player["prev_y"] = float(_player["y"])

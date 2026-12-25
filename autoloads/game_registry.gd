@@ -1,7 +1,7 @@
 extends Node
-## Global pluggable Game Registry & version metadata for Aether Arcade (v1.6.3).
+## Global pluggable Game Registry & version metadata for Aether Arcade (v1.6.4).
 
-const APP_VERSION: String = "v1.6.3"
+const APP_VERSION: String = "v1.6.4"
 
 const GAMES: Array[Dictionary] = [
 	{
@@ -200,6 +200,18 @@ const GAUNTLET_META: Dictionary = {
 	"description": "Conquer all 6 realms back-to-back through Boss Rift Portals in one unbroken run.",
 }
 
+const DAILY_META: Dictionary = {
+	"id": "daily-rift",
+	"title": "Daily Rift Challenge",
+	"subtitle": "Seeded UTC Daily Realm + 2 Wild Mutators",
+	"genre": "Daily Rift",
+	"hero_name": "Daily Challenger",
+	"hero_role": "Seeded Runner",
+	"accent_color": Color("#c084fc"),
+	"secondary_color": Color("#f472b6"),
+	"description": "Shared UTC daily seed, 2 wild mutators, 2x Aether Sparks & daily global rankings.",
+}
+
 const HEROIC_PRESETS: Array[String] = [
 	"AetherVanguard", "ChronoDragoon", "RiftArcanist", "BastionWarden",
 	"StarlightSage", "ClockworkAce", "DawnSlinger", "IronSentinel",
@@ -209,6 +221,8 @@ const HEROIC_PRESETS: Array[String] = [
 func find_game_by_id(game_id: String) -> Dictionary:
 	if game_id == "gauntlet":
 		return GAUNTLET_META
+	if game_id == "daily-rift":
+		return DAILY_META
 	for g in GAMES:
 		if g["id"] == game_id:
 			return g

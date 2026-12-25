@@ -63,8 +63,8 @@ func _refresh() -> void:
 	sc_tabs.custom_minimum_size = Vector2(maxf(260.0, minf(920.0, get_viewport().get_visible_rect().size.x - 48.0)), 40.0)
 	var trow := HBoxContainer.new()
 	trow.add_theme_constant_override("separation", 6)
-	var short_titles := {"runeslinger": "Runeslinger", "aether-clock": "Aether-Clock", "chrono-siege": "Chrono-Siege", "sky-forge": "Sky-Forge", "abyssal-vault": "Abyssal Vault", "cinder-rail": "Cinder-Rail", "rift-blade": "Rift-Blade", "astral-survivor": "Astral Survivor", "gauntlet": "★ Gauntlet (All 6)"}
-	for gid in ["runeslinger", "aether-clock", "chrono-siege", "sky-forge", "abyssal-vault", "cinder-rail", "rift-blade", "astral-survivor", "gauntlet"]:
+	var short_titles := {"runeslinger": "Runeslinger", "aether-clock": "Aether-Clock", "chrono-siege": "Chrono-Siege", "sky-forge": "Sky-Forge", "abyssal-vault": "Abyssal Vault", "cinder-rail": "Cinder-Rail", "rift-blade": "Rift-Blade", "astral-survivor": "Astral Survivor", "gauntlet": "★ Gauntlet (All 6)", "daily-rift": "☄ Daily Rift"}
+	for gid in ["runeslinger", "aether-clock", "chrono-siege", "sky-forge", "abyssal-vault", "cinder-rail", "rift-blade", "astral-survivor", "gauntlet", "daily-rift"]:
 		var btn := AetherTheme.make_button(short_titles[gid], "chip_active" if active_game == gid else "chip", "sm")
 		var gc: String = gid
 		btn.pressed.connect(func() -> void:
@@ -93,7 +93,12 @@ func _refresh() -> void:
 		_summary_best.text = "—"
 		_summary_wins.text = "0"
 
-	_table_title.text = "%s — TOP 50" % str(meta.get("title", "")).to_upper()
+	if active_game == "daily-rift":
+		var di := EndgameDirector.get_today_daily()
+		var rmeta := GameRegistry.find_game_by_id(str(di["realm_id"]))
+		_table_title.text = "☄ DAILY RIFT (%s) • %s — %s" % [str(di["date_key"]), str(rmeta.get("title", "")).split(":")[0].to_upper(), str(di["banner"])]
+	else:
+		_table_title.text = "%s — TOP 50" % str(meta.get("title", "")).to_upper()
 	_table_title.add_theme_color_override("font_color", accent)
 	_source_badge.text = "Global Cloud Standings • Live" if str(snap["source"]) == "cloud" else "Local Standings (Syncing...)" if LeaderboardService.is_firebase_configured() else "Showing local standings"
 

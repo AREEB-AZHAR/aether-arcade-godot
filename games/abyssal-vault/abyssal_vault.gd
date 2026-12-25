@@ -165,14 +165,15 @@ func _seed_world(keep_build: bool = false) -> void:
 	}
 	_cam.snap_to(-760.0, 0.0)
 
-	var hp_m := _events.get_enemy_hp_mult()
+	var hp_m := _events.get_enemy_hp_mult(false)
+	var boss_hp_m := _events.get_enemy_hp_mult(true)
 	var el_b := _events.get_elite_chance_bonus()
 	# 3 Sunken Pressure Relays (NW Cloister, SW Bell-Crypt, NE Turbine Vault) + Kraken-Drones & Angler-Lurkers
 	var rpos := [Vector2(-160.0, -440.0), Vector2(-130.0, 440.0), Vector2(390.0, -430.0)]
 	for i in range(rpos.size()):
 		var rp: Vector2 = rpos[i]
 		_enemies.append({
-			"type": "relay", "x": rp.x, "y": rp.y, "hp": roundf(210.0 * hp_m), "max_hp": roundf(210.0 * hp_m),
+			"type": "relay", "x": rp.x, "y": rp.y, "hp": roundf(210.0 * boss_hp_m), "max_hp": roundf(210.0 * boss_hp_m),
 			"r": 34.0, "angle": PI, "fire_cd": 1.1 + float(i) * 0.3, "stun": 0.0,
 			"detect_range": 640.0, "alerted": false, "hit_flash": 0.0, "phase_t": float(i),
 			"recoil": 0.0, "anim_t": float(i) * 0.6, "atk_anim": 0.0, "atk_dur": 0.24,
@@ -208,7 +209,7 @@ func _seed_world(keep_build: bool = false) -> void:
 
 	# Abyssal Clockwork Leviathan Boss (East Leviathan Trench)
 	_enemies.append({
-		"type": "boss", "x": 750.0, "y": 0.0, "hp": roundf(940.0 * hp_m), "max_hp": roundf(940.0 * hp_m),
+		"type": "boss", "x": 750.0, "y": 0.0, "hp": roundf(940.0 * boss_hp_m), "max_hp": roundf(940.0 * boss_hp_m),
 		"r": 64.0, "angle": PI, "fire_cd": 1.2, "volley_idx": 0, "stun": 0.0,
 		"detect_range": 860.0, "alerted": false, "hit_flash": 0.0, "phase_t": 0.0,
 		"recoil": 0.0, "anim_t": 0.0, "atk_anim": 0.0, "atk_dur": 0.28,
@@ -668,6 +669,8 @@ func _update_mines(dt: float) -> void:
 		i -= 1
 
 func _update_enemies(dt: float) -> void:
+	dt *= _events.get_enemy_spd_mult()
+	var enraged_b := EndgameDirector.get_enemy_hp_mult(true) > 1.0
 	var px := float(_player["x"]); var py := float(_player["y"])
 	for e in _enemies:
 		var dx := px - float(e["x"]); var dy := py - float(e["y"])
@@ -679,7 +682,8 @@ func _update_enemies(dt: float) -> void:
 		e["stun"] = maxf(0.0, float(e["stun"]) - dt)
 		if float(e["stun"]) > 0.0:
 			continue
-		e["fire_cd"] = maxf(0.0, float(e["fire_cd"]) - dt)
+		var b_rate := 1.24 if (enraged_b and (str(e["type"]) == "boss" or str(e["type"]) == "relay")) else 1.0
+		e["fire_cd"] = maxf(0.0, float(e["fire_cd"]) - dt * b_rate)
 		e["atk_anim"] = maxf(0.0, float(e["atk_anim"]) - dt)
 		e["recoil"] = maxf(0.0, float(e["recoil"]) - dt * 28.0)
 		e["anim_t"] = float(e["anim_t"]) + dt

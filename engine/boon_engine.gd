@@ -38,6 +38,27 @@ const BOONS: Array[Dictionary] = [
 		"id": "glass_cannon", "name": "Glass Cannon", "tag": "BLOOD", "pair": "vampiric_edge", "evo": "crimson_fury",
 		"col": "#fde047", "desc": "+60% Damage dealt, +25% Damage taken.",
 	},
+	# Dead Cells-style Unlockable Boon Pool Expansions (buy permanently with Aether Sparks in Vault!)
+	{
+		"id": "frostbite", "name": "Frostbite", "tag": "FROST", "pair": "glacial_shards", "evo": "absolute_zero",
+		"col": "#67e8f9", "expansion": true, "cost": 140,
+		"desc": "Hits chill foes (-35% speed) and deal +24% bonus DMG to chilled targets.",
+	},
+	{
+		"id": "glacial_shards", "name": "Glacial Shards", "tag": "FROST", "pair": "frostbite", "evo": "absolute_zero",
+		"col": "#38bdf8", "expansion": true, "cost": 160,
+		"desc": "Every 3rd hit bursts ice shards dealing 45% splash DMG around the target.",
+	},
+	{
+		"id": "overclock_core", "name": "Overclock Core", "tag": "AETHER", "pair": "singularity_pull", "evo": "singularity_engine",
+		"col": "#a78bfa", "expansion": true, "cost": 150,
+		"desc": "+22% Move/Cooldown tempo & +22% Crit Chance on every attack.",
+	},
+	{
+		"id": "singularity_pull", "name": "Singularity Pull", "tag": "AETHER", "pair": "overclock_core", "evo": "singularity_engine",
+		"col": "#c084fc", "expansion": true, "cost": 170,
+		"desc": "Crits pull nearby enemies inward & expose them (+30% bonus DMG).",
+	},
 ]
 
 const EVOLUTIONS: Dictionary = {
@@ -56,6 +77,14 @@ const EVOLUTIONS: Dictionary = {
 	"crimson_fury": {
 		"id": "crimson_fury", "name": "CRIMSON FURY", "icon": "🩸", "col": "#fb7185",
 		"desc": "Below 50% HP, EVERY attack becomes a lifestealing 1.85x mega-crit!",
+	},
+	"absolute_zero": {
+		"id": "absolute_zero", "name": "ABSOLUTE ZERO", "icon": "❄", "col": "#67e8f9",
+		"desc": "Slain foes shatter in a 185px cryo nova that freezes & crits every neighbor!",
+	},
+	"singularity_engine": {
+		"id": "singularity_engine", "name": "SINGULARITY ENGINE", "icon": "🌀", "col": "#a78bfa",
+		"desc": "Crits collapse enemies into a 200px gravity implosion dealing 85 DMG!",
 	},
 }
 
@@ -93,6 +122,8 @@ func roll_choices(count: int = 3) -> Array[Dictionary]:
 	var stack_cands: Array[Dictionary] = []
 	for b in BOONS:
 		var bid := str(b["id"])
+		if bool(b.get("expansion", false)) and not SaveStore.is_boon_unlocked(bid):
+			continue
 		var pair_id := str(b["pair"])
 		var st := stacks(bid)
 		var card := b.duplicate(true)
@@ -146,42 +177,90 @@ func next_attack_is_echo() -> bool:
 	return false
 
 func eval_damage(base_dmg: float, player_hp_ratio: float, target_hp_ratio: float, already_crit: bool = false, last_stand: bool = false) -> Dictionary:
-	var mult := 1.0
+	var mult := EndgameDirector.get_player_dmg_mult()
 	var crit := already_crit
 	if has_boon("glass_cannon"):
 		mult *= 1.0 + 0.60 * float(stacks("glass_cannon")) * 0.75 + 0.15
+	if has_boon("frostbite"):
+		mult *= 1.0 + 0.24 * float(stacks("frostbite"))
+	if has_boon("singularity_pull") and crit:
+		mult *= 1.30
 	if has_boon("executioner") and target_hp_ratio <= (0.45 if has_evo("chain_reaction") else 0.35):
 		mult *= 1.0 + 1.15 + float(stacks("executioner") - 1) * 0.35
 		crit = true
 	if has_evo("crimson_fury") and player_hp_ratio <= 0.50:
 		mult *= 1.85
 		crit = true
-	elif last_stand and randf() < 0.38:
-		mult *= 1.45
-		crit = true
+	else:
+		var extra_crit := EndgameDirector.get_bonus_crit_chance() + (0.22 * float(stacks("overclock_core")) if has_boon("overclock_core") else 0.0) + (0.38 if last_stand else 0.0)
+		if not crit and extra_crit > 0.0 and randf() < minf(0.85, extra_crit):
+			mult *= 1.48
+			crit = true
 	return {"dmg": roundf(base_dmg * mult), "crit": crit}
 
 func get_damage_taken_mult() -> float:
-	return (1.0 + 0.25 * float(stacks("glass_cannon"))) if has_boon("glass_cannon") else 1.0
+	var m := EndgameDirector.get_player_taken_mult()
+	if has_boon("glass_cannon"):
+		m *= 1.0 + 0.25 * float(stacks("glass_cannon"))
+	return m
 
 func get_speed_mult() -> float:
-	return (1.0 + 0.14 * float(stacks("shadow_momentum"))) if has_boon("shadow_momentum") else 1.0
+	var m := EndgameDirector.get_player_spd_mult()
+	if has_boon("shadow_momentum"):
+		m *= 1.0 + 0.14 * float(stacks("shadow_momentum"))
+	if has_boon("overclock_core"):
+		m *= 1.0 + 0.16 * float(stacks("overclock_core"))
+	return m
 
 func get_cd_shave_on_kill() -> float:
-	if has_evo("phantom_blitz"):
+	if has_evo("phantom_blitz") or has_evo("singularity_engine"):
 		return 1.0
-	return minf(0.75, 0.40 * float(stacks("shadow_momentum"))) if has_boon("shadow_momentum") else 0.0
+	var base := minf(0.75, 0.40 * float(stacks("shadow_momentum"))) if has_boon("shadow_momentum") else 0.0
+	if has_boon("overclock_core"):
+		base = minf(0.85, base + 0.22)
+	return base
 
 func get_heal_on_kill_or_crit(player_hp_ratio: float) -> float:
+	var h := EndgameDirector.get_bonus_crit_heal()
 	if has_evo("crimson_fury") and player_hp_ratio <= 0.50:
-		return 5.0
+		return h + 5.0
 	if has_boon("vampiric_edge"):
-		return 3.0 * float(stacks("vampiric_edge"))
-	return 0.0
+		return h + 3.0 * float(stacks("vampiric_edge"))
+	return h
 
 func trigger_chain_arc(origin: Vector2, skip_enemy: Dictionary, enemies: Array, base_dmg: float, fx: ParticleSystem, hit_cb: Callable) -> Array[Dictionary]:
 	## Returns list of visual lightning segments {x1,y1,x2,y2} to render briefly.
+	## Also drives Expansion Boons (Frostbite chill, Glacial Shards splash, Singularity Pull/Engine)!
 	var segs: Array[Dictionary] = []
+	if has_boon("frostbite") and not skip_enemy.is_empty():
+		if skip_enemy.has("stun"):
+			skip_enemy["stun"] = maxf(float(skip_enemy["stun"]), 0.35)
+		skip_enemy["relic_stun"] = maxf(float(skip_enemy.get("relic_stun", 0.0)), 0.75)
+	if has_boon("glacial_shards") and (attack_counter % 3 == 0):
+		fx.spawn_ring(origin.x, origin.y, 130.0, Color("#67e8f9"), 0.26, 3.2)
+		var g_r2 := 130.0 * 130.0
+		var sd := roundf(maxf(14.0, base_dmg * 0.45))
+		for ge in enemies.duplicate():
+			if ge == skip_enemy or not enemies.has(ge) or float(ge.get("hp", 0.0)) <= 0.0: continue
+			if origin.distance_squared_to(Vector2(float(ge["x"]), float(ge["y"]))) <= g_r2:
+				hit_cb.call(ge, sd)
+	if (has_boon("singularity_pull") or has_evo("singularity_engine")) and _blast_depth < 2:
+		var is_se := has_evo("singularity_engine")
+		var srad := 200.0 if is_se else 155.0
+		var sr2 := srad * srad
+		var pulled := 0
+		for se in enemies.duplicate():
+			if se == skip_enemy or not enemies.has(se) or float(se.get("hp", 0.0)) <= 0.0: continue
+			if str(se.get("type", "")) in ["boss", "shogun", "golem", "relay", "crucible", "frigate"]: continue
+			var sep := Vector2(float(se["x"]), float(se["y"]))
+			if origin.distance_squared_to(sep) <= sr2:
+				var np := sep.lerp(origin, 0.42)
+				se["x"] = np.x; se["y"] = np.y
+				pulled += 1
+				if is_se:
+					hit_cb.call(se, roundf(maxf(28.0, base_dmg * 0.55)))
+		if pulled > 0:
+			fx.spawn_ring(origin.x, origin.y, srad, Color("#a78bfa"), 0.28, 3.8 if is_se else 2.4)
 	if not has_boon("chain_arc") and not has_evo("storm_engine"):
 		return segs
 	var max_jumps := 4 if has_evo("storm_engine") else (1 + stacks("chain_arc"))
@@ -214,15 +293,16 @@ func trigger_chain_arc(origin: Vector2, skip_enemy: Dictionary, enemies: Array, 
 func trigger_corpse_blast(pos: Vector2, killed_max_hp: float, enemies: Array, fx: ParticleSystem, hit_cb: Callable, force_volatile: bool = false) -> void:
 	if _blast_depth >= 3:
 		return
-	if not force_volatile and not has_boon("volatile_corpses") and not has_evo("chain_reaction"):
+	var is_cryo := has_evo("absolute_zero")
+	if not force_volatile and not is_cryo and not has_boon("volatile_corpses") and not has_evo("chain_reaction"):
 		return
 	_blast_depth += 1
 	var is_evo := has_evo("chain_reaction")
-	var rad := 168.0 if is_evo else (130.0 if has_boon("volatile_corpses") else 120.0)
-	var dmg := roundf(maxf(38.0, killed_max_hp * (0.68 if is_evo else 0.52)))
-	fx.spawn_ring(pos.x, pos.y, rad, Color("#f97316") if not is_evo else Color("#fde047"), 0.34, 4.5)
-	fx.spawn_burst(pos.x, pos.y, Color("#fb923c"), 14, 240.0)
-	AudioFX.play("barrel_boom", 1.35, -3.0, 90)
+	var rad := 185.0 if is_cryo else (168.0 if is_evo else (130.0 if has_boon("volatile_corpses") else 120.0))
+	var dmg := roundf(maxf(38.0, killed_max_hp * (0.72 if (is_evo or is_cryo) else 0.52)))
+	fx.spawn_ring(pos.x, pos.y, rad, Color("#67e8f9") if is_cryo else (Color("#f97316") if not is_evo else Color("#fde047")), 0.34, 4.5)
+	fx.spawn_burst(pos.x, pos.y, Color("#a5f3fc") if is_cryo else Color("#fb923c"), 14, 240.0)
+	AudioFX.play("crit_shatter" if is_cryo else "barrel_boom", 1.25 if is_cryo else 1.35, -3.0, 90)
 	var r2 := rad * rad
 	for e in enemies.duplicate():
 		if not enemies.has(e) or float(e.get("hp", 0.0)) <= 0.0:
@@ -230,6 +310,10 @@ func trigger_corpse_blast(pos: Vector2, killed_max_hp: float, enemies: Array, fx
 		var dx := float(e["x"]) - pos.x
 		var dy := float(e["y"]) - pos.y
 		if dx * dx + dy * dy <= r2:
+			if is_cryo:
+				e["relic_stun"] = maxf(float(e.get("relic_stun", 0.0)), 1.35)
+				if e.has("stun"):
+					e["stun"] = maxf(float(e["stun"]), 1.15)
 			var deal := dmg
 			if is_evo and float(e["hp"]) / maxf(1.0, float(e.get("max_hp", 1.0))) <= 0.45 and not (str(e.get("type", "")) in ["boss", "shogun"]):
 				deal = float(e["hp"]) + 10.0

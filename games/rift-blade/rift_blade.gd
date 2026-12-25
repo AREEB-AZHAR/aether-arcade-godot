@@ -223,7 +223,8 @@ func _spawn_enemy(forced_type: String = "") -> void:
 	var etype := forced_type
 	if etype.is_empty():
 		etype = "slicer" if (_wave >= 2 and randf() < 0.36) else "ashigaru"
-	var scale_hp := 1.0 + float(_wave - 1) * 0.16
+	var scale_hp := (1.0 + float(_wave - 1) * 0.16) * EndgameDirector.get_enemy_hp_mult(etype == "shogun")
+	var spd_m := EndgameDirector.get_enemy_spd_mult()
 	var start_facing := -1.0 if sx > float(_player["x"]) else 1.0
 	var flank := -1.0 if sx < float(_player["x"]) else 1.0
 	match etype:
@@ -232,7 +233,7 @@ func _spawn_enemy(forced_type: String = "") -> void:
 				"type": "shogun", "x": sx, "y": sy, "r": 46.0,
 				"hp": roundf(320.0 * scale_hp), "max_hp": roundf(320.0 * scale_hp),
 				"posture": 4.0, "max_posture": 4.0,
-				"spd": 168.0, "state": "APPROACH", "timer": 0.85, "windup_max": 0.62, "phase_beat": 0, "recover_t": 0.0,
+				"spd": 168.0 * spd_m, "state": "APPROACH", "timer": 0.85, "windup_max": 0.62, "phase_beat": 0, "recover_t": 0.0,
 				"atk_dir": start_facing, "atk_anim": 0.0, "atk_dur": 0.26, "lunge": 0.0, "stun": 0.0, "hit_flash": 0.0,
 				"facing": start_facing, "flank_side": flank, "prowl_ph": randf() * TAU, "backstep_t": 0.0,
 				"xp": 46.0, "anim_t": randf() * 10.0,
@@ -242,7 +243,7 @@ func _spawn_enemy(forced_type: String = "") -> void:
 				"type": "slicer", "x": sx, "y": sy, "r": 25.0,
 				"hp": roundf(54.0 * scale_hp), "max_hp": roundf(54.0 * scale_hp),
 				"posture": 2.0, "max_posture": 2.0,
-				"spd": 152.0, "state": "APPROACH", "timer": randf_range(0.75, 1.35), "windup_max": 0.56, "recover_t": 0.0,
+				"spd": 152.0 * spd_m, "state": "APPROACH", "timer": randf_range(0.75, 1.35), "windup_max": 0.56, "recover_t": 0.0,
 				"atk_dir": start_facing, "atk_anim": 0.0, "atk_dur": 0.25, "lunge": 0.0, "stun": 0.0, "hit_flash": 0.0,
 				"facing": start_facing, "flank_side": flank, "prowl_ph": randf() * TAU, "backstep_t": 0.0,
 				"xp": 14.0, "anim_t": randf() * 10.0,
@@ -252,13 +253,13 @@ func _spawn_enemy(forced_type: String = "") -> void:
 				"type": "ashigaru", "x": sx, "y": sy, "r": 25.0,
 				"hp": roundf(46.0 * scale_hp), "max_hp": roundf(46.0 * scale_hp),
 				"posture": 2.0, "max_posture": 2.0,
-				"spd": 182.0, "state": "APPROACH", "timer": randf_range(0.55, 1.05), "windup_max": 0.52, "recover_t": 0.0,
+				"spd": 182.0 * spd_m, "state": "APPROACH", "timer": randf_range(0.55, 1.05), "windup_max": 0.52, "recover_t": 0.0,
 				"atk_dir": start_facing, "atk_anim": 0.0, "atk_dur": 0.25, "lunge": 0.0, "stun": 0.0, "hit_flash": 0.0,
 				"facing": start_facing, "flank_side": flank, "prowl_ph": randf() * TAU, "backstep_t": 0.0,
 				"xp": 10.0, "anim_t": randf() * 10.0,
 			})
-	if etype != "shogun" and _wave >= 2 and not _enemies.is_empty():
-		EnemyAI.roll_elite(_enemies.back(), clampf(0.14 + float(_wave - 2) * 0.05, 0.14, 0.36))
+	if etype != "shogun" and (_wave >= 2 or EndgameDirector.get_elite_bonus() > 0.0) and not _enemies.is_empty():
+		EnemyAI.roll_elite(_enemies.back(), clampf(0.14 + float(maxi(0, _wave - 2)) * 0.05, 0.14, 0.36))
 
 func restart_run() -> void:
 	if _modal_root != null:

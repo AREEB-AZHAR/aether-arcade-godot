@@ -45,11 +45,11 @@ func get_loop_mult() -> int:
 func get_next_loop_mult() -> int:
 	return LOOP_MULTS[mini(loop_level + 1, LOOP_MULTS.size() - 1)]
 
-func get_enemy_hp_mult() -> float:
-	return 1.0 + float(loop_level) * 0.48
+func get_enemy_hp_mult(is_boss: bool = false) -> float:
+	return (1.0 + float(loop_level) * 0.48) * EndgameDirector.get_enemy_hp_mult(is_boss)
 
 func get_enemy_spd_mult() -> float:
-	return 1.0 + float(loop_level) * 0.14
+	return (1.0 + float(loop_level) * 0.14) * EndgameDirector.get_enemy_spd_mult()
 
 func get_elite_chance_bonus() -> float:
 	return minf(0.45, float(loop_level) * 0.18)
@@ -83,6 +83,9 @@ func update_dual_portals(dt: float, ppos: Vector2) -> String:
 	## Returns "", "extract", or "loop"
 	if not dual_active:
 		return ""
+	if EndgameDirector.daily_active:
+		dual_active = false
+		return "extract"
 	if _portal_grace > 0.0:
 		_portal_grace -= dt
 		return ""

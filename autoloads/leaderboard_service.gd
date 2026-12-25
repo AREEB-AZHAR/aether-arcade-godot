@@ -113,6 +113,16 @@ const SEEDED_RIVALS: Dictionary = {
 		["seed_gt_7", "RealmBreaker", 584200, 2],
 		["seed_gt_8", "ShatteredKing", 652800, 1],
 	],
+	"daily-rift": [
+		["seed_dr_1", "RiftVanguard", 16, 61200, 9],
+		["seed_dr_2", "DailyPhantom", 14, 73400, 7],
+		["seed_dr_3", "MutatorAce", 12, 85900, 6],
+		["seed_dr_4", "SeedRunner", 10, 99100, 5],
+		["seed_dr_5", "VoidChallenger", 9, 114500, 4],
+		["seed_dr_6", "HeatSeeker", 7, 132800, 3],
+		["seed_dr_7", "AstralContender", 6, 154200, 2],
+		["seed_dr_8", "RiftInitiate", 4, 179600, 1],
+	],
 }
 
 func _ready() -> void:
@@ -124,10 +134,17 @@ func _ready() -> void:
 		call_deferred("refresh_all_cloud")
 
 func refresh_all_cloud() -> void:
-	for gid in ["runeslinger", "aether-clock", "chrono-siege", "sky-forge", "abyssal-vault", "cinder-rail", "rift-blade", "astral-survivor", "gauntlet"]:
+	for gid in ["runeslinger", "aether-clock", "chrono-siege", "sky-forge", "abyssal-vault", "cinder-rail", "rift-blade", "astral-survivor", "gauntlet", "daily-rift"]:
 		refresh_leaderboard_cloud(gid)
 
+func _cloud_board_id(game_id: String) -> String:
+	if game_id == "daily-rift":
+		return "daily-rift-%s" % str(EndgameDirector.get_today_daily()["date_key"])
+	return game_id
+
 func is_wave_game(game_id: String) -> bool:
+	if game_id == "daily-rift":
+		return WAVE_GAMES.has(str(EndgameDirector.get_today_daily()["realm_id"]))
 	return WAVE_GAMES.has(game_id)
 
 func format_wave(wave: int) -> String:
@@ -148,7 +165,7 @@ func _ensure_seeded_rivals() -> void:
 			for row in SEEDED_RIVALS[gid]:
 				var suid: String = str(row[0])
 				if not bucket.has(suid):
-					if is_wave_game(gid):
+					if gid == "daily-rift" or is_wave_game(gid):
 						bucket[suid] = {
 							"uid": suid,
 							"player_name": str(row[1]),
@@ -217,7 +234,8 @@ func refresh_leaderboard_cloud(game_id: String) -> void:
 	var http := HTTPRequest.new()
 	http.timeout = 8.0
 	add_child(http)
-	var url := "https://firestore.googleapis.com/v1/projects/%s/databases/(default)/documents/leaderboards/%s/entries?pageSize=50" % [_project_id, game_id]
+	var board_id := _cloud_board_id(game_id)
+	var url := "https://firestore.googleapis.com/v1/projects/%s/databases/(default)/documents/leaderboards/%s/entries?pageSize=50" % [_project_id, board_id]
 	http.request_completed.connect(func(_r: int, code: int, _h: PackedStringArray, body: PackedByteArray) -> void:
 		http.queue_free()
 		_fetching[game_id] = false
@@ -590,7 +608,8 @@ func _commit_score_rest(game_id: String, pname: String, best_time_ms: int, runs_
 	var http := HTTPRequest.new()
 	http.timeout = 6.0
 	add_child(http)
-	var doc_path := "projects/%s/databases/(default)/documents/leaderboards/%s/entries/%s" % [_project_id, game_id, _local_uid]
+	var board_id := _cloud_board_id(game_id)
+	var doc_path := "projects/%s/databases/(default)/documents/leaderboards/%s/entries/%s" % [_project_id, board_id, _local_uid]
 	var url := "https://firestore.googleapis.com/v1/projects/%s/databases/(default)/documents:commit" % _project_id
 	var fs_fields := {
 		"uid": {"stringValue": _local_uid},

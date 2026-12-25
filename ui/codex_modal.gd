@@ -26,8 +26,8 @@ func _ready() -> void:
 	var hdr := HBoxContainer.new()
 	var title_vb := VBoxContainer.new()
 	title_vb.add_theme_constant_override("separation", 1)
-	title_vb.add_child(AetherTheme.make_label("RECORDS", 20, AetherTheme.CREAM, "cinzel_black"))
-	title_vb.add_child(AetherTheme.make_label("%d / 8 REALMS CLEARED" % StoryDirector.get_unlocked_count(), 11, AetherTheme.CYAN, "extrabold"))
+	title_vb.add_child(AetherTheme.make_label("MASTERY & RECORDS", 20, AetherTheme.CREAM, "cinzel_black"))
+	title_vb.add_child(AetherTheme.make_label("★ %d / 24 MASTERY STARS  •  %d / 8 REALMS CLEARED" % [SaveStore.get_total_mastery_stars(), StoryDirector.get_unlocked_count()], 11, AetherTheme.GOLD, "extrabold"))
 	hdr.add_child(title_vb)
 	var sp := Control.new()
 	sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -57,13 +57,15 @@ func _ready() -> void:
 		var rec := SaveStore.get_record(gid)
 		var best := str(rec.get("best_score_label", "—"))
 		var cleared := SaveStore.is_codex_unlocked(gid)
+		var m_stars := SaveStore.get_mastery_count(gid)
+		var m_heat := int(SaveStore.get_mastery(gid).get("best_heat", 0))
 		var row := PanelContainer.new()
 		row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.mouse_filter = Control.MOUSE_FILTER_PASS
 		row.add_theme_stylebox_override("panel", AetherTheme.box(
 			Color(15.0/255.0, 21.0/255.0, 38.0/255.0, 0.86),
-			Color(accent.r, accent.g, accent.b, 0.45) if cleared else Color(1, 1, 1, 0.08),
-			1, 10, 14, 9
+			AetherTheme.GOLD if m_stars >= 3 else (Color(accent.r, accent.g, accent.b, 0.45) if cleared else Color(1, 1, 1, 0.08)),
+			2 if m_stars >= 3 else 1, 10, 14, 9
 		))
 		var rh := HBoxContainer.new()
 		rh.mouse_filter = Control.MOUSE_FILTER_PASS
@@ -74,14 +76,20 @@ func _ready() -> void:
 		rvb.add_child(AetherTheme.make_label(str(g["title"]), 13, Color.WHITE, "bold"))
 		rvb.add_child(AetherTheme.make_label(StoryDirector.get_briefing(gid), 11, AetherTheme.TEXT_MUTED, "regular"))
 		rh.add_child(rvb)
-		var stat := AetherTheme.make_label(best, 13, accent if cleared else AetherTheme.TEXT_SEC, "cinzel_black", HORIZONTAL_ALIGNMENT_RIGHT)
-		stat.custom_minimum_size = Vector2(96, 0)
-		rh.add_child(stat)
+		var svb := VBoxContainer.new()
+		svb.alignment = BoxContainer.ALIGNMENT_CENTER
+		svb.add_theme_constant_override("separation", 2)
+		svb.custom_minimum_size = Vector2(118, 0)
+		var star_line := SaveStore.format_stars(gid) + (("  🔥H%d" % m_heat) if m_heat > 0 else "")
+		svb.add_child(AetherTheme.make_label(star_line, 12, AetherTheme.GOLD if m_stars > 0 else AetherTheme.TEXT_MUTED, "black", HORIZONTAL_ALIGNMENT_RIGHT))
+		svb.add_child(AetherTheme.make_label(best, 12, accent if cleared else AetherTheme.TEXT_SEC, "cinzel_black", HORIZONTAL_ALIGNMENT_RIGHT))
+		rh.add_child(svb)
 		row.add_child(rh)
 		list.add_child(row)
 
 	scroll.add_child(list)
 	root_vb.add_child(scroll)
+	root_vb.add_child(AetherTheme.make_label("★ Clear (Wave 4+)   •   ★★ S-Rank   •   ★★★ Heat 2+ / Loop 1+ / Wave 8+", 10, AetherTheme.TEXT_MUTED, "semibold", HORIZONTAL_ALIGNMENT_CENTER))
 	card.add_child(root_vb)
 	cc.add_child(card)
 	add_child(cc)

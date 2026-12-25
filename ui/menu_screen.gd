@@ -8,6 +8,7 @@ signal open_leaderboard
 signal open_settings
 signal launch_game(game_id: String)
 signal launch_gauntlet
+signal launch_daily_rift
 
 var _cards_scroll: ScrollContainer = null
 var _codex_overlay: CodexModal = null
@@ -31,12 +32,12 @@ func _ready() -> void:
 	)
 	var actions := get_node_or_null("TopBar/Actions") as HBoxContainer
 	if actions != null:
-		var unlocked := StoryDirector.get_unlocked_count()
-		_codex_btn = AetherTheme.make_button("★ Records %d/8" % unlocked, "glass", "sm")
+		_codex_btn = AetherTheme.make_button("★ Stars %d/24" % SaveStore.get_total_mastery_stars(), "glass", "sm")
 		_codex_btn.pressed.connect(_open_codex)
 		actions.add_child(_codex_btn)
 		actions.move_child(_codex_btn, 0)
-		_relic_btn = AetherTheme.make_button(_format_relic_btn(), "primary" if not SaveStore.equipped_relics.is_empty() else "glass", "sm")
+		var vault_hot := SaveStore.get_heat_level() > 0 or not SaveStore.equipped_relics.is_empty()
+		_relic_btn = AetherTheme.make_button(_format_relic_btn(), "primary" if vault_hot else "glass", "sm")
 		_relic_btn.pressed.connect(_open_relics)
 		actions.add_child(_relic_btn)
 		actions.move_child(_relic_btn, 0)
@@ -69,7 +70,10 @@ func _ready() -> void:
 	_rebuild_cards()
 
 func _format_relic_btn() -> String:
-	return "⚡ Relics %d/2" % SaveStore.equipped_relics.size()
+	var h := SaveStore.get_heat_level()
+	if h > 0:
+		return "⚡ Vault • 🔥%d" % h
+	return "⚡ Vault %d/2" % SaveStore.equipped_relics.size()
 
 func _open_relics() -> void:
 	if _relic_overlay != null:
@@ -92,7 +96,7 @@ func _open_codex() -> void:
 	cm.closed.connect(func() -> void:
 		_codex_overlay = null
 		if _codex_btn != null:
-			_codex_btn.text = "★ Records %d/8" % StoryDirector.get_unlocked_count()
+			_codex_btn.text = "★ Stars %d/24" % SaveStore.get_total_mastery_stars()
 	)
 	_codex_overlay = cm
 	add_child(cm)
@@ -134,10 +138,13 @@ func _rebuild_cards() -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 12)
 	row.mouse_filter = Control.MOUSE_FILTER_PASS
-	# Gauntlet Mode featured as a full Realm Card at the front of the deck
+	# Gauntlet Mode & Seeded Daily Rift featured as full cards at the front of the deck
 	var gcard := _make_card(GameRegistry.GAUNTLET_META, true, card_h)
 	_set_touch_pass(gcard)
 	row.add_child(gcard)
+	var dcard := _make_daily_card(card_h)
+	_set_touch_pass(dcard)
+	row.add_child(dcard)
 	for g in GameRegistry.GAMES:
 		var card := _make_card(g, false, card_h)
 		_set_touch_pass(card)
@@ -212,6 +219,19 @@ func _make_card(g: Dictionary, is_gauntlet: bool = false, card_h: float = 250.0)
 	rec_pill.add_theme_stylebox_override("panel", AetherTheme.box(Color(7.0/255.0, 10.0/255.0, 20.0/255.0, 0.84), AetherTheme.BORDER_GLASS, 1, 999, 8, 3))
 	rec_pill.add_child(AetherTheme.make_label(badge, 9, Color("#fde68a"), "extrabold"))
 	art_wrap.add_child(rec_pill)
+
+	if not is_gauntlet:
+		var m_stars := SaveStore.get_mastery_count(gid)
+		var m_heat := int(SaveStore.get_mastery(gid).get("best_heat", 0))
+		var star_txt := SaveStore.format_stars(gid) + (("  🔥H%d" % m_heat) if m_heat > 0 else "")
+		var star_pill := PanelContainer.new()
+		star_pill.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+		star_pill.offset_left = 8
+		star_pill.offset_bottom = -6
+		star_pill.grow_vertical = Control.GROW_DIRECTION_BEGIN
+		star_pill.add_theme_stylebox_override("panel", AetherTheme.box(Color(7.0/255.0, 10.0/255.0, 20.0/255.0, 0.86), AetherTheme.GOLD if m_stars >= 3 else Color(1, 1, 1, 0.16), 1, 999, 8, 2))
+		star_pill.add_child(AetherTheme.make_label(star_txt, 10, AetherTheme.GOLD if m_stars > 0 else AetherTheme.TEXT_MUTED, "black"))
+		art_wrap.add_child(star_pill)
 	col.add_child(art_wrap)
 
 	var sep := ColorRect.new()
@@ -247,4 +267,82 @@ func _make_card(g: Dictionary, is_gauntlet: bool = false, card_h: float = 250.0)
 		play_btn.pressed.connect(func() -> void: launch_game.emit(gid))
 	body.add_child(play_btn)
 
+	return card
+
+func _make_daily_card(card_h: float = 250.0) -> Control:
+	var di := EndgameDirector.get_today_daily()
+	var rid := str(di["realm_id"])
+	var rmeta := GameRegistry.find_game_by_id(rid)
+	var accent := Color("#c084fc")
+	var card := PanelContainer.new()
+	card.custom_minimum_size = Vector2(236, card_h)
+	var bg_col := Color(22.0/255.0, 10.0/255.0, 38.0/255.0, 0.95)
+	var sb_normal := AetherTheme.box(bg_col, accent, 2, 16, 0, 0, 0.60, 24)
+	var sb_hover := AetherTheme.box(bg_col, Color("#f472b6"), 2, 16, 0, 0, 0.72, 28)
+	card.add_theme_stylebox_override("panel", sb_normal)
+	card.mouse_entered.connect(func() -> void: card.add_theme_stylebox_override("panel", sb_hover))
+	card.mouse_exited.connect(func() -> void: card.add_theme_stylebox_override("panel", sb_normal))
+
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 0)
+	card.add_child(col)
+
+	var art_wrap := Control.new()
+	art_wrap.custom_minimum_size = Vector2(234, clampf(card_h * 0.43, 88.0, 108.0))
+	art_wrap.clip_contents = true
+	var art_bg := ColorRect.new()
+	art_bg.color = Color("#0c0618")
+	art_wrap.add_child(art_bg)
+	AetherTheme.fill_parent(art_bg)
+	var art := CardArtwork.new()
+	art.game_id = rid
+	art_wrap.add_child(art)
+	AetherTheme.fill_parent(art)
+
+	var gpill := PanelContainer.new()
+	gpill.position = Vector2(8, 8)
+	gpill.add_theme_stylebox_override("panel", AetherTheme.box(Color(12.0/255.0, 6.0/255.0, 28.0/255.0, 0.88), accent, 1, 999, 8, 3))
+	gpill.add_child(AetherTheme.make_label("☄ DAILY RIFT", 9, Color("#f5d0fe"), "black"))
+	art_wrap.add_child(gpill)
+
+	var dpill := PanelContainer.new()
+	dpill.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	dpill.offset_right = -8
+	dpill.offset_top = 8
+	dpill.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	dpill.add_theme_stylebox_override("panel", AetherTheme.box(Color(12.0/255.0, 6.0/255.0, 28.0/255.0, 0.88), AetherTheme.GOLD, 1, 999, 8, 3))
+	dpill.add_child(AetherTheme.make_label("2× ✦ • " + str(di["date_key"]).substr(5), 9, Color("#fde047"), "black"))
+	art_wrap.add_child(dpill)
+	col.add_child(art_wrap)
+
+	var sep := ColorRect.new()
+	sep.color = Color(0.75, 0.52, 0.99, 0.25)
+	sep.custom_minimum_size = Vector2(0, 1)
+	col.add_child(sep)
+
+	var body_pad := MarginContainer.new()
+	body_pad.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	body_pad.add_theme_constant_override("margin_left", 14)
+	body_pad.add_theme_constant_override("margin_right", 14)
+	body_pad.add_theme_constant_override("margin_top", 12)
+	body_pad.add_theme_constant_override("margin_bottom", 12)
+	col.add_child(body_pad)
+
+	var body := VBoxContainer.new()
+	body.add_theme_constant_override("separation", 6)
+	body_pad.add_child(body)
+
+	var rshort := str(rmeta.get("title", rid)).split(":")[0].to_upper()
+	var title := AetherTheme.make_label("DAILY: " + rshort, 14, Color("#f5d0fe"), "cinzel_black")
+	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	body.add_child(title)
+
+	var desc := AetherTheme.make_label(str(di["banner"]) + "\nShared UTC seed & daily board.", 11, AetherTheme.TEXT_SEC, "semibold")
+	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	desc.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	body.add_child(desc)
+
+	var play_btn := AetherTheme.make_button("☄  ENTER DAILY RIFT", "accent", "play", accent)
+	play_btn.pressed.connect(func() -> void: launch_daily_rift.emit())
+	body.add_child(play_btn)
 	return card

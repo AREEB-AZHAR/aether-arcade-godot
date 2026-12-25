@@ -153,7 +153,8 @@ func _seed_world(keep_build: bool = false) -> void:
 	}
 	_cam.snap_to(-620.0, 0.0)
 
-	var hp_m := _events.get_enemy_hp_mult()
+	var hp_m := _events.get_enemy_hp_mult(false)
+	var boss_hp_m := _events.get_enemy_hp_mult(true)
 	var el_b := _events.get_elite_chance_bonus()
 	# 3 Escort Sky-Frigates + Drone Wings
 	var frig_pos := [Vector2(-120.0, -420.0), Vector2(-80.0, 420.0), Vector2(420.0, -340.0)]
@@ -161,7 +162,7 @@ func _seed_world(keep_build: bool = false) -> void:
 		var fp: Vector2 = frig_pos[i]
 		_enemies.append({
 			"type": "frigate", "x": fp.x, "y": fp.y, "vx": 0.0, "vy": 0.0,
-			"hp": roundf(220.0 * hp_m), "max_hp": roundf(220.0 * hp_m), "r": 34.0, "angle": PI,
+			"hp": roundf(220.0 * boss_hp_m), "max_hp": roundf(220.0 * boss_hp_m), "r": 34.0, "angle": PI,
 			"fire_cd": 0.9 + float(i) * 0.3, "detect_range": 660.0, "alerted": false,
 			"hit_flash": 0.0, "phase_t": float(i) * 1.4,
 			"recoil": 0.0, "anim_t": float(i) * 0.7, "atk_anim": 0.0, "atk_dur": 0.24,
@@ -181,7 +182,7 @@ func _seed_world(keep_build: bool = false) -> void:
 	# The Aether Dreadnought Boss (East Sky-Dock)
 	_enemies.append({
 		"type": "boss", "x": 660.0, "y": 0.0, "vx": 0.0, "vy": 0.0,
-		"hp": roundf(960.0 * hp_m), "max_hp": roundf(960.0 * hp_m), "r": 64.0, "angle": PI,
+		"hp": roundf(960.0 * boss_hp_m), "max_hp": roundf(960.0 * boss_hp_m), "r": 64.0, "angle": PI,
 		"fire_cd": 1.2, "volley_idx": 0, "detect_range": 860.0, "alerted": false,
 		"hit_flash": 0.0, "phase_t": 0.0,
 		"recoil": 0.0, "anim_t": 0.0, "atk_anim": 0.0, "atk_dur": 0.28,
@@ -639,6 +640,8 @@ func _update_enemy_orbs(dt: float) -> void:
 		i -= 1
 
 func _update_enemies(dt: float) -> void:
+	dt *= _events.get_enemy_spd_mult()
+	var enraged_b := EndgameDirector.get_enemy_hp_mult(true) > 1.0
 	var px := float(_player["x"]); var py := float(_player["y"])
 	for e in _enemies:
 		var dx := px - float(e["x"]); var dy := py - float(e["y"])
@@ -647,7 +650,8 @@ func _update_enemies(dt: float) -> void:
 		if not bool(e["alerted"]) and dist_sq > dr * dr * 1.6 and float(e["hit_flash"]) <= 0.0:
 			continue
 		e["hit_flash"] = maxf(0.0, float(e["hit_flash"]) - dt)
-		e["fire_cd"] = maxf(0.0, float(e["fire_cd"]) - dt)
+		var b_rate := 1.24 if (enraged_b and (str(e["type"]) == "boss" or str(e["type"]) == "frigate")) else 1.0
+		e["fire_cd"] = maxf(0.0, float(e["fire_cd"]) - dt * b_rate)
 		e["atk_anim"] = maxf(0.0, float(e["atk_anim"]) - dt)
 		e["recoil"] = maxf(0.0, float(e["recoil"]) - dt * 28.0)
 		e["anim_t"] = float(e["anim_t"]) + dt

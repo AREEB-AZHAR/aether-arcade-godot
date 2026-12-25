@@ -68,6 +68,7 @@ func show_menu() -> void:
 	scr.open_settings.connect(func() -> void: _open_hub_settings("runeslinger"))
 	scr.launch_game.connect(launch_game)
 	scr.launch_gauntlet.connect(launch_gauntlet)
+	scr.launch_daily_rift.connect(launch_daily_rift)
 	_current_screen = scr
 	_screen_host.add_child(scr)
 
@@ -101,6 +102,19 @@ func launch_gauntlet() -> void:
 	var shell := (load("res://ui/game_shell.tscn") as PackedScene).instantiate() as GameShell
 	shell.gauntlet_mode = true
 	shell.game_id = GameRegistry.GAUNTLET_ORDER[0]
+	shell.exit_to_menu.connect(show_menu)
+	shell.open_leaderboard.connect(show_leaderboard)
+	_current_screen = shell
+	add_child(shell)
+
+func launch_daily_rift() -> void:
+	_clear_current()
+	_hub_bg.visible = false
+	_hub_layer.visible = false
+	var di := EndgameDirector.start_daily()
+	var shell := (load("res://ui/game_shell.tscn") as PackedScene).instantiate() as GameShell
+	shell.daily_mode = true
+	shell.game_id = str(di["realm_id"])
 	shell.exit_to_menu.connect(show_menu)
 	shell.open_leaderboard.connect(show_leaderboard)
 	_current_screen = shell

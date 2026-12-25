@@ -9,6 +9,7 @@ signal open_leaderboard(game_id: String)
 signal exit_to_menu
 
 var game_id: String = "rift-blade"
+var source_realm_id: String = ""
 var realm_title: String = ""
 var accent_color: Color = Color("#ec4899")
 var wave_reached: int = 1
@@ -16,9 +17,14 @@ var subtitle: String = ""
 var run_stats: Dictionary = {}
 var is_defeat_run: bool = false
 var sparks_earned: int = 0
+var heat_level: int = 0
+var is_daily: bool = false
 var near_miss: String = ""
 var build_items: Array = []
 var _new_relic: Dictionary = {}
+var _mastery_res: Dictionary = {}
+var _rank_info: Dictionary = {}
+var _spark_mult: float = 1.0
 var _relic_modal: RelicModal = null
 
 var _result: Dictionary = {}
@@ -28,15 +34,20 @@ var _modal_layer: Control
 func _ready() -> void:
 	AetherTheme.fill_parent(self)
 	mouse_filter = Control.MOUSE_FILTER_STOP
+	var mastery_gid := source_realm_id if not source_realm_id.is_empty() else game_id
+	_rank_info = CombatJuice.compute_style_rank(true, maxi(1, wave_reached), int(run_stats.get("best_combo", 0)), int(run_stats.get("parries", 0)))
 	if not is_defeat_run:
 		_result = LeaderboardService.submit_stage_completion(game_id, maxi(1, wave_reached))
 		if wave_reached >= 3:
-			StoryDirector.unlock_realm_codex(game_id)
+			StoryDirector.unlock_realm_codex(mastery_gid)
 		if wave_reached >= 4:
-			_new_relic = RelicEngine.unlock_for_realm(game_id)
+			_new_relic = RelicEngine.unlock_for_realm(mastery_gid)
+		_mastery_res = SaveStore.record_mastery(mastery_gid, wave_reached >= 4, str(_rank_info["grade"]), heat_level, 0, wave_reached)
 	else:
 		_result = {}
+	_spark_mult = EndgameDirector.get_spark_mult()
 	if sparks_earned > 0:
+		sparks_earned = int(roundf(float(sparks_earned) * _spark_mult))
 		SaveStore.add_sparks(sparks_earned)
 	if near_miss.is_empty():
 		near_miss = RelicEngine.get_next_unlock_hint()
@@ -103,8 +114,8 @@ func _build_modal(is_new_best: bool) -> void:
 	pill_c.add_child(pill)
 	vb.add_child(pill_c)
 
-	# Title + Near-Miss Hook + Style Rank badge (S / A / B / C)
-	var rank_info := CombatJuice.compute_style_rank(true, maxi(1, wave_reached), int(run_stats.get("best_combo", 0)), int(run_stats.get("parries", 0)))
+	# Title + Near-Miss Hook + Style Rank badge (S / A / B / C) + Mastery Stars
+	var rank_info := _rank_info if not _rank_info.is_empty() else CombatJuice.compute_style_rank(true, maxi(1, wave_reached), int(run_stats.get("best_combo", 0)), int(run_stats.get("parries", 0)))
 	var title_txt := "★ NEW BEST WAVE!" if is_new_best else ("DOWNED — STILL PAID OUT" if is_defeat_run else "RUN SUMMARY")
 	vb.add_child(AetherTheme.make_label(title_txt, 22, AetherTheme.GOLD if is_new_best else Color("#fb7185"), "cinzel_black", HORIZONTAL_ALIGNMENT_CENTER))
 	var rrow := HBoxContainer.new()
@@ -116,10 +127,24 @@ func _build_modal(is_new_best: bool) -> void:
 	rpill.add_child(AetherTheme.make_label("RANK %s • %s" % [str(rank_info["grade"]), str(rank_info["note"])], 11, rcol, "cinzel_black", HORIZONTAL_ALIGNMENT_CENTER))
 	rrow.add_child(rpill)
 	if sparks_earned > 0:
+		var m_note := (" (×%.1f)" % _spark_mult) if _spark_mult > 1.05 else ""
 		var spill := PanelContainer.new()
 		spill.add_theme_stylebox_override("panel", AetherTheme.box(Color(0.98, 0.75, 0.14, 0.16), AetherTheme.GOLD, 1, 12, 12, 4))
-		spill.add_child(AetherTheme.make_label("+%d ✦ SPARKS  (Total %d)" % [sparks_earned, SaveStore.sparks], 11, Color("#fde68a"), "black", HORIZONTAL_ALIGNMENT_CENTER))
+		spill.add_child(AetherTheme.make_label("+%d ✦%s (Total %d)" % [sparks_earned, m_note, SaveStore.sparks], 11, Color("#fde68a"), "black", HORIZONTAL_ALIGNMENT_CENTER))
 		rrow.add_child(spill)
+	if is_daily or heat_level > 0:
+		var hpill := PanelContainer.new()
+		var hcol := Color("#c084fc") if is_daily else Color("#f97316")
+		hpill.add_theme_stylebox_override("panel", AetherTheme.box(Color(hcol.r, hcol.g, hcol.b, 0.18), hcol, 1, 12, 10, 4))
+		hpill.add_child(AetherTheme.make_label("☄ DAILY" if is_daily else ("🔥 HEAT %d" % heat_level), 10, hcol, "black", HORIZONTAL_ALIGNMENT_CENTER))
+		rrow.add_child(hpill)
+	if not is_defeat_run:
+		var mastery_gid := source_realm_id if not source_realm_id.is_empty() else game_id
+		var ne := int(_mastery_res.get("newly_earned", 0))
+		var mpill := PanelContainer.new()
+		mpill.add_theme_stylebox_override("panel", AetherTheme.box(Color(0.98, 0.75, 0.14, 0.16), AetherTheme.GOLD, 1, 12, 10, 4))
+		mpill.add_child(AetherTheme.make_label(SaveStore.format_stars(mastery_gid) + ((" +%d!" % ne) if ne > 0 else ""), 11, AetherTheme.GOLD, "black", HORIZONTAL_ALIGNMENT_CENTER))
+		rrow.add_child(mpill)
 	vb.add_child(rrow)
 	if not _new_relic.is_empty():
 		var nr_p := PanelContainer.new()
@@ -205,14 +230,14 @@ func _build_modal(is_new_best: bool) -> void:
 	brow.add_theme_constant_override("separation", 10)
 	var retry_btn := AetherTheme.make_button("↻ RUN IT BACK (R)", "primary", "md")
 	retry_btn.pressed.connect(func() -> void: play_again.emit())
-	var rel_btn := AetherTheme.make_button("⚡ Relics %d/2" % SaveStore.equipped_relics.size(), "glass", "md")
+	var rel_btn := AetherTheme.make_button(("⚡ Vault • 🔥%d" % SaveStore.get_heat_level()) if SaveStore.get_heat_level() > 0 else "⚡ Vault", "glass", "md")
 	rel_btn.pressed.connect(func() -> void:
 		if _relic_modal != null: return
 		AudioFX.play("ui_click")
 		var rm := RelicModal.new()
 		rm.closed.connect(func() -> void:
 			_relic_modal = null
-			rel_btn.text = "⚡ Relics %d/2" % SaveStore.equipped_relics.size()
+			rel_btn.text = ("⚡ Vault • 🔥%d" % SaveStore.get_heat_level()) if SaveStore.get_heat_level() > 0 else "⚡ Vault"
 		)
 		_relic_modal = rm
 		add_child(rm)

@@ -9,12 +9,15 @@ signal open_leaderboard(game_id: String)
 
 var game_id: String = "runeslinger"
 var gauntlet_mode: bool = false
+var daily_mode: bool = false
 var _gauntlet_idx: int = 0
 var _gauntlet_elapsed_ms: float = 0.0
 var _gauntlet_splits: Array[String] = []
 var _gauntlet_last_msec: int = 0
 var _gauntlet_pill: PanelContainer = null
 var _gauntlet_lbl: Label = null
+var _endgame_pill: PanelContainer = null
+var _endgame_lbl: Label = null
 var _meta: Dictionary = {}
 var _realm_node: Node = null
 var _paused: bool = false
@@ -48,6 +51,8 @@ func _ready() -> void:
 	_wire_shell_ui()
 	if gauntlet_mode:
 		_mount_gauntlet_pill()
+	elif daily_mode or SaveStore.get_heat_level() > 0:
+		_mount_endgame_pill()
 	_mount_realm(false)
 	_mount_touch_controls()
 	_mount_story_hud()
@@ -70,6 +75,25 @@ func _mount_gauntlet_pill() -> void:
 	_gauntlet_lbl = AetherTheme.make_label("GAUNTLET 1/4 • 0.00s", 11, AetherTheme.GOLD, "black", HORIZONTAL_ALIGNMENT_CENTER)
 	_gauntlet_pill.add_child(_gauntlet_lbl)
 	pill_wrap.add_child(_gauntlet_pill)
+	_ui_layer.add_child(pill_wrap)
+
+func _mount_endgame_pill() -> void:
+	var pill_wrap := CenterContainer.new()
+	pill_wrap.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	pill_wrap.offset_top = 48
+	pill_wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_endgame_pill = PanelContainer.new()
+	var is_d := daily_mode
+	var bcol := Color("#c084fc") if is_d else Color("#f97316")
+	_endgame_pill.add_theme_stylebox_override("panel", AetherTheme.box(Color(10.0/255.0, 8.0/255.0, 24.0/255.0, 0.88), bcol, 1, 999, 14, 4))
+	var txt := ""
+	if is_d:
+		txt = "☄ DAILY RIFT  •  %s  •  %.1f× ✦" % [str(EndgameDirector.daily_info.get("banner", "")), EndgameDirector.get_spark_mult()]
+	else:
+		txt = "🔥 HEAT %d  •  %.2f× ✦ SPARKS" % [SaveStore.get_heat_level(), EndgameDirector.get_spark_mult()]
+	_endgame_lbl = AetherTheme.make_label(txt, 10, Color("#f5d0fe") if is_d else Color("#fed7aa"), "black", HORIZONTAL_ALIGNMENT_CENTER)
+	_endgame_pill.add_child(_endgame_lbl)
+	pill_wrap.add_child(_endgame_pill)
 	_ui_layer.add_child(pill_wrap)
 
 func _mount_touch_controls() -> void:
@@ -110,6 +134,8 @@ func _wire_shell_ui() -> void:
 	_restart_btn.pressed.connect(func() -> void:
 		AudioFX.play("ui_click")
 		_set_paused(false)
+		if daily_mode:
+			EndgameDirector.start_daily()
 		if _story_hud != null:
 			_story_hud.clear_transmissions()
 		if _realm_node != null and _realm_node.has_method("restart_run"):
@@ -238,9 +264,12 @@ func _on_realm_failed(stats: Dictionary) -> void:
 		_touch_controls.visible = false
 	var we := WaveEndOverlay.new()
 	we.is_defeat_run = true
-	we.game_id = game_id
-	we.realm_title = str(_meta.get("title", ""))
-	we.accent_color = _meta.get("accent_color", AetherTheme.GOLD)
+	we.game_id = "daily-rift" if daily_mode else game_id
+	we.source_realm_id = game_id
+	we.heat_level = EndgameDirector.get_active_heat_level()
+	we.is_daily = daily_mode
+	we.realm_title = ("DAILY RIFT: " + str(_meta.get("title", ""))) if daily_mode else str(_meta.get("title", ""))
+	we.accent_color = Color("#c084fc") if daily_mode else _meta.get("accent_color", AetherTheme.GOLD)
 	we.run_stats = stats
 	we.sparks_earned = maxi(15, int(stats.get("sparks", 25)))
 	we.near_miss = str(stats.get("near_miss", ""))
@@ -250,6 +279,8 @@ func _on_realm_failed(stats: Dictionary) -> void:
 		AudioFX.play("ui_click")
 		we.queue_free()
 		_active_overlay = null
+		if daily_mode:
+			EndgameDirector.start_daily()
 		if _story_hud != null:
 			_story_hud.clear_transmissions()
 		if _realm_node != null and _realm_node.has_method("restart_run"):
@@ -271,13 +302,16 @@ func _on_realm_failed(stats: Dictionary) -> void:
 func _on_realm_victory(elapsed_ms: int, subtitle: String) -> void:
 	if _active_overlay != null:
 		return
-	var target_id := "gauntlet" if gauntlet_mode else game_id
+	var target_id := "gauntlet" if gauntlet_mode else ("daily-rift" if daily_mode else game_id)
 	var final_ms := maxi(3000, int(roundf(_gauntlet_elapsed_ms))) if gauntlet_mode else elapsed_ms
 	var final_sub := subtitle
 	if gauntlet_mode:
 		var short_tag: String = str({"runeslinger": "RS", "aether-clock": "AC", "chrono-siege": "CS", "sky-forge": "SF", "abyssal-vault": "AV", "cinder-rail": "CR"}.get(game_id, game_id))
 		_gauntlet_splits.append("%s %s" % [short_tag, LeaderboardService.format_duration_ms(elapsed_ms)])
 		final_sub = "%d-Realm Gauntlet Cleared! (" % GameRegistry.GAUNTLET_ORDER.size() + " • ".join(_gauntlet_splits) + ")"
+	elif daily_mode:
+		var d_ban := str(EndgameDirector.daily_info.get("banner", ""))
+		final_sub = (d_ban if final_sub.is_empty() else ("%s • %s" % [d_ban, final_sub]))
 	var is_wave := LeaderboardService.is_wave_game(target_id)
 	var record_label := LeaderboardService.format_wave(final_ms) if is_wave else LeaderboardService.format_duration_ms(final_ms)
 	SaveStore.record_result(target_id, not is_wave, record_label, float(final_ms), not is_wave)
@@ -287,8 +321,11 @@ func _on_realm_victory(elapsed_ms: int, subtitle: String) -> void:
 	if is_wave:
 		var we := WaveEndOverlay.new()
 		we.game_id = target_id
-		we.realm_title = str(_meta.get("title", ""))
-		we.accent_color = _meta.get("accent_color", AetherTheme.GOLD)
+		we.source_realm_id = game_id
+		we.heat_level = EndgameDirector.get_active_heat_level()
+		we.is_daily = daily_mode
+		we.realm_title = ("DAILY RIFT: " + str(_meta.get("title", ""))) if daily_mode else str(_meta.get("title", ""))
+		we.accent_color = Color("#c084fc") if daily_mode else _meta.get("accent_color", AetherTheme.GOLD)
 		we.wave_reached = maxi(1, final_ms)
 		we.subtitle = final_sub
 		if _realm_node != null and _realm_node.has_method("get_run_stats"):
@@ -302,6 +339,8 @@ func _on_realm_victory(elapsed_ms: int, subtitle: String) -> void:
 			AudioFX.play("ui_click")
 			we.queue_free()
 			_active_overlay = null
+			if daily_mode:
+				EndgameDirector.start_daily()
 			if _story_hud != null:
 				_story_hud.clear_transmissions()
 			if _realm_node != null and _realm_node.has_method("restart_run"):
@@ -323,8 +362,11 @@ func _on_realm_victory(elapsed_ms: int, subtitle: String) -> void:
 	var packed := load("res://ui/victory_overlay.tscn") as PackedScene
 	var vo := packed.instantiate() as VictoryOverlay
 	vo.game_id = target_id
-	vo.realm_title = "SHATTERED REALMS GAUNTLET" if gauntlet_mode else str(_meta.get("title", ""))
-	vo.accent_color = AetherTheme.GOLD if gauntlet_mode else _meta.get("accent_color", AetherTheme.GOLD)
+	vo.source_realm_id = game_id
+	vo.heat_level = EndgameDirector.get_active_heat_level()
+	vo.is_daily = daily_mode
+	vo.realm_title = "SHATTERED REALMS GAUNTLET" if gauntlet_mode else (("DAILY RIFT: " + str(_meta.get("title", ""))) if daily_mode else str(_meta.get("title", "")))
+	vo.accent_color = AetherTheme.GOLD if gauntlet_mode else (Color("#c084fc") if daily_mode else _meta.get("accent_color", AetherTheme.GOLD))
 	vo.elapsed_ms = final_ms
 	vo.subtitle = final_sub
 	if _realm_node != null:
@@ -352,6 +394,8 @@ func _on_realm_victory(elapsed_ms: int, subtitle: String) -> void:
 				_touch_controls.game_id = game_id
 			_mount_realm(false)
 		elif _realm_node != null and _realm_node.has_method("restart_run"):
+			if daily_mode:
+				EndgameDirector.start_daily()
 			if _story_hud != null:
 				_story_hud.clear_transmissions()
 			_realm_node.call("restart_run")
@@ -455,6 +499,8 @@ func _process(delta: float) -> void:
 		if playing:
 			_gauntlet_elapsed_ms += wdt
 			_gauntlet_lbl.text = "✦ GAUNTLET %d/%d • %s" % [_gauntlet_idx + 1, GameRegistry.GAUNTLET_ORDER.size(), LeaderboardService.format_duration_ms(int(roundf(_gauntlet_elapsed_ms)))]
+	if _endgame_pill != null:
+		_endgame_pill.visible = playing
 	if _story_hud != null:
 		if playing:
 			_story_poll_t += delta
@@ -487,6 +533,8 @@ func _process(delta: float) -> void:
 		_fps_frames = 0
 
 func _exit_tree() -> void:
+	if daily_mode:
+		EndgameDirector.stop_daily()
 	AudioFX.set_music_energy(1.0)
 	SpriteAtlas.unload_all_state_sheets()
 
