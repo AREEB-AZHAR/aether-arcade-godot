@@ -214,8 +214,8 @@ func _seed_world(keep_build: bool = false) -> void:
 		"detect_range": 860.0, "alerted": false, "hit_flash": 0.0, "phase_t": 0.0,
 		"recoil": 0.0, "anim_t": 0.0, "atk_anim": 0.0, "atk_dur": 0.28,
 	})
-	# 4 Sculpted Basalt Sanctuary Pillars (open floor cover, zero wall overlap)
-	for pp: Vector2 in [Vector2(-540.0, -140.0), Vector2(-540.0, 140.0), Vector2(0.0, 0.0), Vector2(330.0, 0.0)]:
+	# 4 Sculpted Basalt Sanctuary Pillars (framed off y=0 so central Nave corridor stays wide open!)
+	for pp: Vector2 in [Vector2(-540.0, -140.0), Vector2(-540.0, 140.0), Vector2(15.0, -110.0), Vector2(320.0, 110.0)]:
 		_pillars.append({"x": pp.x, "y": pp.y, "r": 30.0})
 	# 6 Tethered Naval Mines (shoot or Sonar-pulse to chain-detonate!)
 	for mp: Vector2 in [Vector2(-260.0, -340.0), Vector2(-240.0, 340.0), Vector2(240.0, -270.0), Vector2(240.0, 270.0), Vector2(600.0, -240.0), Vector2(600.0, 240.0)]:
@@ -376,9 +376,9 @@ func _input(event: InputEvent) -> void:
 	if not is_gameplay_active():
 		return
 	if event is InputEventMouseButton:
-		if SettingsStore.should_show_touch_controls():
-			return
 		var mb := event as InputEventMouseButton
+		if SettingsStore.is_emulated_mouse(mb):
+			return
 		if mb.button_index == MOUSE_BUTTON_LEFT:
 			_mouse_firing = mb.pressed
 		elif mb.button_index == MOUSE_BUTTON_RIGHT and mb.pressed:
@@ -406,12 +406,12 @@ func _process(_delta: float) -> void:
 	_world_draw.queue_redraw()
 	_overlay_draw.queue_redraw()
 	_radar_accum += wall_dt
-	if _radar_draw != null and _radar_accum >= SettingsStore.get_minimap_interval():
+	if _radar_draw != null and _radar_accum >= 0.15:
 		_radar_accum = 0.0
 		_radar_draw.queue_redraw()
 
 func _physics_process(raw_dt: float) -> void:
-	if _shell_paused or _drafting or not _started:
+	if _shell_paused or _drafting or not _started or (_over and not _victory_slow_mo):
 		return
 	if _hitstop_timer > 0.0:
 		_hitstop_timer = maxf(0.0, _hitstop_timer - raw_dt)
@@ -605,6 +605,8 @@ func _step(dt: float) -> void:
 func _update_bullets(dt: float, tight: Rect2) -> void:
 	var i := _bullets.size() - 1
 	while i >= 0:
+		if _over or _bullets.is_empty(): return
+		if i >= _bullets.size(): i = _bullets.size() - 1; continue
 		var b := _bullets[i]
 		b["life"] = float(b["life"]) - dt
 		if float(b["life"]) <= 0.0:
@@ -622,6 +624,7 @@ func _update_bullets(dt: float, tight: Rect2) -> void:
 			_bullets.remove_at(i); i -= 1; continue
 		var hit_sm := false
 		for sm in _sea_mines.duplicate():
+			if not _sea_mines.has(sm): continue
 			var smr := float(sm["r"]) + float(b["r"])
 			if Vector2(nx - float(sm["x"]), ny - float(sm["y"])).length_squared() <= smr * smr:
 				sm["hp"] = float(sm["hp"]) - float(b["dmg"]); sm["flash"] = 0.09
@@ -629,9 +632,11 @@ func _update_bullets(dt: float, tight: Rect2) -> void:
 					_detonate_sea_mine(sm)
 				hit_sm = true; break
 		if hit_sm:
-			_bullets.remove_at(i); i -= 1; continue
+			if i < _bullets.size() and _bullets[i] == b: _bullets.remove_at(i)
+			i -= 1; continue
 		var hit := false
 		for e in _enemies.duplicate():
+			if not _enemies.has(e): continue
 			var er := float(e["r"]) + float(b["r"])
 			if Vector2(nx - float(e["x"]), ny - float(e["y"])).length_squared() <= er * er:
 				if str(e["type"]) == "boss" and not _boss_exposed:
@@ -641,7 +646,8 @@ func _update_bullets(dt: float, tight: Rect2) -> void:
 					_damage_enemy(e, float(b["dmg"]))
 				if not bool(b.get("pierce", false)):
 					hit = true; break
-		if hit:
+		if _over or _bullets.is_empty(): return
+		if hit and i < _bullets.size() and _bullets[i] == b:
 			_bullets.remove_at(i)
 		i -= 1
 
@@ -649,6 +655,8 @@ func _update_mines(dt: float) -> void:
 	var px := float(_player["x"]); var py := float(_player["y"])
 	var i := _mines.size() - 1
 	while i >= 0:
+		if _over or _mines.is_empty(): return
+		if i >= _mines.size(): i = _mines.size() - 1; continue
 		var m := _mines[i]
 		m["life"] = float(m["life"]) - dt
 		if float(m["life"]) <= 0.0:
@@ -665,14 +673,16 @@ func _update_mines(dt: float) -> void:
 		if Vector2(float(m["x"]) - px, float(m["y"]) - py).length() < float(m["r"]) + 15.0:
 			if float(_player["invuln"]) <= 0.0 and float(_player["jet_timer"]) <= 0.0:
 				_damage_player(float(m["dmg"]))
-				_mines.remove_at(i)
+				if i < _mines.size() and _mines[i] == m: _mines.remove_at(i)
+				if _over: return
 		i -= 1
 
 func _update_enemies(dt: float) -> void:
 	dt *= _events.get_enemy_spd_mult()
 	var enraged_b := EndgameDirector.get_enemy_hp_mult(true) > 1.0
 	var px := float(_player["x"]); var py := float(_player["y"])
-	for e in _enemies:
+	for e in _enemies.duplicate():
+		if _over or not _enemies.has(e): continue
 		var dx := px - float(e["x"]); var dy := py - float(e["y"])
 		var dist_sq := dx * dx + dy * dy
 		var dr := float(e["detect_range"])
@@ -887,7 +897,7 @@ func _damage_enemy(e: Dictionary, dmg: float, is_crit_in: bool = false, is_heavy
 	else:
 		AudioFX.play_hit(_combo.count)
 	CombatJuice.trigger_haptic("crit" if is_crit else "hit")
-	if float(e["hp"]) <= 0.0:
+	if float(e["hp"]) <= 0.0 and _enemies.has(e):
 		var ex := float(e["x"]); var ey := float(e["y"]); var etype := str(e["type"])
 		var aff := str(e.get("elite", "")); var max_hp_e := float(e["max_hp"])
 		_enemies.erase(e); _kills += 1; _combo.register_kill()
@@ -956,6 +966,8 @@ func _damage_player(dmg: float) -> void:
 		if _relics.try_chrono_rewind(_player, _fx, _pulse, _cam):
 			return
 		_over = true; _mouse_firing = false
+		_player["vx"] = 0.0; _player["vy"] = 0.0
+		_update_hud()
 		run_failed.emit(get_run_stats())
 
 func get_run_stats() -> Dictionary:

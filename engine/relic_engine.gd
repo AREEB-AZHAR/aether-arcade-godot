@@ -142,12 +142,10 @@ func update(dt: float, ppos: Vector2, enemies: Array, fx: ParticleSystem, hit_cb
 	# 2. Permanent Solar Orbit blades (2 blades orbiting player)
 	if has("solar_orbit"):
 		orbit_angle += dt * 3.4
-		for k in _blade_cds.keys():
-			var nv := float(_blade_cds[k]) - dt
-			if nv <= 0.0:
-				_blade_cds.erase(k)
-			else:
-				_blade_cds[k] = nv
+		for e in enemies:
+			var ocd := float(e.get("_orbit_cd", 0.0))
+			if ocd > 0.0:
+				e["_orbit_cd"] = maxf(0.0, ocd - dt)
 		var center := ppos + Vector2(0.0, y_off)
 		for bi in range(2):
 			var a := orbit_angle + float(bi) * PI
@@ -155,13 +153,12 @@ func update(dt: float, ppos: Vector2, enemies: Array, fx: ParticleSystem, hit_cb
 			for e in enemies.duplicate():
 				if not enemies.has(e) or float(e.get("hp", 0.0)) <= 0.0:
 					continue
-				var eid: int = hash(e)
-				if _blade_cds.has(eid):
+				if float(e.get("_orbit_cd", 0.0)) > 0.0:
 					continue
 				var ep := Vector2(float(e["x"]), float(e["y"]) + y_off)
 				var hr := float(e.get("r", 22.0)) + 16.0
 				if bp.distance_squared_to(ep) <= hr * hr:
-					_blade_cds[eid] = 0.42
+					e["_orbit_cd"] = 0.42
 					fx.spawn_burst(ep.x, ep.y, Color("#eab308"), 5, 130.0)
 					hit_cb.call(e, 24.0)
 	# 3. Decay relic visual arcs, slashes & tethers + tick relic_stun
@@ -223,7 +220,7 @@ func on_hit(origin: Vector2, target: Dictionary, dmg: float, is_crit: bool, enem
 				var d2 := cur.distance_squared_to(Vector2(float(e["x"]), float(e["y"])))
 				if d2 < best_d2:
 					best_d2 = d2; best = e
-			if best.is_empty():
+			if best.is_empty() or not enemies.has(best):
 				break
 			visited.append(best)
 			var bp := Vector2(float(best["x"]), float(best["y"]))

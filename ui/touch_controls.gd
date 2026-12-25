@@ -190,6 +190,7 @@ func _input(event: InputEvent) -> void:
 				_move_touch_id = -1
 				_move_knob = Vector2.ZERO
 				SettingsStore.touch_move = Vector2.ZERO
+				get_viewport().set_input_as_handled()
 				queue_redraw()
 			elif te.index == _aim_touch_id:
 				_aim_touch_id = -1
@@ -198,12 +199,14 @@ func _input(event: InputEvent) -> void:
 				SettingsStore.touch_shoot_held = false
 				SettingsStore.touch_aiming = false
 				action_triggered.emit("shoot", false)
+				get_viewport().set_input_as_handled()
 				queue_redraw()
 			elif _btn_touches.has(te.index):
 				var act: String = str(_btn_touches[te.index])
 				_btn_touches.erase(te.index)
 				_btn_pressed[act] = false
 				action_triggered.emit(act, false)
+				get_viewport().set_input_as_handled()
 				queue_redraw()
 	elif event is InputEventScreenDrag:
 		var de := event as InputEventScreenDrag
@@ -217,6 +220,7 @@ func _input(event: InputEvent) -> void:
 					d = d.normalized() * mr
 				_move_knob = d
 				SettingsStore.touch_move = Vector2.ZERO if d.length() < 8.0 else d / mr
+			get_viewport().set_input_as_handled()
 			queue_redraw()
 		elif de.index == _aim_touch_id:
 			var d := de.position - _aim_origin
@@ -227,6 +231,7 @@ func _input(event: InputEvent) -> void:
 				_aim_dragging = true
 				SettingsStore.touch_aim = d.normalized()
 				SettingsStore.touch_aiming = true
+			get_viewport().set_input_as_handled()
 			queue_redraw()
 
 func _draw() -> void:

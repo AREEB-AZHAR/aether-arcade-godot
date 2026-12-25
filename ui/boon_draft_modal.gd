@@ -73,6 +73,7 @@ func open_draft(choices: Array[Dictionary], header: String = "CHOOSE A BOON", su
 		dl.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		cvb.add_child(dl)
 		var btn := AetherTheme.make_button("[%d] PICK" % (i + 1), "primary" if has_duo else "accent", "sm", AetherTheme.GOLD if has_duo else col)
+		btn.focus_mode = Control.FOCUS_NONE
 		var bid := str(b["id"])
 		btn.pressed.connect(func() -> void: _select_id(bid))
 		cvb.add_child(btn)

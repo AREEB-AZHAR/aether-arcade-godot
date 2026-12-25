@@ -112,6 +112,9 @@ func _wire_shell_ui() -> void:
 	# Settings and Menu live inside the Pause modal — keep only a clean Pause button during active gameplay
 	_shell_settings_btn.visible = false
 	_menu_btn.visible = false
+	for b_ctrl: Button in [_pause_btn, _shell_settings_btn, _menu_btn, _resume_btn, _pause_settings_btn, _restart_btn, _exit_btn]:
+		if b_ctrl != null:
+			b_ctrl.focus_mode = Control.FOCUS_NONE
 	if _controls_bar != null:
 		_controls_bar.visible = false
 	_shell_settings_btn.pressed.connect(_open_settings)
@@ -433,11 +436,12 @@ func _poll_story_objective() -> void:
 			else:
 				_story_hud.set_objective("SHRINES  %d/3" % sh, "p1", true)
 		"aether-clock":
-			var seals_var: Variant = _realm_node.get("_seals")
+			var prog_var: Variant = _realm_node.get("_progression")
 			var got := 0
-			if typeof(seals_var) == TYPE_ARRAY:
-				for sl in (seals_var as Array):
-					if bool((sl as Dictionary).get("collected", false)):
+			if typeof(prog_var) == TYPE_DICTIONARY and typeof((prog_var as Dictionary).get("seals")) == TYPE_DICTIONARY:
+				var smap: Dictionary = (prog_var as Dictionary)["seals"]
+				for sk in ["dash", "wall", "phase", "kronos"]:
+					if bool(smap.get(sk, false)):
 						got += 1
 			_story_hud.set_objective("SEALS  %d/4" % got, "p1", got < 4)
 		"chrono-siege":
@@ -487,6 +491,10 @@ func _process(delta: float) -> void:
 	var playing := false
 	if not _paused and _active_overlay == null and _realm_node != null and _realm_node.has_method("is_gameplay_active"):
 		playing = bool(_realm_node.call("is_gameplay_active"))
+	if playing:
+		var fo := get_viewport().gui_get_focus_owner()
+		if fo is Button:
+			fo.release_focus()
 	if _controls_bar != null and _controls_bar.visible != playing:
 		_controls_bar.visible = playing
 	if gauntlet_mode and _gauntlet_pill != null:
@@ -533,6 +541,9 @@ func _process(delta: float) -> void:
 		_fps_frames = 0
 
 func _exit_tree() -> void:
+	SettingsStore.touch_move = Vector2.ZERO
+	SettingsStore.touch_shoot_held = false
+	SettingsStore.touch_aiming = false
 	if daily_mode:
 		EndgameDirector.stop_daily()
 	AudioFX.set_music_energy(1.0)

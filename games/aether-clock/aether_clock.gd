@@ -445,9 +445,10 @@ func _fire_flintlock() -> void:
 		_bullets.append({"x": mx, "y": my, "sx": mx, "sy": my, "vx": ax * 990.0, "vy": ay * 990.0, "life": 0.78})
 	else:
 		_fx.spawn_directional_sparks(px + ax * 12.0, py + ay * 12.0, atan2(ay, ax), 0.7, Color("#fbbf24"), 6, 120.0)
-	# Recoil propulsion!
+	# Recoil propulsion (strong aerial recoil-jump, gentle grounded kick so running forward feels smooth!)
 	var recoil := 495.0
-	_player["vx"] = float(_player["vx"]) - ax * recoil * 0.85
+	var h_scale := 0.26 if bool(_player["on_ground"]) else 0.85
+	_player["vx"] = float(_player["vx"]) - ax * recoil * h_scale
 	_player["vy"] = maxf(-680.0, minf(float(_player["vy"]), 0.0) - ay * recoil * 1.12)
 	_player["scale_x"] = 0.84; _player["scale_y"] = 1.18
 	_cam.add_shake(7.0)
@@ -537,7 +538,7 @@ func _damage_enemy(e: Dictionary, dmg: float, kb_x: float, is_crit: bool = false
 			_damage_enemy(re, rd, 0.0, false, true)
 		)
 	CombatJuice.trigger_haptic("crit" if crit else "hit")
-	if float(e["hp"]) <= 0.0:
+	if float(e["hp"]) <= 0.0 and _enemies.has(e):
 		var ex := float(e["x"]); var ey := float(e["y"])
 		var heavy := str(e["type"]) == "automaton"
 		var max_hp_e := float(e["max_hp"])
@@ -592,6 +593,8 @@ func _trigger_collapse(reason: String) -> void:
 	if _over or _victory_slow_mo:
 		return
 	_over = true
+	_player["vx"] = 0.0; _player["vy"] = 0.0
+	_bullets.clear(); _enemy_orbs.clear()
 	_progression["loop_count"] = int(_progression["loop_count"]) + 1
 	var kept := 0
 	for k in _progression["seals"].keys():
@@ -608,7 +611,7 @@ func _input(event: InputEvent) -> void:
 	if not _started or _over or _drafting or _shell_paused:
 		return
 	if event is InputEventMouseButton and event.pressed:
-		if SettingsStore.should_show_touch_controls():
+		if SettingsStore.is_emulated_mouse(event as InputEventMouseButton):
 			return
 		if event.button_index == MOUSE_BUTTON_LEFT:
 			_fire_flintlock()
@@ -658,7 +661,7 @@ func _process(_delta: float) -> void:
 		_minimap_draw.queue_redraw()
 
 func _physics_process(raw_dt: float) -> void:
-	if _shell_paused or _drafting or not _started:
+	if _shell_paused or _drafting or not _started or (_over and not _victory_slow_mo):
 		return
 	if _hitstop_timer > 0.0:
 		_hitstop_timer = maxf(0.0, _hitstop_timer - raw_dt)
@@ -843,6 +846,8 @@ func _step(dt: float) -> void:
 func _update_bullets(dt: float, tight: Rect2) -> void:
 	var i := _bullets.size() - 1
 	while i >= 0:
+		if _over or _bullets.is_empty(): return
+		if i >= _bullets.size(): i = _bullets.size() - 1; continue
 		var b := _bullets[i]
 		b["life"] = float(b["life"]) - dt
 		if float(b["life"]) <= 0.0:
@@ -861,10 +866,12 @@ func _update_bullets(dt: float, tight: Rect2) -> void:
 				hit = true; break
 		if not hit:
 			for u in _urns.duplicate():
+				if not _urns.has(u): continue
 				if AetherPhysics.segment_intersects_rect(px, py, nx, ny, Rect2(float(u["x"]) - 13.0, float(u["y"]) - 16.0, 26.0, 30.0)):
 					_shatter_urn(u); hit = true; break
 		if not hit:
 			for e in _enemies.duplicate():
+				if not _enemies.has(e): continue
 				if AetherPhysics.segment_intersects_rect(px, py, nx, ny, Rect2(float(e["x"]) - 24.0, float(e["y"]) - 28.0, 48.0, 56.0)):
 					if CombatUtils.is_enemy_engageable(float(_player["x"]), float(_player["y"]), float(e["x"]), float(e["y"]), float(e["detect_range"]), bool(e["alerted"]), tight):
 						_damage_enemy(e, roundf(45.0 * _combo.get_damage_mult()), signf(float(b["vx"]) if float(b["vx"]) != 0.0 else 1.0) * 260.0)
@@ -872,13 +879,16 @@ func _update_bullets(dt: float, tight: Rect2) -> void:
 						_fx.spawn_burst(nx, ny, Color("#94a3b8"), 8, 120.0)
 						_fx.spawn_text(nx, ny - 18.0, "OUT OF RANGE", Color("#94a3b8"), 0.9)
 					hit = true; break
-		if hit:
+		if _over or _bullets.is_empty(): return
+		if hit and i < _bullets.size() and _bullets[i] == b:
 			_bullets.remove_at(i)
 		i -= 1
 
 func _update_enemy_orbs(dt: float) -> void:
 	var i := _enemy_orbs.size() - 1
 	while i >= 0:
+		if _over or _enemy_orbs.is_empty(): return
+		if i >= _enemy_orbs.size(): i = _enemy_orbs.size() - 1; continue
 		var o := _enemy_orbs[i]
 		o["life"] = float(o["life"]) - dt
 		if float(o["life"]) <= 0.0:
@@ -897,21 +907,26 @@ func _update_enemy_orbs(dt: float) -> void:
 			_enemy_orbs.remove_at(i); i -= 1; continue
 		if fr:
 			for e in _enemies.duplicate():
+				if not _enemies.has(e): continue
 				if Vector2(nx - float(e["x"]), ny - float(e["y"])).length() < 34.0:
 					_damage_enemy(e, 80.0, signf(float(o["vx"])) * 340.0, true)
 					_fx.spawn_ring(nx, ny, 76.0, Color("#fbbf24"), 0.30, 4.0)
 					_fx.spawn_burst(nx, ny, Color("#fef08a"), 18, 230.0)
-					_enemy_orbs.remove_at(i); break
+					if i < _enemy_orbs.size() and _enemy_orbs[i] == o: _enemy_orbs.remove_at(i)
+					break
 		else:
 			if Vector2(nx - float(_player["x"]), ny - float(_player["y"])).length() < 22.0 and float(_player["invuln"]) <= 0.0 and float(_player["dash_timer"]) <= 0.0:
 				_damage_player(float(o["dmg"]))
-				_enemy_orbs.remove_at(i)
+				if i < _enemy_orbs.size() and _enemy_orbs[i] == o: _enemy_orbs.remove_at(i)
+				if _over: return
 		i -= 1
 
 func _update_enemies(dt: float) -> void:
 	var px := float(_player["x"]); var py := float(_player["y"])
-	for idx in range(_enemies.size()):
-		var e := _enemies[idx]
+	var idx := -1
+	for e in _enemies.duplicate():
+		idx += 1
+		if _over or not _enemies.has(e): continue
 		var dx := px - float(e["x"]); var dy := py - float(e["y"])
 		var dist_sq := dx * dx + dy * dy
 		var dr := float(e["detect_range"])
@@ -1213,7 +1228,7 @@ class _WorldDraw extends Node2D:
 			draw_circle(Vector2(float(b["x"]), float(b["y"])), 10.0, Color(245.0/255.0, 158.0/255.0, 11.0/255.0, 0.32))
 			draw_circle(Vector2(float(b["x"]), float(b["y"])), 5.0, Color("#fef08a"))
 		for o in game._enemy_orbs:
-			var r := float(o["r"])
+			var r := float(o.get("r", 8.0))
 			if bool(o.get("friendly", false)):
 				draw_circle(Vector2(float(o["x"]), float(o["y"])), r * 2.1, Color(251.0/255.0, 191.0/255.0, 36.0/255.0, 0.36))
 				draw_circle(Vector2(float(o["x"]), float(o["y"])), r, Color("#fbbf24"))

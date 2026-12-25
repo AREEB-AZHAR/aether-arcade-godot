@@ -265,14 +265,13 @@ func _physics_process(raw_dt: float) -> void:
 
 func _rebuild_spatial() -> void:
 	_spatial.clear()
-	for i in range(_enemies.size()):
-		var e := _enemies[i]
+	for e in _enemies:
 		var cx := int(floor(float(e["x"]) / CELL_SIZE))
 		var cy := int(floor(float(e["y"]) / CELL_SIZE))
 		var key := Vector2i(cx, cy)
 		if not _spatial.has(key):
 			_spatial[key] = []
-		(_spatial[key] as Array).append(i)
+		(_spatial[key] as Array).append(e)
 
 func _spawn_wave_enemy(forced_type: String = "") -> void:
 	if _enemies.size() >= 110 and forced_type != "boss":
@@ -382,9 +381,9 @@ func _step(dt: float) -> void:
 			for ox in [-1, 0, 1]:
 				var list: Variant = _spatial.get(Vector2i(bcx + ox, bcy + oy), null)
 				if list == null: continue
-				for idx: int in list:
-					if idx >= _enemies.size(): continue
-					var e := _enemies[idx]
+				for e_var in (list as Array):
+					var e: Dictionary = e_var
+					if not _enemies.has(e) or float(e["hp"]) <= 0.0: continue
 					if float(e["blade_cd"]) > 0.0: continue
 					var dx := float(e["x"]) - bx; var dy := float(e["y"]) - by
 					var hit_r := float(e["r"]) + 20.0
@@ -432,16 +431,20 @@ func _step(dt: float) -> void:
 			if Vector2(float(u["x"]) - px, float(u["y"]) - py).length_squared() <= nr2:
 				_break_urn(u)
 		for e in _enemies.duplicate():
+			if not _enemies.has(e): continue
 			var dx := float(e["x"]) - px; var dy := float(e["y"]) - py
 			if dx * dx + dy * dy <= nr2:
 				_damage_enemy(e, roundf(36.0 * _dmg_mult), Color("#fde047"), true)
-				var d := maxf(1.0, sqrt(dx * dx + dy * dy))
-				e["x"] = float(e["x"]) + (dx / d) * 32.0
-				e["y"] = float(e["y"]) + (dy / d) * 32.0
+				if _enemies.has(e):
+					var d := maxf(1.0, sqrt(dx * dx + dy * dy))
+					e["x"] = float(e["x"]) + (dx / d) * 32.0
+					e["y"] = float(e["y"]) + (dy / d) * 32.0
 
 	# Move enemies with spatial-hash Boids separation + Caster orbs + Boss vortex!
 	var i := _enemies.size() - 1
 	while i >= 0:
+		if _over or _enemies.is_empty(): return
+		if i >= _enemies.size(): i = _enemies.size() - 1; continue
 		var e := _enemies[i]
 		if float(e["hp"]) <= 0.0:
 			_enemies.remove_at(i); i -= 1; continue
@@ -456,10 +459,9 @@ func _step(dt: float) -> void:
 		var ecy := int(floor(float(e["y"]) / CELL_SIZE))
 		var nlist: Variant = _spatial.get(Vector2i(ecx, ecy), null)
 		if nlist != null:
-			for nidx: int in nlist:
-				if nidx >= _enemies.size(): continue
-				var ne := _enemies[nidx]
-				if ne == e: continue
+			for ne_var in (nlist as Array):
+				var ne: Dictionary = ne_var
+				if ne == e or float(ne["hp"]) <= 0.0: continue
 				var ndx := float(e["x"]) - float(ne["x"]); var ndy := float(e["y"]) - float(ne["y"])
 				var nd2 := ndx * ndx + ndy * ndy
 				if nd2 > 0.5 and nd2 < 46.0 * 46.0:
@@ -500,6 +502,8 @@ func _step(dt: float) -> void:
 	# Enemy Orb-Caster projectiles
 	var oi := _enemy_orbs.size() - 1
 	while oi >= 0:
+		if _over or _enemy_orbs.is_empty(): return
+		if oi >= _enemy_orbs.size(): oi = _enemy_orbs.size() - 1; continue
 		var eo := _enemy_orbs[oi]
 		eo["life"] = float(eo["life"]) - dt
 		if float(eo["life"]) <= 0.0:
@@ -515,7 +519,7 @@ func _step(dt: float) -> void:
 			_enemy_orbs.remove_at(oi); oi -= 1; continue
 		if Vector2(float(eo["x"]) - px, float(eo["y"]) - py).length() <= float(eo["r"]) + 16.0:
 			_damage_player(float(eo["dmg"]))
-			_enemy_orbs.remove_at(oi)
+			if oi < _enemy_orbs.size() and _enemy_orbs[oi] == eo: _enemy_orbs.remove_at(oi)
 			if _over: return
 		oi -= 1
 
@@ -637,7 +641,7 @@ func _fire_arc_lightning(px: float, py: float) -> void:
 				nd2 = dd2; cur = nxt
 
 func _damage_enemy(e: Dictionary, dmg: float, col: Color, is_heavy: bool = false) -> void:
-	if float(e["hp"]) <= 0.0: return
+	if float(e["hp"]) <= 0.0 or bool(e.get("_dead", false)): return
 	if EnemyAI.absorb_elite_shield(e, is_heavy):
 		e["hit_flash"] = 0.08
 		AudioFX.play("graze_spark", 1.15, -3.0, 60)
@@ -660,7 +664,8 @@ func _damage_enemy(e: Dictionary, dmg: float, col: Color, is_heavy: bool = false
 		_relics.on_hit(Vector2(float(e["x"]), float(e["y"])), e, final_dmg, crit, _enemies, _fx, func(re: Dictionary, rd: float) -> void:
 			_damage_enemy(re, rd, Color("#38bdf8"), true)
 		)
-	if float(e["hp"]) <= 0.0:
+	if float(e["hp"]) <= 0.0 and not bool(e.get("_dead", false)):
+		e["_dead"] = true
 		var ex := float(e["x"]); var ey := float(e["y"])
 		var aff := str(e.get("elite", "")); var max_hp_e := float(e["max_hp"])
 		_kills += 1

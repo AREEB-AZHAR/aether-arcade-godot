@@ -518,7 +518,7 @@ func _input(event: InputEvent) -> void:
 		if _boon_modal != null and _boon_modal.handle_key((event as InputEventKey).keycode):
 			return
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
-		if SettingsStore.should_show_touch_controls():
+		if SettingsStore.is_emulated_mouse(event as InputEventMouseButton):
 			return
 		_mouse_firing = event.pressed and _started and not _over and not _drafting and not _shell_paused
 	if not _started or _over or _drafting or _shell_paused:
@@ -557,7 +557,7 @@ func _process(_delta: float) -> void:
 		_radar_draw.queue_redraw()
 
 func _physics_process(raw_dt: float) -> void:
-	if _shell_paused or _drafting or not _started:
+	if _shell_paused or _drafting or not _started or (_over and not _victory_slow_mo):
 		return
 	if _hitstop_timer > 0.0:
 		_hitstop_timer = maxf(0.0, _hitstop_timer - raw_dt)
@@ -701,7 +701,9 @@ func _damage_player(dmg: float) -> void:
 
 func _update_enemies(dt: float, raw_dt: float) -> void:
 	var px := float(_player["x"]); var py := float(_player["y"])
-	for e in _enemies:
+	for e in _enemies.duplicate():
+		if _over or not _enemies.has(e):
+			continue
 		e["hit_flash"] = maxf(0.0, float(e["hit_flash"]) - raw_dt)
 		e["shield_broken"] = maxf(0.0, float(e["shield_broken"]) - dt)
 		if float(e["burn_timer"]) > 0.0:
@@ -826,6 +828,11 @@ func _spawn_enemy_bolt(x: float, y: float, a: float, spd: float, r: float, dmg: 
 func _update_projectiles(dt: float, engage_bounds: Rect2) -> void:
 	var i := _projectiles.size() - 1
 	while i >= 0:
+		if _over or _projectiles.is_empty():
+			return
+		if i >= _projectiles.size():
+			i = _projectiles.size() - 1
+			continue
 		var pr := _projectiles[i]
 		pr["life"] = float(pr["life"]) - dt
 		if float(pr["life"]) <= 0.0:
@@ -898,11 +905,15 @@ func _update_projectiles(dt: float, engage_bounds: Rect2) -> void:
 		if not from_p:
 			if Vector2(px - float(_player["x"]), py - float(_player["y"])).length() < pr_r + float(_player["r"]):
 				_damage_player(float(pr["dmg"]))
-				_projectiles.remove_at(i)
+				if _over or _projectiles.is_empty():
+					return
+				if i < _projectiles.size() and _projectiles[i] == pr:
+					_projectiles.remove_at(i)
 		else:
 			var hit_e := false
-			for e_idx in range(_enemies.size() - 1, -1, -1):
-				var e := _enemies[e_idx]
+			for e in _enemies.duplicate():
+				if not _enemies.has(e):
+					continue
 				if Vector2(px - float(e["x"]), py - float(e["y"])).length() < pr_r + float(e["radius"]):
 					if not CombatUtils.is_enemy_engageable(float(_player["x"]), float(_player["y"]), float(e["x"]), float(e["y"]), float(e["detect_range"]), bool(e["alerted"]), engage_bounds):
 						_fx.spawn_burst(px, py, Color("#38bdf8"), 6, 75.0)
@@ -914,7 +925,9 @@ func _update_projectiles(dt: float, engage_bounds: Rect2) -> void:
 						_apply_spell_hit(e, pr, engage_bounds)
 					hit_e = true
 					break
-			if hit_e:
+			if _over or _projectiles.is_empty():
+				return
+			if hit_e and i < _projectiles.size() and _projectiles[i] == pr:
 				_projectiles.remove_at(i)
 		i -= 1
 
@@ -1041,7 +1054,7 @@ func _damage_enemy(e: Dictionary, dmg: float, label_col: Color, kbx: float, kby:
 			_damage_enemy(re, rd, Color("#38bdf8"), 0.0, 0.0, true)
 		)
 	CombatJuice.trigger_haptic("hit")
-	if float(e["hp"]) <= 0.0:
+	if float(e["hp"]) <= 0.0 and _enemies.has(e):
 		_kill_enemy(e)
 
 func _kill_enemy(e: Dictionary) -> void:
@@ -1120,6 +1133,8 @@ func _end_run(won: bool, bx: float = 0.0, by: float = 0.0) -> void:
 		_fx.spawn_text(ix, iy - 58.0, "BOSS FALLEN — EXTRACT OR LOOP +%d!" % (_events.loop_level + 1), Color("#fde047"), 1.32)
 	else:
 		_over = true
+		_player["vx"] = 0.0; _player["vy"] = 0.0
+		_update_hud()
 		run_failed.emit(get_run_stats())
 
 func get_run_stats() -> Dictionary:

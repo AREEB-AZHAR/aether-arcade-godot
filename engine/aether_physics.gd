@@ -132,9 +132,21 @@ static func resolve_circle_rects(pos: Vector2, r: float, walls: Array[Rect2]) ->
 		var dx := out.x - cx
 		var dy := out.y - cy
 		var d := Vector2(dx, dy).length()
-		if d < r and d > 0.0001:
-			out.x += (dx / d) * (r - d)
-			out.y += (dy / d) * (r - d)
+		if d < r:
+			if d > 0.0001:
+				out.x += (dx / d) * (r - d)
+				out.y += (dy / d) * (r - d)
+			else:
+				# Center penetrated inside wall rect — push out cleanly along nearest face
+				var dl := absf(out.x - w.position.x)
+				var dr := absf((w.position.x + w.size.x) - out.x)
+				var dt := absf(out.y - w.position.y)
+				var db := absf((w.position.y + w.size.y) - out.y)
+				var mn := minf(minf(dl, dr), minf(dt, db))
+				if mn == dl: out.x = w.position.x - r
+				elif mn == dr: out.x = w.position.x + w.size.x + r
+				elif mn == dt: out.y = w.position.y - r
+				else: out.y = w.position.y + w.size.y + r
 	return out
 
 static func resolve_circle_obstacles(pos: Vector2, r: float, obstacles: Array[Dictionary]) -> Vector2:

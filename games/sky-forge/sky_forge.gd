@@ -344,9 +344,9 @@ func _input(event: InputEvent) -> void:
 	if not is_gameplay_active():
 		return
 	if event is InputEventMouseButton:
-		if SettingsStore.should_show_touch_controls():
-			return
 		var mb := event as InputEventMouseButton
+		if SettingsStore.is_emulated_mouse(mb):
+			return
 		if mb.button_index == MOUSE_BUTTON_LEFT:
 			_mouse_firing = mb.pressed
 		elif mb.button_index == MOUSE_BUTTON_RIGHT and mb.pressed:
@@ -374,7 +374,7 @@ func _process(_delta: float) -> void:
 	_overlay_draw.queue_redraw()
 
 func _physics_process(raw_dt: float) -> void:
-	if _shell_paused or _drafting or not _started:
+	if _shell_paused or _drafting or not _started or (_over and not _victory_slow_mo):
 		return
 	if _hitstop_timer > 0.0:
 		_hitstop_timer = maxf(0.0, _hitstop_timer - raw_dt)
@@ -577,6 +577,8 @@ func _step(dt: float) -> void:
 func _update_bullets(dt: float, tight: Rect2) -> void:
 	var i := _bullets.size() - 1
 	while i >= 0:
+		if _over or _bullets.is_empty(): return
+		if i >= _bullets.size(): i = _bullets.size() - 1; continue
 		var b := _bullets[i]
 		b["life"] = float(b["life"]) - dt
 		if float(b["life"]) <= 0.0:
@@ -588,6 +590,7 @@ func _update_bullets(dt: float, tight: Rect2) -> void:
 			_bullets.remove_at(i); i -= 1; continue
 		var hit := false
 		for br in _barrels.duplicate():
+			if not _barrels.has(br): continue
 			var brr := float(br["r"]) + float(b["r"])
 			if Vector2(nx - float(br["x"]), ny - float(br["y"])).length_squared() <= brr * brr:
 				br["hp"] = float(br["hp"]) - float(b["dmg"]); br["flash"] = 0.09
@@ -595,8 +598,10 @@ func _update_bullets(dt: float, tight: Rect2) -> void:
 					_detonate_canister(br)
 				hit = true; break
 		if hit:
-			_bullets.remove_at(i); i -= 1; continue
+			if i < _bullets.size() and _bullets[i] == b: _bullets.remove_at(i)
+			i -= 1; continue
 		for e in _enemies.duplicate():
+			if not _enemies.has(e): continue
 			var er := float(e["r"]) + float(b["r"])
 			if Vector2(nx - float(e["x"]), ny - float(e["y"])).length_squared() <= er * er:
 				if str(e["type"]) == "boss" and not _boss_exposed:
@@ -606,7 +611,8 @@ func _update_bullets(dt: float, tight: Rect2) -> void:
 					_damage_enemy(e, float(b["dmg"]))
 				if not bool(b["pierce"]):
 					hit = true; break
-		if hit:
+		if _over or _bullets.is_empty(): return
+		if hit and i < _bullets.size() and _bullets[i] == b:
 			_bullets.remove_at(i)
 		i -= 1
 
@@ -614,6 +620,8 @@ func _update_enemy_orbs(dt: float) -> void:
 	var px := float(_player["x"]); var py := float(_player["y"])
 	var i := _enemy_orbs.size() - 1
 	while i >= 0:
+		if _over or _enemy_orbs.is_empty(): return
+		if i >= _enemy_orbs.size(): i = _enemy_orbs.size() - 1; continue
 		var o := _enemy_orbs[i]
 		o["life"] = float(o["life"]) - dt
 		if float(o["life"]) <= 0.0:
@@ -624,7 +632,8 @@ func _update_enemy_orbs(dt: float) -> void:
 		if d < float(o["r"]) + 15.0:
 			if float(_player["invuln"]) <= 0.0 and float(_player["boost_timer"]) <= 0.0:
 				_damage_player(float(o["dmg"]))
-				_enemy_orbs.remove_at(i)
+				if i < _enemy_orbs.size() and _enemy_orbs[i] == o: _enemy_orbs.remove_at(i)
+				if _over: return
 		elif d < 62.0 and not bool(o.get("grazed", false)):
 			o["grazed"] = true
 			_player["nova"] = minf(100.0, float(_player["nova"]) + 10.0)
@@ -643,7 +652,8 @@ func _update_enemies(dt: float) -> void:
 	dt *= _events.get_enemy_spd_mult()
 	var enraged_b := EndgameDirector.get_enemy_hp_mult(true) > 1.0
 	var px := float(_player["x"]); var py := float(_player["y"])
-	for e in _enemies:
+	for e in _enemies.duplicate():
+		if _over or not _enemies.has(e): continue
 		var dx := px - float(e["x"]); var dy := py - float(e["y"])
 		var dist_sq := dx * dx + dy * dy
 		var dr := float(e["detect_range"])
@@ -805,7 +815,7 @@ func _damage_enemy(e: Dictionary, dmg: float, is_crit: bool = false, is_heavy: b
 		)
 	AudioFX.play_hit(_combo.count)
 	CombatJuice.trigger_haptic("hit")
-	if float(e["hp"]) <= 0.0:
+	if float(e["hp"]) <= 0.0 and _enemies.has(e):
 		var ex := float(e["x"]); var ey := float(e["y"]); var etype := str(e["type"])
 		var aff := str(e.get("elite", "")); var max_hp_e := float(e["max_hp"])
 		_enemies.erase(e)
@@ -882,6 +892,8 @@ func _damage_player(dmg: float) -> void:
 		if _relics.try_chrono_rewind(_player, _fx, _pulse, _cam):
 			return
 		_over = true; _mouse_firing = false
+		_player["vx"] = 0.0; _player["vy"] = 0.0
+		_update_hud()
 		run_failed.emit(get_run_stats())
 
 func get_run_stats() -> Dictionary:

@@ -469,7 +469,7 @@ func _input(event: InputEvent) -> void:
 	if not _started or _over or _drafting or _shell_paused:
 		return
 	if event is InputEventMouseButton and event.pressed:
-		if SettingsStore.should_show_touch_controls():
+		if SettingsStore.is_emulated_mouse(event as InputEventMouseButton):
 			return
 		if event.button_index == MOUSE_BUTTON_LEFT:
 			_fire_or_yank()
@@ -508,7 +508,7 @@ func _process(_delta: float) -> void:
 		_radar_draw.queue_redraw()
 
 func _physics_process(raw_dt: float) -> void:
-	if _shell_paused or _drafting or not _started:
+	if _shell_paused or _drafting or not _started or (_over and not _victory_slow_mo):
 		return
 	if _hitstop_timer > 0.0:
 		_hitstop_timer = maxf(0.0, _hitstop_timer - raw_dt)
@@ -830,7 +830,7 @@ func _damage_enemy(e: Dictionary, dmg: float, col: Color, kbx: float, kby: float
 		_relics.on_hit(Vector2(float(e["x"]), float(e["y"])), e, final_d, crit, _enemies, _fx, func(re: Dictionary, rd: float) -> void:
 			_damage_enemy(re, rd, Color("#38bdf8"), 0.0, 0.0, false, true)
 		)
-	if float(e["hp"]) <= 0.0:
+	if float(e["hp"]) <= 0.0 and _enemies.has(e):
 		var ex := float(e["x"]); var ey := float(e["y"]); var is_golem := str(e["type"]) == "golem"
 		var max_hp_e := float(e["max_hp"])
 		_enemies.erase(e); _kills += 1; _sparks += 45 if is_golem else 9; _combo.register_kill()
@@ -873,6 +873,8 @@ func _damage_player(dmg: float, kbx: float = 0.0, kby: float = 0.0, kb_dur: floa
 		if _relics.try_chrono_rewind(_player, _fx, _pulse, _cam):
 			return
 		_over = true
+		_player["vx"] = 0.0; _player["vy"] = 0.0
+		_update_hud()
 		run_failed.emit(get_run_stats())
 
 func get_run_stats() -> Dictionary:
@@ -896,8 +898,8 @@ func get_run_stats() -> Dictionary:
 
 func _update_enemies(dt: float) -> void:
 	var px := float(_player["x"]); var py := float(_player["y"])
-	for i in range(_enemies.size()):
-		var e := _enemies[i]
+	for e in _enemies.duplicate():
+		if _over or not _enemies.has(e): continue
 		var dx := px - float(e["x"]); var dy := py - float(e["y"])
 		var dist_sq := dx * dx + dy * dy
 		var dr := float(e["detect_range"])
@@ -1012,6 +1014,8 @@ func _update_enemies(dt: float) -> void:
 func _update_boulders(dt: float) -> void:
 	var i := _boulders.size() - 1
 	while i >= 0:
+		if _over or _boulders.is_empty(): return
+		if i >= _boulders.size(): i = _boulders.size() - 1; continue
 		var b := _boulders[i]
 		b["life"] = float(b["life"]) - dt
 		if float(b["life"]) <= 0.0: _boulders.remove_at(i); i -= 1; continue
@@ -1029,7 +1033,8 @@ func _update_boulders(dt: float) -> void:
 		if Vector2(nx - float(_player["x"]), ny - float(_player["y"])).length() < 25.0:
 			var d := Vector2(float(b["vx"]), float(b["vy"])).normalized()
 			_damage_player(26.0, d.x * 280.0, d.y * 280.0, 0.08)
-			_boulders.remove_at(i)
+			if i < _boulders.size() and _boulders[i] == b: _boulders.remove_at(i)
+			if _over: return
 		i -= 1
 
 func _check_outposts() -> void:

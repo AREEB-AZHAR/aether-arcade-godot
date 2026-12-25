@@ -171,7 +171,10 @@ func should_show_touch_controls() -> bool:
 		return true
 	if touch_controls_mode == "off":
 		return false
-	return is_mobile_platform() or DisplayServer.is_touchscreen_available()
+	return is_mobile_platform()
+
+func is_emulated_mouse(ev: InputEventMouseButton) -> bool:
+	return ev.device == InputEvent.DEVICE_ID_EMULATION or is_mobile_platform()
 
 func get_effective_ui_scale() -> float:
 	match ui_scale_mode:

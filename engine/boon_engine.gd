@@ -236,7 +236,8 @@ func trigger_chain_arc(origin: Vector2, skip_enemy: Dictionary, enemies: Array, 
 		if skip_enemy.has("stun"):
 			skip_enemy["stun"] = maxf(float(skip_enemy["stun"]), 0.35)
 		skip_enemy["relic_stun"] = maxf(float(skip_enemy.get("relic_stun", 0.0)), 0.75)
-	if has_boon("glacial_shards") and (attack_counter % 3 == 0):
+	if has_boon("glacial_shards") and (attack_counter % 3 == 0) and _blast_depth < 2:
+		_blast_depth += 1
 		fx.spawn_ring(origin.x, origin.y, 130.0, Color("#67e8f9"), 0.26, 3.2)
 		var g_r2 := 130.0 * 130.0
 		var sd := roundf(maxf(14.0, base_dmg * 0.45))
@@ -244,7 +245,9 @@ func trigger_chain_arc(origin: Vector2, skip_enemy: Dictionary, enemies: Array, 
 			if ge == skip_enemy or not enemies.has(ge) or float(ge.get("hp", 0.0)) <= 0.0: continue
 			if origin.distance_squared_to(Vector2(float(ge["x"]), float(ge["y"]))) <= g_r2:
 				hit_cb.call(ge, sd)
+		_blast_depth -= 1
 	if (has_boon("singularity_pull") or has_evo("singularity_engine")) and _blast_depth < 2:
+		_blast_depth += 1
 		var is_se := has_evo("singularity_engine")
 		var srad := 200.0 if is_se else 155.0
 		var sr2 := srad * srad
@@ -261,6 +264,7 @@ func trigger_chain_arc(origin: Vector2, skip_enemy: Dictionary, enemies: Array, 
 					hit_cb.call(se, roundf(maxf(28.0, base_dmg * 0.55)))
 		if pulled > 0:
 			fx.spawn_ring(origin.x, origin.y, srad, Color("#a78bfa"), 0.28, 3.8 if is_se else 2.4)
+		_blast_depth -= 1
 	if not has_boon("chain_arc") and not has_evo("storm_engine"):
 		return segs
 	var max_jumps := 4 if has_evo("storm_engine") else (1 + stacks("chain_arc"))
@@ -280,7 +284,7 @@ func trigger_chain_arc(origin: Vector2, skip_enemy: Dictionary, enemies: Array, 
 			if d2 < best_d2:
 				best_d2 = d2
 				best = e
-		if best.is_empty():
+		if best.is_empty() or not enemies.has(best):
 			break
 		visited.append(best)
 		var bp := Vector2(float(best["x"]), float(best["y"]))

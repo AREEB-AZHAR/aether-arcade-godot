@@ -63,6 +63,8 @@ var _blink_resets: int = 0
 # Combo & XP Progression Stats
 var _combo_step: int = 0
 var _combo_reset_timer: float = 0.0
+var _slash_held: bool = false
+var _slash_from_mouse: bool = false
 var _level: int = 1
 var _xp: float = 0.0
 var _xp_next: float = 36.0
@@ -169,6 +171,7 @@ func _seed_world() -> void:
 	if _boon_modal != null:
 		_boon_modal.visible = false
 	_over = false; _leveling = false; _hitstop_timer = 0.0
+	_slash_held = false; _slash_from_mouse = false
 	_run_elapsed = 0.0; _last_wall_msec = 0
 	_wave = 1; _best_wave_cleared = 0
 	_kills = 0; _parries = 0; _blink_resets = 0
@@ -271,6 +274,7 @@ func restart_run() -> void:
 
 func _open_boon_draft(header: String, sub: String) -> void:
 	_leveling = true
+	_slash_held = false
 	_boon_modal.open_draft(_boons.roll_choices(3), header, sub)
 
 func _on_boon_picked(bid: String) -> void:
@@ -296,17 +300,22 @@ func _on_boon_picked(bid: String) -> void:
 
 func set_shell_paused(p: bool) -> void:
 	_shell_paused = p
+	if p:
+		_slash_held = false
 
 func is_gameplay_active() -> bool:
 	return _started and not _over and not _leveling and not _shell_paused
 
 func handle_touch_action(action_name: String, pressed: bool) -> void:
+	if action_name == "shoot":
+		_slash_held = pressed and is_gameplay_active()
+		_slash_from_mouse = false
+		if pressed and is_gameplay_active():
+			_player["slash_buffer"] = 0.16
+		return
 	if not is_gameplay_active() or not pressed:
 		return
 	match action_name:
-		"shoot":
-			_auto_face_nearest()
-			_player["slash_buffer"] = 0.16
 		"parry":
 			_trigger_parry()
 		"step":
@@ -355,26 +364,38 @@ func _trigger_parry() -> void:
 func _execute_combo_slash() -> void:
 	var px := float(_player["x"])
 	var py := float(_player["y"])
+	# Smart facing right at slash time so moving/kiting NEVER overwrites attack direction!
+	if _slash_from_mouse and not SettingsStore.should_show_touch_controls():
+		var vs := get_viewport().get_visible_rect().size
+		var mw := _cam.screen_to_world(get_viewport().get_mouse_position(), vs)
+		if absf(mw.x - px) > 16.0:
+			_player["facing"] = 1.0 if mw.x >= px else -1.0
+	else:
+		_auto_face_nearest()
 	var face := float(_player["facing"])
 	var is_finisher := _combo_step >= 2
 	_combo_step = 0 if is_finisher else (_combo_step + 1)
 	_combo_reset_timer = 0.78
-	var atk_d := 0.26 if is_finisher else 0.20
+	var atk_d := 0.24 if is_finisher else 0.18
 	_player["atk_anim"] = atk_d
 	_player["atk_dur"] = atk_d
 	_player["lunge"] = 10.5 if is_finisher else 6.0
 	_player["slash_buffer"] = 0.0
 
-	var reach := (105.0 if not is_finisher else _blink_reach) + _reach_bonus
-	var nx := clampf(px + face * (36.0 if not is_finisher else _blink_reach), -HALF_W + 30.0, HALF_W - 30.0)
+	var reach := (108.0 if not is_finisher else _blink_reach) + _reach_bonus
+	var mv_now := SettingsStore.get_move_vector("rift-blade")
+	var step_dist := _blink_reach if is_finisher else (14.0 if absf(mv_now.x) > 0.12 else 28.0)
+	if is_finisher and mv_now.x * face < -0.4:
+		step_dist = 42.0
+	var nx := clampf(px + face * step_dist, -HALF_W + 30.0, HALF_W - 30.0)
 	if is_finisher:
 		_player["x"] = nx
 		_player["prev_x"] = nx
 		_player["invuln"] = maxf(float(_player["invuln"]), 0.24)
-		_player["slash_cd"] = 0.54
+		_player["slash_cd"] = 0.44
 	else:
 		_player["x"] = nx
-		_player["slash_cd"] = 0.20
+		_player["slash_cd"] = 0.18
 
 	var arc_col := Color("#38bdf8") if _combo_step == 1 else (Color("#a855f7") if _combo_step == 2 else Color("#ec4899"))
 	_slash_trails.append({
@@ -476,7 +497,7 @@ func _damage_enemy(e: Dictionary, dmg: float, is_crit: bool = false, is_heavy: b
 		AudioFX.play("crit_shatter", 1.05, -2.0, 50)
 	else:
 		AudioFX.play_hit(_combo.count)
-	if float(e["hp"]) <= 0.0:
+	if float(e["hp"]) <= 0.0 and _enemies.has(e):
 		var ex := float(e["x"]); var ey := float(e["y"]); var is_boss := str(e["type"]) == "shogun"
 		var aff := str(e.get("elite", ""))
 		var max_hp_e := float(e["max_hp"])
@@ -549,6 +570,7 @@ func _damage_player(dmg: float) -> void:
 		if _relics.try_chrono_rewind(_player, _fx, _pulse, _cam):
 			return
 		_over = true
+		_slash_held = false
 		_player["vx"] = 0.0; _player["vy"] = 0.0
 		_player["prev_x"] = float(_player["x"]); _player["prev_y"] = float(_player["y"])
 		_player["step_timer"] = 0.0; _player["atk_anim"] = 0.0; _player["slash_buffer"] = 0.0
@@ -634,29 +656,37 @@ func _pick_relic_idx(idx: int) -> void:
 func _input(event: InputEvent) -> void:
 	if not _started or _over or _shell_paused:
 		return
-	if event is InputEventKey and event.pressed and not event.echo:
+	if event is InputEventKey:
 		var ke := event as InputEventKey
-		if _leveling:
-			if _boon_modal != null and _boon_modal.handle_key(ke.keycode):
+		if ke.keycode == KEY_J or ke.keycode == KEY_F or ke.keycode == KEY_Z:
+			_slash_held = ke.pressed and not _leveling
+			_slash_from_mouse = false
+			if ke.pressed and not ke.echo and not _leveling:
+				_player["slash_buffer"] = 0.16
+			return
+		if ke.pressed and not ke.echo:
+			if _leveling:
+				if _boon_modal != null and _boon_modal.handle_key(ke.keycode):
+					return
+				if ke.keycode == KEY_1: _pick_relic_idx(0)
+				elif ke.keycode == KEY_2: _pick_relic_idx(1)
+				elif ke.keycode == KEY_3: _pick_relic_idx(2)
 				return
-			if ke.keycode == KEY_1: _pick_relic_idx(0)
-			elif ke.keycode == KEY_2: _pick_relic_idx(1)
-			elif ke.keycode == KEY_3: _pick_relic_idx(2)
-			return
-		var ks := SettingsStore.keycode_to_key_string(ke.keycode)
-		if ks == SettingsStore.get_keybind("rift-blade", "step") or ke.keycode == KEY_SPACE:
-			_trigger_shadow_step()
-		elif ks == SettingsStore.get_keybind("rift-blade", "parry"):
-			_trigger_parry()
-		elif ke.keycode == KEY_J:
-			_player["slash_buffer"] = 0.16
-	elif event is InputEventMouseButton and event.pressed and not _leveling:
-		if SettingsStore.should_show_touch_controls():
-			return
+			var ks := SettingsStore.keycode_to_key_string(ke.keycode)
+			if ks == SettingsStore.get_keybind("rift-blade", "step") or ke.keycode == KEY_SPACE or ke.keycode == KEY_SHIFT:
+				_trigger_shadow_step()
+			elif ks == SettingsStore.get_keybind("rift-blade", "parry") or ke.keycode == KEY_K:
+				_trigger_parry()
+	elif event is InputEventMouseButton and not _leveling:
 		var mb := event as InputEventMouseButton
+		if SettingsStore.is_emulated_mouse(mb):
+			return
 		if mb.button_index == MOUSE_BUTTON_LEFT:
-			_player["slash_buffer"] = 0.16
-		elif mb.button_index == MOUSE_BUTTON_RIGHT:
+			_slash_held = mb.pressed
+			_slash_from_mouse = true
+			if mb.pressed:
+				_player["slash_buffer"] = 0.16
+		elif mb.button_index == MOUSE_BUTTON_RIGHT and mb.pressed:
 			_trigger_parry()
 
 func _process(_delta: float) -> void:
@@ -715,8 +745,9 @@ func _step(dt: float) -> void:
 	_player["x"] = clampf(float(_player["x"]) + float(_player["vx"]) * dt, -HALF_W + 34.0, HALF_W - 34.0)
 	_player["y"] = clampf(float(_player["y"]) + float(_player["vy"]) * dt, LANE_TOP, LANE_BOTTOM)
 
-	# Buffered combo slash
-	if float(_player["slash_buffer"]) > 0.0 and float(_player["slash_cd"]) <= 0.0:
+	# Buffered or held combo slash (works seamlessly while moving in any direction!)
+	var want_slash := float(_player["slash_buffer"]) > 0.0 or _slash_held or SettingsStore.touch_shoot_held
+	if want_slash and float(_player["slash_cd"]) <= 0.0:
 		_execute_combo_slash()
 
 	# Wave spawner (both sides!)
@@ -738,7 +769,9 @@ func _step(dt: float) -> void:
 	for ew in _enemies:
 		if str(ew["state"]) == "WINDUP":
 			active_windups += 1
-	for e in _enemies:
+	for e in _enemies.duplicate():
+		if _over or not _enemies.has(e):
+			continue
 		e["hit_flash"] = maxf(0.0, float(e["hit_flash"]) - dt)
 		e["atk_anim"] = maxf(0.0, float(e["atk_anim"]) - dt)
 		e["lunge"] = maxf(0.0, float(e["lunge"]) - dt * 44.0)
@@ -824,6 +857,8 @@ func _step(dt: float) -> void:
 	# Horizontal energy waves (parryable!)
 	var i := _waves_proj.size() - 1
 	while i >= 0:
+		if _over or _waves_proj.is_empty(): return
+		if i >= _waves_proj.size(): i = _waves_proj.size() - 1; continue
 		var wp := _waves_proj[i]
 		wp["life"] = float(wp["life"]) - dt
 		if float(wp["life"]) <= 0.0:
@@ -834,11 +869,12 @@ func _step(dt: float) -> void:
 		if bool(wp["friendly"]):
 			var hit := false
 			for e in _enemies.duplicate():
+				if not _enemies.has(e): continue
 				if absf(wx - float(e["x"])) <= float(e["r"]) + float(wp["r"]) + 8.0 and absf(wy - float(e["y"])) <= 44.0:
 					_damage_enemy(e, float(wp.get("dmg", 145.0)), true)
 					if not bool(wp.get("pierce", false)):
 						hit = true; break
-			if hit:
+			if hit and i < _waves_proj.size() and _waves_proj[i] == wp:
 				_waves_proj.remove_at(i)
 		else:
 			if parrying and absf(wx - px) <= 68.0 and absf(wy - py) <= 50.0:
@@ -858,7 +894,8 @@ func _step(dt: float) -> void:
 				CombatJuice.trigger_haptic("crit")
 			elif absf(wx - px) <= float(wp["r"]) + 22.0 and absf(wy - py) <= 32.0:
 				_damage_player(float(wp["dmg"]))
-				_waves_proj.remove_at(i)
+				if i < _waves_proj.size() and _waves_proj[i] == wp:
+					_waves_proj.remove_at(i)
 				if _over: return
 		i -= 1
 
