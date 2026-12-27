@@ -46,6 +46,8 @@ var _boss_p2_warned: bool = false
 var _bullets: Array[Dictionary] = []
 var _magma_bolts: Array[Dictionary] = []
 var _radar_accum: float = 0.0
+var _charge_buf: float = 0.0
+var _quake_buf: float = 0.0
 
 var _started: bool = false
 var _over: bool = false
@@ -312,7 +314,9 @@ func _apply_touch_auto_aim() -> void:
 
 func _trigger_charge() -> void:
 	if float(_player["charge_cd"]) > 0.0:
+		_charge_buf = 0.14
 		return
+	_charge_buf = 0.0
 	var mv := SettingsStore.get_move_vector("cinder-rail")
 	var dir := mv.normalized() if mv.length() > 0.15 else Vector2(float(_player["aim_x"]), float(_player["aim_y"])).normalized()
 	_player["vx"] = dir.x * 760.0; _player["vy"] = dir.y * 760.0
@@ -334,7 +338,9 @@ func _trigger_charge() -> void:
 
 func _trigger_quake() -> void:
 	if float(_player["quake_cd"]) > 0.0:
+		_quake_buf = 0.14
 		return
+	_quake_buf = 0.0
 	_player["quake_cd"] = 4.0
 	var px := float(_player["x"]); var py := float(_player["y"])
 	_relics.on_ability(Vector2(px, py), _enemies, _fx)
@@ -432,6 +438,12 @@ func _step(dt: float) -> void:
 	_player["fire_cd"] = maxf(0.0, float(_player["fire_cd"]) - dt)
 	_player["charge_cd"] = maxf(0.0, float(_player["charge_cd"]) - dt * _relics.get_cd_rate_mult())
 	_player["quake_cd"] = maxf(0.0, float(_player["quake_cd"]) - dt * _relics.get_cd_rate_mult())
+	_charge_buf = maxf(0.0, _charge_buf - dt)
+	_quake_buf = maxf(0.0, _quake_buf - dt)
+	if _charge_buf > 0.0 and float(_player["charge_cd"]) <= 0.0:
+		_trigger_charge()
+	if _quake_buf > 0.0 and float(_player["quake_cd"]) <= 0.0:
+		_trigger_quake()
 	_player["invuln"] = maxf(0.0, float(_player["invuln"]) - dt)
 	_player["hit_flash"] = maxf(0.0, float(_player["hit_flash"]) - dt)
 	_player["atk_anim"] = maxf(0.0, float(_player["atk_anim"]) - dt)
@@ -1100,7 +1112,7 @@ func _build_hud() -> void:
 	var mbtn := AetherTheme.make_button("← Menu", "glass", "md"); mbtn.pressed.connect(func() -> void: exit_requested.emit())
 	brow.add_child(_modal_cta); brow.add_child(mbtn); cvb.add_child(brow)
 	_modal_card.add_child(cvb); mc.add_child(_modal_card); _modal_root.add_child(mc); _hud_layer.add_child(_modal_root)
-	_boon_modal = BoonDraftModal.new()
+	_boon_modal = BoonDraftModal.create()
 	_boon_modal.boon_picked.connect(_on_boon_picked)
 	_hud_layer.add_child(_boon_modal)
 

@@ -87,6 +87,7 @@ var _victory_slow_mo: bool = false
 var _slow_mo_timer: float = 0.0
 var _slow_mo_scale: float = 1.0
 var _hitstop_timer: float = 0.0
+var _roll_buf: float = 0.0
 var _now_sec: float = 0.0
 var _sim_tick: int = 0
 var _ghost_cd: float = 0.0
@@ -432,8 +433,12 @@ func _recall_bolt() -> void:
 	_update_hud()
 
 func _trigger_roll() -> void:
-	if not _started or _over or _shell_paused or float(_player["dash_cd"]) > 0.0:
+	if not _started or _over or _shell_paused:
 		return
+	if float(_player["dash_cd"]) > 0.0:
+		_roll_buf = 0.14
+		return
+	_roll_buf = 0.0
 	var mv := SettingsStore.get_move_vector("chrono-siege")
 	var d := mv.normalized() if mv.length() > 0.05 else Vector2(float(_player["aim_x"]), float(_player["aim_y"]))
 	_player["dash_dx"] = d.x; _player["dash_dy"] = d.y
@@ -527,6 +532,9 @@ func _step(dt: float) -> void:
 	_player["invuln"] = maxf(0.0, float(_player["invuln"]) - dt)
 	_player["hit_flash"] = maxf(0.0, float(_player["hit_flash"]) - dt)
 	_player["dash_cd"] = maxf(0.0, float(_player["dash_cd"]) - dt * _relics.get_cd_rate_mult())
+	_roll_buf = maxf(0.0, _roll_buf - dt)
+	if _roll_buf > 0.0 and float(_player["dash_cd"]) <= 0.0:
+		_trigger_roll()
 	_player["attack_anim"] = maxf(0.0, float(_player["attack_anim"]) - dt)
 	_player["kb_timer"] = maxf(0.0, float(_player["kb_timer"]) - dt)
 
@@ -1093,7 +1101,7 @@ func _build_hud() -> void:
 	_dash_bar = %DashBar
 	_bolt_pill_panel = %BoltPillPanel
 	_bolt_pill_lbl = %BoltPillLabel
-	_boon_modal = BoonDraftModal.new()
+	_boon_modal = BoonDraftModal.create()
 	_boon_modal.boon_picked.connect(_on_boon_picked)
 	_hud_layer.add_child(_boon_modal)
 	_op_tags = [

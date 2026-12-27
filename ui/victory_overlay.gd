@@ -75,7 +75,7 @@ func _ready() -> void:
 		rel_btn.pressed.connect(func() -> void:
 			if _relic_modal != null: return
 			AudioFX.play("ui_click")
-			var rm := RelicModal.new()
+			var rm := RelicModal.create()
 			rm.closed.connect(func() -> void:
 				_relic_modal = null
 				rel_btn.text = ("⚡ Vault • 🔥%d" % SaveStore.get_heat_level()) if SaveStore.get_heat_level() > 0 else "⚡ Vault"

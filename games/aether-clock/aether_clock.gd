@@ -51,6 +51,8 @@ var _slow_mo_timer: float = 0.0
 var _slow_mo_scale: float = 1.0
 var _hitstop_timer: float = 0.0
 var _gate_warn_cd: float = 0.0
+var _dash_buf: float = 0.0
+var _rapier_buf: float = 0.0
 var _now_sec: float = 0.0
 var _sim_tick: int = 0
 var _ghost_cd: float = 0.0
@@ -124,7 +126,7 @@ func _setup_layers() -> void:
 	_hud_layer.add_child(_overlay_draw)
 	_hud_layer.move_child(_overlay_draw, 0)
 	AetherTheme.fill_parent(_overlay_draw)
-	_boon_modal = BoonDraftModal.new()
+	_boon_modal = BoonDraftModal.create()
 	_boon_modal.boon_picked.connect(_on_boon_picked)
 	_hud_layer.add_child(_boon_modal)
 
@@ -382,8 +384,12 @@ func set_shell_paused(p: bool) -> void:
 	_shell_paused = p
 
 func _trigger_dash() -> void:
-	if not _started or _over or _shell_paused or float(_player["dash_cd"]) > 0.0:
+	if not _started or _over or _shell_paused:
 		return
+	if float(_player["dash_cd"]) > 0.0:
+		_dash_buf = 0.14
+		return
+	_dash_buf = 0.0
 	var seals: Dictionary = _progression["seals"]
 	var upg := bool(seals["dash"])
 	var spd := UPGRADED_DASH_SPEED if upg else BASE_DASH_SPEED
@@ -458,8 +464,12 @@ func _fire_flintlock() -> void:
 		_ghosts.spawn("seraphina", px, py - 2.0, 50.0, 5, float(_player["facing"]) < 0.0, "ghost_gold", 0.20)
 
 func _trigger_rapier() -> void:
-	if not _started or _over or _shell_paused or float(_player["slash_cd"]) > 0.0:
+	if not _started or _over or _shell_paused:
 		return
+	if float(_player["slash_cd"]) > 0.0:
+		_rapier_buf = 0.14
+		return
+	_rapier_buf = 0.0
 	var f := float(_player["facing"])
 	_player["slash_timer"] = 0.16
 	_player["slash_cd"] = RAPIER_CD
@@ -684,6 +694,12 @@ func _step(dt: float) -> void:
 	_player["phase_timer"] = maxf(0.0, float(_player["phase_timer"]) - dt)
 	_player["slash_timer"] = maxf(0.0, float(_player["slash_timer"]) - dt)
 	_player["slash_cd"] = maxf(0.0, float(_player["slash_cd"]) - dt * _relics.get_cd_rate_mult())
+	_dash_buf = maxf(0.0, _dash_buf - dt)
+	_rapier_buf = maxf(0.0, _rapier_buf - dt)
+	if _dash_buf > 0.0 and float(_player["dash_cd"]) <= 0.0:
+		_trigger_dash()
+	if _rapier_buf > 0.0 and float(_player["slash_cd"]) <= 0.0:
+		_trigger_rapier()
 	_player["attack_anim"] = maxf(0.0, float(_player["attack_anim"]) - dt)
 	_player["coyote_timer"] = maxf(0.0, float(_player["coyote_timer"]) - dt)
 	_player["jump_buffer"] = maxf(0.0, float(_player["jump_buffer"]) - dt)

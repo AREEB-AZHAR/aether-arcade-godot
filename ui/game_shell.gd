@@ -25,10 +25,13 @@ var _active_overlay: Control = null
 var _touch_controls: TouchControls = null
 var _story_hud: StoryHud = null
 var _story_poll_t: float = 0.0
+var _build_poll_t: float = 0.0
+var _last_build_sig: String = ""
 var _fps_accum: float = 0.0
 var _fps_frames: int = 0
 
 @onready var _ui_layer: CanvasLayer = %UILayer
+@onready var _build_dock: HBoxContainer = get_node_or_null("%BuildDock") as HBoxContainer
 @onready var _controls_bar: HBoxContainer = get_node_or_null("UILayer/ControlsBar") as HBoxContainer
 @onready var _shell_settings_btn: Button = %ShellSettingsButton
 @onready var _pause_btn: Button = %PauseButton
@@ -487,6 +490,55 @@ func _sync_fps_visibility() -> void:
 	if _fps_badge != null:
 		_fps_badge.visible = SettingsStore.show_fps_counter
 
+func _sync_build_dock() -> void:
+	if _build_dock == null or _realm_node == null:
+		return
+	var items: Array[Dictionary] = []
+	for rid in SaveStore.equipped_relics:
+		var r := RelicEngine.find_relic(rid)
+		if not r.is_empty():
+			items.append({"icon": str(r["icon"]), "col": str(r["col"]), "gold": false, "pip": ""})
+	var b_obj: Variant = _realm_node.get("_boons")
+	if b_obj != null:
+		var evos: Dictionary = b_obj.get("evolutions") if typeof(b_obj.get("evolutions")) == TYPE_DICTIONARY else {}
+		for ek in evos.keys():
+			var ev: Dictionary = BoonEngine.EVOLUTIONS.get(str(ek), {})
+			if not ev.is_empty():
+				items.append({"icon": str(ev["icon"]), "col": "#fbbf24", "gold": true, "pip": "★"})
+		var picks: Dictionary = b_obj.get("picks") if typeof(b_obj.get("picks")) == TYPE_DICTIONARY else {}
+		for bid in picks.keys():
+			var b: Dictionary = b_obj.call("find_boon", str(bid))
+			if not b.is_empty():
+				var cnt := int(picks[bid])
+				var tag := str(b.get("tag", ""))
+				var ic := str({"STORM": "⚡", "EMBER": "🔥", "PHANTOM": "💫", "BLOOD": "🩸", "FROST": "❄", "VOID": "🌀"}.get(tag, "✦"))
+				items.append({"icon": ic, "col": str(b["col"]), "gold": false, "pip": ("×%d" % cnt) if cnt > 1 else ""})
+	var sig := ""
+	for it in items:
+		sig += str(it["icon"]) + str(it["pip"]) + ("G" if bool(it["gold"]) else "") + "|"
+	if sig == _last_build_sig:
+		return
+	_last_build_sig = sig
+	for ch in _build_dock.get_children():
+		ch.queue_free()
+	var shown := mini(items.size(), 8)
+	for i in range(shown):
+		var it := items[i]
+		var col := Color(str(it["col"]))
+		var is_g := bool(it["gold"])
+		var p := PanelContainer.new()
+		p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		p.add_theme_stylebox_override("panel", AetherTheme.box(
+			Color(26.0/255.0, 18.0/255.0, 6.0/255.0, 0.88) if is_g else Color(8.0/255.0, 12.0/255.0, 24.0/255.0, 0.78),
+			AetherTheme.GOLD if is_g else Color(col.r, col.g, col.b, 0.65),
+			2 if is_g else 1, 999, 7, 2
+		))
+		var txt := str(it["icon"]) + str(it["pip"])
+		var lbl := AetherTheme.make_label(txt, 10, AetherTheme.GOLD_BRIGHT if is_g else col.lightened(0.25), "black", HORIZONTAL_ALIGNMENT_CENTER)
+		lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		p.add_child(lbl)
+		_build_dock.add_child(p)
+
 func _process(delta: float) -> void:
 	var playing := false
 	if not _paused and _active_overlay == null and _realm_node != null and _realm_node.has_method("is_gameplay_active"):
@@ -517,6 +569,13 @@ func _process(delta: float) -> void:
 				_poll_story_objective()
 		else:
 			_story_hud.set_objective("", "", false)
+	if _build_dock != null:
+		_build_dock.visible = playing and _build_dock.get_child_count() > 0
+		if playing:
+			_build_poll_t += delta
+			if _build_poll_t >= 0.25:
+				_build_poll_t = 0.0
+				_sync_build_dock()
 	if _touch_controls != null:
 		var want_vis := SettingsStore.should_show_touch_controls() and playing
 		if _touch_controls.visible != want_vis:

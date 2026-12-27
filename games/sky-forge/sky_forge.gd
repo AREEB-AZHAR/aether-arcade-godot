@@ -37,12 +37,18 @@ var _explosions: Array[Dictionary] = []
 var _shell_sparks: Array[Dictionary] = []
 var _chain_arcs: Array[Dictionary] = []
 var _barrels: Array[Dictionary] = []
+var _walls: Array[Rect2] = []
+var _wall_caps: Array[Vector2] = []
+var _dock_pads: Array[Rect2] = []
 var _hazards: Array[Dictionary] = []
 var _fever_timer: float = 0.0
 var _boss_p2_warned: bool = false
 var _bullets: Array[Dictionary] = []
 var _enemy_orbs: Array[Dictionary] = []
 var _clouds: Array[Dictionary] = []
+var _radar_accum: float = 0.0
+var _boost_buf: float = 0.0
+var _nova_buf: float = 0.0
 
 var _started: bool = false
 var _over: bool = false
@@ -64,7 +70,9 @@ var _boss_exposed: bool = false
 
 var _bg_canvas: _BgDraw
 var _world_node: Node2D
+var _tile_draw: _TileDraw
 var _world_draw: _WorldDraw
+var _radar_draw: _RadarDraw
 var _hud_layer: CanvasLayer
 var _overlay_draw: _OverlayDraw
 var _modal_root: ColorRect
@@ -113,6 +121,10 @@ func _setup_layers() -> void:
 
 	_world_node = Node2D.new()
 	add_child(_world_node)
+	_tile_draw = _TileDraw.new(self)
+	_tile_draw.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_tile_draw.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
+	_world_node.add_child(_tile_draw)
 	_world_draw = _WorldDraw.new(self)
 	_world_draw.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	_world_node.add_child(_world_draw)
@@ -127,8 +139,28 @@ func _setup_layers() -> void:
 func _seed_world(keep_build: bool = false) -> void:
 	_bullets.clear(); _enemy_orbs.clear(); _enemies.clear()
 	_muzzle_flashes.clear(); _explosions.clear(); _shell_sparks.clear(); _chain_arcs.clear()
-	_barrels.clear(); _hazards.clear(); _fever_timer = 0.0; _boss_p2_warned = false
+	_barrels.clear(); _walls.clear(); _wall_caps.clear(); _dock_pads.clear()
+	_hazards.clear(); _fever_timer = 0.0; _boss_p2_warned = false
+	_radar_accum = 0.0; _boost_buf = 0.0; _nova_buf = 0.0
 	_fx.clear(); _orbs.clear(); _pulse.clear()
+
+	# Aether Archipelago: 5 Brass Sky-Dock Landing Pads + 4 Mid-Sky Bastion Cover Walls (wide centerline & slipstreams clear!)
+	_dock_pads = [
+		Rect2(-716.0, -96.0, 192.0, 192.0),   # West Interceptor Launch Pad
+		Rect2(-216.0, -516.0, 192.0, 192.0),  # NW Frigate Dock
+		Rect2(-176.0, 324.0, 192.0, 192.0),   # SW Frigate Dock
+		Rect2(324.0, -436.0, 192.0, 192.0),   # NE Frigate Dock
+		Rect2(564.0, -160.0, 224.0, 320.0),   # East Dreadnought Flagship Dock
+	]
+	_walls = [
+		Rect2(-380.0, -148.0, 44.0, 96.0),
+		Rect2(-380.0, 52.0, 44.0, 96.0),
+		Rect2(240.0, -156.0, 44.0, 108.0),
+		Rect2(240.0, 48.0, 44.0, 108.0),
+	]
+	for w in _walls:
+		_wall_caps.append(w.position)
+		_wall_caps.append(Vector2(w.end.x - 32.0, w.end.y - 32.0))
 	if not keep_build:
 		_combo.reset(); _boons.reset(); _relics.reset(); _events.reset_full(); _last_stand.reset()
 		_kills = 0; _sparks = 0; _run_elapsed = 0.0
@@ -265,7 +297,9 @@ func _apply_touch_auto_aim() -> void:
 
 func _trigger_boost() -> void:
 	if float(_player["boost_cd"]) > 0.0:
+		_boost_buf = 0.14
 		return
+	_boost_buf = 0.0
 	var mv := SettingsStore.get_move_vector("sky-forge")
 	var dir := mv.normalized() if mv.length() > 0.15 else Vector2(float(_player["aim_x"]), float(_player["aim_y"])).normalized()
 	_player["vx"] = dir.x * 740.0
@@ -290,8 +324,12 @@ func _trigger_boost() -> void:
 
 func _trigger_nova() -> void:
 	if float(_player["nova"]) < 100.0:
-		_fx.spawn_text(float(_player["x"]), float(_player["y"]) - 34.0, "NOVA %d%%" % int(floorf(float(_player["nova"]))), Color("#c084fc"), 0.9)
+		if float(_player["nova"]) >= 94.0:
+			_nova_buf = 0.14
+		else:
+			_fx.spawn_text(float(_player["x"]), float(_player["y"]) - 34.0, "NOVA %d%%" % int(floorf(float(_player["nova"]))), Color("#c084fc"), 0.9)
 		return
+	_nova_buf = 0.0
 	_player["nova"] = 0.0
 	var px := float(_player["x"]); var py := float(_player["y"])
 	_relics.on_ability(Vector2(px, py), _enemies, _fx)
@@ -370,8 +408,13 @@ func _process(_delta: float) -> void:
 	if _started and not _over and not _victory_slow_mo:
 		_run_elapsed += wall_dt
 	_bg_canvas.queue_redraw()
+	_tile_draw.queue_redraw()
 	_world_draw.queue_redraw()
 	_overlay_draw.queue_redraw()
+	_radar_accum += wall_dt
+	if _radar_draw != null and _radar_accum >= 0.15:
+		_radar_accum = 0.0
+		_radar_draw.queue_redraw()
 
 func _physics_process(raw_dt: float) -> void:
 	if _shell_paused or _drafting or not _started or (_over and not _victory_slow_mo):
@@ -392,12 +435,18 @@ func _step(dt: float) -> void:
 	_player["prev_x"] = float(_player["x"]); _player["prev_y"] = float(_player["y"])
 	_player["fire_cd"] = maxf(0.0, float(_player["fire_cd"]) - dt)
 	_player["boost_cd"] = maxf(0.0, float(_player["boost_cd"]) - dt * _relics.get_cd_rate_mult())
+	_boost_buf = maxf(0.0, _boost_buf - dt)
+	_nova_buf = maxf(0.0, _nova_buf - dt)
 	_player["invuln"] = maxf(0.0, float(_player["invuln"]) - dt)
 	_player["hit_flash"] = maxf(0.0, float(_player["hit_flash"]) - dt)
 	_player["atk_anim"] = maxf(0.0, float(_player["atk_anim"]) - dt)
 	_player["recoil"] = maxf(0.0, float(_player["recoil"]) - dt * 36.0)
 	_player["anim_t"] = float(_player["anim_t"]) + dt
 	_player["nova"] = minf(100.0, float(_player["nova"]) + dt * 4.5 * _relics.get_cd_rate_mult())
+	if _boost_buf > 0.0 and float(_player["boost_cd"]) <= 0.0:
+		_trigger_boost()
+	if _nova_buf > 0.0 and float(_player["nova"]) >= 100.0:
+		_trigger_nova()
 
 	# Aim
 	if SettingsStore.touch_aiming:
@@ -422,8 +471,11 @@ func _step(dt: float) -> void:
 		var spd := 330.0 * _combo.get_speed_mult() * _boons.get_speed_mult() * (1.30 if in_slip else 1.0)
 		_player["vx"] = lerpf(float(_player["vx"]), mv.x * spd, minf(1.0, dt * 10.0))
 		_player["vy"] = lerpf(float(_player["vy"]), mv.y * spd, minf(1.0, dt * 10.0))
-	_player["x"] = clampf(float(_player["x"]) + float(_player["vx"]) * dt, -HALF_W + 48.0, HALF_W - 48.0)
-	_player["y"] = clampf(float(_player["y"]) + float(_player["vy"]) * dt, -HALF_H + 48.0, HALF_H - 48.0)
+	var nx_p := clampf(float(_player["x"]) + float(_player["vx"]) * dt, -HALF_W + 48.0, HALF_W - 48.0)
+	var ny_p := clampf(float(_player["y"]) + float(_player["vy"]) * dt, -HALF_H + 48.0, HALF_H - 48.0)
+	var pw_res := AetherPhysics.resolve_circle_rects(Vector2(nx_p, ny_p), 20.0, _walls)
+	_player["x"] = pw_res.x
+	_player["y"] = pw_res.y
 
 	# Twin Aether Autocannons
 	if (_mouse_firing or SettingsStore.touch_shoot_held) and float(_player["fire_cd"]) <= 0.0 and not _over:
@@ -586,7 +638,12 @@ func _update_bullets(dt: float, tight: Rect2) -> void:
 		var nx := float(b["x"]) + float(b["vx"]) * dt
 		var ny := float(b["y"]) + float(b["vy"]) * dt
 		b["x"] = nx; b["y"] = ny
-		if Vector2(nx - float(b["sx"]), ny - float(b["sy"])).length() > MAX_BULLET_RANGE or not tight.has_point(Vector2(nx, ny)):
+		var hit_wall := false
+		for w in _walls:
+			if w.has_point(Vector2(nx, ny)):
+				_fx.spawn_burst(nx, ny, Color("#fbbf24"), 4, 85.0)
+				hit_wall = true; break
+		if hit_wall or Vector2(nx - float(b["sx"]), ny - float(b["sy"])).length() > MAX_BULLET_RANGE or not tight.has_point(Vector2(nx, ny)):
 			_bullets.remove_at(i); i -= 1; continue
 		var hit := false
 		for br in _barrels.duplicate():
@@ -628,6 +685,12 @@ func _update_enemy_orbs(dt: float) -> void:
 			_enemy_orbs.remove_at(i); i -= 1; continue
 		o["x"] = float(o["x"]) + float(o["vx"]) * dt
 		o["y"] = float(o["y"]) + float(o["vy"]) * dt
+		var hit_ow := false
+		for w in _walls:
+			if w.has_point(Vector2(float(o["x"]), float(o["y"]))):
+				hit_ow = true; break
+		if hit_ow:
+			_enemy_orbs.remove_at(i); i -= 1; continue
 		var d := Vector2(float(o["x"]) - px, float(o["y"]) - py).length()
 		if d < float(o["r"]) + 15.0:
 			if float(_player["invuln"]) <= 0.0 and float(_player["boost_timer"]) <= 0.0:
@@ -679,8 +742,11 @@ func _update_enemies(dt: float) -> void:
 			var desired := 210.0
 			var spd := 155.0 if dist > desired else -60.0
 			var flank := 1.0 if int(float(e["phase_t"])) % 2 == 0 else -1.0
-			e["x"] = clampf(float(e["x"]) + (cos(ta) * spd + cos(ta + PI * 0.5 * flank) * 95.0 + sep.x) * dt, -HALF_W + 30.0, HALF_W - 30.0)
-			e["y"] = clampf(float(e["y"]) + (sin(ta) * spd + sin(ta + PI * 0.5 * flank) * 95.0 + sep.y) * dt, -HALF_H + 30.0, HALF_H - 30.0)
+			var nx_d := clampf(float(e["x"]) + (cos(ta) * spd + cos(ta + PI * 0.5 * flank) * 95.0 + sep.x) * dt, -HALF_W + 30.0, HALF_W - 30.0)
+			var ny_d := clampf(float(e["y"]) + (sin(ta) * spd + sin(ta + PI * 0.5 * flank) * 95.0 + sep.y) * dt, -HALF_H + 30.0, HALF_H - 30.0)
+			var dw_res := AetherPhysics.resolve_circle_rects(Vector2(nx_d, ny_d), float(e["r"]), _walls)
+			e["x"] = dw_res.x
+			e["y"] = dw_res.y
 			if float(e["fire_cd"]) <= 0.0 and dist < 520.0:
 				e["fire_cd"] = 1.45
 				e["atk_anim"] = 0.20; e["atk_dur"] = 0.20; e["recoil"] = 4.0
@@ -996,9 +1062,21 @@ func _build_hud() -> void:
 	mc.add_child(card)
 	_modal_root.add_child(mc)
 	_hud_layer.add_child(_modal_root)
-	_boon_modal = BoonDraftModal.new()
+	_boon_modal = BoonDraftModal.create()
 	_boon_modal.boon_picked.connect(_on_boon_picked)
 	_hud_layer.add_child(_boon_modal)
+
+	# Bottom-left tactical Sky-Radar
+	var rad_p := PanelContainer.new()
+	rad_p.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	rad_p.offset_left = 12; rad_p.offset_bottom = -12
+	rad_p.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	rad_p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	rad_p.add_theme_stylebox_override("panel", AetherTheme.box(Color(7.0/255.0, 10.0/255.0, 22.0/255.0, 0.80), Color(0.96, 0.25, 0.37, 0.35), 1, 10, 6, 6))
+	_radar_draw = _RadarDraw.new(self)
+	_radar_draw.custom_minimum_size = Vector2(138, 92)
+	rad_p.add_child(_radar_draw)
+	_hud_layer.add_child(rad_p)
 
 func _make_bar(parent: VBoxContainer, lbl: String, col: Color) -> ProgressBar:
 	var row := HBoxContainer.new()
@@ -1055,6 +1133,86 @@ class _BgDraw extends Control:
 	func _draw() -> void:
 		SpriteAtlas.draw_parallax_backdrop(self, size, game._cam.x, game._cam.y, "skyforge", game._now_sec, Color("#0b0818"))
 
+class _TileDraw extends Node2D:
+	var game
+	func _init(g) -> void:
+		game = g
+	func _draw() -> void:
+		var now: float = game._now_sec
+		# Glowing Cyan Slipstream Boost Catwalks (y = -210 & y = +210)
+		for sy_l: float in [-226.0, 194.0]:
+			SpriteAtlas.draw_tiled_rect(self, "skyforge", 4, 0, Rect2(-HALF_W + 32.0, sy_l, ARENA_W - 64.0, 32.0), 32.0, Color(1, 1, 1, 0.34))
+		# 5 Handcrafted Brass Sky-Dock Landing Pads
+		var pad_c := SpriteAtlas.get_tile_tex("skyforge", 7, 0)
+		var bollard_tex := SpriteAtlas.get_tile_tex("skyforge", 2, 1)
+		var beacon_tex := SpriteAtlas.get_tile_tex("skyforge", 1, 1)
+		var boost_tex := SpriteAtlas.get_tile_tex("skyforge", 3, 1)
+		for dp: Rect2 in game._dock_pads:
+			draw_rect(dp.grow(6.0), Color(0.03, 0.04, 0.09, 0.55))
+			SpriteAtlas.draw_tiled_rect(self, "skyforge", 5, 0, dp, 32.0, Color(1, 1, 1, 0.85))
+			SpriteAtlas.draw_tiled_rect(self, "skyforge", 0, 0, dp.grow(-14.0), 32.0, Color(1, 1, 1, 0.94))
+			if pad_c != null:
+				var c := dp.get_center()
+				draw_texture_rect(pad_c, Rect2(c.x - 24.0, c.y - 24.0, 48.0, 48.0), false)
+			draw_rect(dp, Color(0.98, 0.75, 0.14, 0.45), false, 2.0)
+			if bollard_tex != null:
+				for corner in [dp.position + Vector2(6, 6), Vector2(dp.end.x - 26, dp.position.y + 6), Vector2(dp.position.x + 6, dp.end.y - 26), dp.end - Vector2(26, 26)]:
+					draw_texture_rect(bollard_tex, Rect2(corner, Vector2(20, 20)), false)
+		if boost_tex != null:
+			for bx_r: float in [-780.0, -260.0, 260.0, 780.0]:
+				for by_r: float in [-210.0, 210.0]:
+					var pulse_a := 0.55 + 0.30 * sin(now * 5.0 + bx_r * 0.01)
+					draw_texture_rect(boost_tex, Rect2(bx_r - 16.0, by_r - 16.0, 32.0, 32.0), false, Color(1, 1, 1, pulse_a))
+		# 4 Tiled Armored Brass Bastion Cover Walls
+		var cap_turret := SpriteAtlas.get_tile_tex("skyforge", 6, 0)
+		for w: Rect2 in game._walls:
+			draw_rect(Rect2(w.position.x + 6.0, w.position.y + 10.0, w.size.x, w.size.y), Color(0.02, 0.03, 0.08, 0.55))
+			if not SpriteAtlas.draw_tiled_wall(self, "skyforge", w, Vector2i(2, 0), Vector2i(3, 0), 32.0):
+				draw_rect(w, Color("#3b3026"))
+			draw_rect(w, Color(0.98, 0.75, 0.14, 0.55), false, 2.0)
+		if cap_turret != null:
+			for cp: Vector2 in game._wall_caps:
+				draw_texture_rect(cap_turret, Rect2(cp.x + 6.0, cp.y + 4.0, 32.0, 32.0), false)
+		if beacon_tex != null:
+			for bpos: Vector2 in [Vector2(-524.0, -96.0), Vector2(-524.0, 96.0), Vector2(564.0, -160.0), Vector2(564.0, 160.0)]:
+				draw_texture_rect(beacon_tex, Rect2(bpos.x - 14.0, bpos.y - 14.0, 28.0, 28.0), false)
+		# Fuel Canisters (crisp pixel tile)
+		var can_tex := SpriteAtlas.get_tile_tex("skyforge", 0, 1)
+		if can_tex != null:
+			for br in game._barrels:
+				var bp := Vector2(float(br["x"]), float(br["y"]))
+				var bfl := float(br["flash"]) > 0.0
+				draw_circle(bp, 22.0, Color(0.22, 0.74, 0.97, 0.22 + sin(now * 6.0 + bp.x) * 0.08))
+				draw_texture_rect(can_tex, Rect2(bp.x - 18.0, bp.y - 18.0, 36.0, 36.0), false, Color(2.0, 2.0, 2.0, 1.0) if bfl else Color.WHITE)
+
+class _RadarDraw extends Control:
+	var game
+	func _init(g) -> void:
+		game = g; mouse_filter = Control.MOUSE_FILTER_IGNORE
+	func _draw() -> void:
+		draw_rect(Rect2(Vector2.ZERO, size), Color(0.03, 0.05, 0.12, 0.85))
+		var sx := size.x / ARENA_W; var sy := size.y / ARENA_H
+		var to_r := func(wx: float, wy: float) -> Vector2:
+			return Vector2((wx + HALF_W) * sx, (wy + HALF_H) * sy)
+		for dp: Rect2 in game._dock_pads:
+			var p0: Vector2 = to_r.call(dp.position.x, dp.position.y)
+			draw_rect(Rect2(p0, Vector2(dp.size.x * sx, dp.size.y * sy)), Color(0.98, 0.75, 0.14, 0.25))
+		for w: Rect2 in game._walls:
+			var p0: Vector2 = to_r.call(w.position.x, w.position.y)
+			draw_rect(Rect2(p0, Vector2(maxf(2.0, w.size.x * sx), maxf(2.0, w.size.y * sy))), Color(0.65, 0.55, 0.42, 0.85))
+		for e in game._enemies:
+			var et := str(e["type"])
+			var ep: Vector2 = to_r.call(float(e["x"]), float(e["y"]))
+			if et == "boss":
+				draw_circle(ep, 4.2, Color("#f43f5e") if game._boss_exposed else Color("#c084fc"))
+			elif et == "frigate":
+				draw_circle(ep, 3.0, Color("#fbbf24"))
+			else:
+				draw_circle(ep, 1.7, Color("#fb7185"))
+		var pp: Vector2 = to_r.call(float(game._player["x"]), float(game._player["y"]))
+		draw_circle(pp, 3.0, Color("#38bdf8"))
+		draw_rect(Rect2(Vector2.ZERO, size), Color(0.22, 0.74, 0.97, 0.30), false, 1.0)
+
 class _WorldDraw extends Node2D:
 	const COL_THRUST_OUT := Color("#0ea5e9")
 	const COL_THRUST_IN := Color("#e0f2fe")
@@ -1094,14 +1252,15 @@ class _WorldDraw extends Node2D:
 				sx_w += 140.0
 		for hz in game._hazards:
 			EnemyAI.draw_dash_corridor(self, Vector2(float(hz["x1"]), float(hz["y1"])), Vector2(float(hz["x2"]), float(hz["y2"])), float(hz["hw"]), clampf(float(hz["t"]) / float(hz["dur"]), 0.0, 1.0), Color("#f43f5e"))
-		for br in game._barrels:
-			var bp := Vector2(float(br["x"]), float(br["y"]))
-			if not bounds.has_point(bp): continue
-			var bfl := float(br["flash"]) > 0.0
-			draw_circle(bp, 22.0, Color(0.22, 0.74, 0.97, 0.24 + sin(now * 6.0 + bp.x) * 0.08))
-			draw_circle(bp, float(br["r"]), Color.WHITE if bfl else Color("#0369a1"))
-			draw_arc(bp, float(br["r"]) - 3.0, 0.0, TAU, 14, Color("#fde047"), 2.4)
-			draw_circle(bp, 5.5, Color("#7dd3fc"))
+		if SpriteAtlas.get_tile_tex("skyforge", 0, 1) == null:
+			for br in game._barrels:
+				var bp := Vector2(float(br["x"]), float(br["y"]))
+				if not bounds.has_point(bp): continue
+				var bfl := float(br["flash"]) > 0.0
+				draw_circle(bp, 22.0, Color(0.22, 0.74, 0.97, 0.24 + sin(now * 6.0 + bp.x) * 0.08))
+				draw_circle(bp, float(br["r"]), Color.WHITE if bfl else Color("#0369a1"))
+				draw_arc(bp, float(br["r"]) - 3.0, 0.0, TAU, 14, Color("#fde047"), 2.4)
+				draw_circle(bp, 5.5, Color("#7dd3fc"))
 		draw_rect(Rect2(-HALF_W, -HALF_H, ARENA_W, ARENA_H), Color(0.96, 0.25, 0.37, 0.32), false, 3.0)
 
 		# Orbs

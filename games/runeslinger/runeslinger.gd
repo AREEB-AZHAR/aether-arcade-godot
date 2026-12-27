@@ -70,6 +70,7 @@ var _victory_slow_mo: bool = false
 var _slow_mo_timer: float = 0.0
 var _slow_mo_scale: float = 1.0
 var _hitstop_timer: float = 0.0
+var _dash_buf: float = 0.0
 var _now_sec: float = 0.0
 var _out_of_range_cd: float = 0.0
 var _mouse_firing: bool = false
@@ -133,7 +134,7 @@ func _setup_layers() -> void:
 	_hud_layer.add_child(_overlay_draw)
 	_hud_layer.move_child(_overlay_draw, 0)
 	AetherTheme.fill_parent(_overlay_draw)
-	_boon_modal = BoonDraftModal.new()
+	_boon_modal = BoonDraftModal.create()
 	_boon_modal.boon_picked.connect(_on_boon_picked)
 	_hud_layer.add_child(_boon_modal)
 
@@ -394,8 +395,12 @@ func _swap_slot(slot_name: String) -> void:
 	_update_hud()
 
 func _trigger_dash() -> void:
-	if not _started or _over or _shell_paused or float(_player["dash_cd"]) > 0.0:
+	if not _started or _over or _shell_paused:
 		return
+	if float(_player["dash_cd"]) > 0.0:
+		_dash_buf = 0.14
+		return
+	_dash_buf = 0.0
 	var mv := SettingsStore.get_move_vector("runeslinger")
 	var dvec := mv.normalized() if mv.length() > 0.05 else Vector2(float(_player["aim_x"]), float(_player["aim_y"]))
 	_player["dash_dx"] = dvec.x
@@ -582,6 +587,9 @@ func _step(dt: float, raw_dt: float) -> void:
 	_player["hit_flash"] = maxf(0.0, float(_player["hit_flash"]) - raw_dt)
 	_player["attack_anim"] = maxf(0.0, float(_player["attack_anim"]) - raw_dt)
 	_player["dash_cd"] = maxf(0.0, float(_player["dash_cd"]) - raw_dt * _relics.get_cd_rate_mult())
+	_dash_buf = maxf(0.0, _dash_buf - raw_dt)
+	if _dash_buf > 0.0 and float(_player["dash_cd"]) <= 0.0:
+		_trigger_dash()
 	_player["fire_cd"] = maxf(0.0, float(_player["fire_cd"]) - dt)
 	_player["mana"] = minf(float(_player["max_mana"]), float(_player["mana"]) + 26.0 * raw_dt * _relics.get_cd_rate_mult())
 

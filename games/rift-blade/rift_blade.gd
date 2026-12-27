@@ -47,6 +47,8 @@ var _over: bool = false
 var _leveling: bool = false
 var _shell_paused: bool = false
 var _hitstop_timer: float = 0.0
+var _step_buf: float = 0.0
+var _parry_buf: float = 0.0
 var _run_elapsed: float = 0.0
 var _now_sec: float = 0.0
 var _last_wall_msec: int = 0
@@ -332,7 +334,9 @@ func _auto_face_nearest() -> void:
 
 func _trigger_shadow_step() -> void:
 	if float(_player["step_cd"]) > 0.0:
+		_step_buf = 0.14
 		return
+	_step_buf = 0.0
 	var mv := SettingsStore.get_move_vector("rift-blade")
 	var dir_x := mv.x if absf(mv.x) > 0.15 else float(_player["facing"])
 	var dir_y := mv.y * 0.65
@@ -354,7 +358,9 @@ func _trigger_shadow_step() -> void:
 
 func _trigger_parry() -> void:
 	if float(_player["parry_cd"]) > 0.0:
+		_parry_buf = 0.14
 		return
+	_parry_buf = 0.0
 	_player["parry_timer"] = 0.30 + _parry_window_bonus
 	_player["parry_cd"] = 0.58
 	AudioFX.play("slash_swing", 1.35, -3.0)
@@ -722,6 +728,12 @@ func _step(dt: float) -> void:
 	_player["parry_timer"] = maxf(0.0, float(_player["parry_timer"]) - dt)
 	_player["parry_cd"] = maxf(0.0, float(_player["parry_cd"]) - dt * _relics.get_cd_rate_mult())
 	_player["step_cd"] = maxf(0.0, float(_player["step_cd"]) - dt * _relics.get_cd_rate_mult())
+	_step_buf = maxf(0.0, _step_buf - dt)
+	_parry_buf = maxf(0.0, _parry_buf - dt)
+	if _step_buf > 0.0 and float(_player["step_cd"]) <= 0.0:
+		_trigger_shadow_step()
+	if _parry_buf > 0.0 and float(_player["parry_cd"]) <= 0.0:
+		_trigger_parry()
 	_player["invuln"] = maxf(0.0, float(_player["invuln"]) - dt)
 	_player["hit_flash"] = maxf(0.0, float(_player["hit_flash"]) - dt)
 	_player["anim_t"] = float(_player["anim_t"]) + dt
@@ -1028,7 +1040,7 @@ func _build_hud() -> void:
 	_relic_row = HBoxContainer.new(); _relic_row.alignment = BoxContainer.ALIGNMENT_CENTER; _relic_row.add_theme_constant_override("separation", 14)
 	rvb.add_child(_relic_row); rc.add_child(rvb); _relic_root.add_child(rc); _hud_layer.add_child(_relic_root)
 
-	_boon_modal = BoonDraftModal.new()
+	_boon_modal = BoonDraftModal.create()
 	_boon_modal.boon_picked.connect(_on_boon_picked)
 	_hud_layer.add_child(_boon_modal)
 

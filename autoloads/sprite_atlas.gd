@@ -650,7 +650,7 @@ func _load_world_art() -> void:
 		var m_tex := load("res://assets/art/bg_%s_mid.png" % extra_theme) as Texture2D
 		var n_tex := load("res://assets/art/bg_%s_near.png" % extra_theme) as Texture2D
 		parallax_textures[extra_theme] = [f_tex, m_tex, n_tex]
-	for tile_theme in ["abyssal", "cinder", "riftblade", "astral"]:
+	for tile_theme in ["skyforge", "abyssal", "cinder", "riftblade", "astral"]:
 		var extra_atlas := _load_raw_image("res://assets/art/tiles-%s.png" % tile_theme)
 		if extra_atlas != null:
 			atlas_textures[tile_theme] = ImageTexture.create_from_image(extra_atlas)

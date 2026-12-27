@@ -34,6 +34,9 @@ func _ready() -> void:
 		_refresh()
 	)
 	LeaderboardService.leaderboard_updated.connect(_on_leaderboard_updated)
+	var rows_scroll := _rows_box.get_parent() as ScrollContainer
+	if rows_scroll != null:
+		TouchScroller.attach(rows_scroll, false)
 	get_viewport().size_changed.connect(_fit_to_viewport)
 	_fit_to_viewport()
 	LeaderboardService.refresh_leaderboard_cloud(active_game)
@@ -75,6 +78,7 @@ func _refresh() -> void:
 		trow.add_child(btn)
 	sc_tabs.add_child(trow)
 	_tabs_row.add_child(sc_tabs)
+	TouchScroller.attach(sc_tabs, true)
 
 	var wave_mode := LeaderboardService.is_wave_game(active_game)
 	var meta := GameRegistry.find_game_by_id(active_game)

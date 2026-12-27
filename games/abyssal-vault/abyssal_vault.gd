@@ -47,6 +47,8 @@ var _boss_p2_warned: bool = false
 var _bullets: Array[Dictionary] = []
 var _mines: Array[Dictionary] = []
 var _radar_accum: float = 0.0
+var _jet_buf: float = 0.0
+var _sonar_buf: float = 0.0
 
 var _started: bool = false
 var _over: bool = false
@@ -297,7 +299,9 @@ func _apply_touch_auto_aim() -> void:
 
 func _trigger_jet() -> void:
 	if float(_player["jet_cd"]) > 0.0:
+		_jet_buf = 0.14
 		return
+	_jet_buf = 0.0
 	var mv := SettingsStore.get_move_vector("abyssal-vault")
 	var dir := mv.normalized() if mv.length() > 0.15 else Vector2(float(_player["aim_x"]), float(_player["aim_y"])).normalized()
 	_player["vx"] = dir.x * 700.0; _player["vy"] = dir.y * 700.0
@@ -329,7 +333,9 @@ func _trigger_jet() -> void:
 
 func _trigger_sonar() -> void:
 	if float(_player["sonar_cd"]) > 0.0:
+		_sonar_buf = 0.14
 		return
+	_sonar_buf = 0.0
 	_player["sonar_cd"] = 4.2
 	var px := float(_player["x"]); var py := float(_player["y"])
 	_relics.on_ability(Vector2(px, py), _enemies, _fx)
@@ -430,6 +436,12 @@ func _step(dt: float) -> void:
 	_player["fire_cd"] = maxf(0.0, float(_player["fire_cd"]) - dt)
 	_player["jet_cd"] = maxf(0.0, float(_player["jet_cd"]) - dt * _relics.get_cd_rate_mult())
 	_player["sonar_cd"] = maxf(0.0, float(_player["sonar_cd"]) - dt * _relics.get_cd_rate_mult())
+	_jet_buf = maxf(0.0, _jet_buf - dt)
+	_sonar_buf = maxf(0.0, _sonar_buf - dt)
+	if _jet_buf > 0.0 and float(_player["jet_cd"]) <= 0.0:
+		_trigger_jet()
+	if _sonar_buf > 0.0 and float(_player["sonar_cd"]) <= 0.0:
+		_trigger_sonar()
 	_player["invuln"] = maxf(0.0, float(_player["invuln"]) - dt)
 	_player["hit_flash"] = maxf(0.0, float(_player["hit_flash"]) - dt)
 	_player["atk_anim"] = maxf(0.0, float(_player["atk_anim"]) - dt)
@@ -1038,7 +1050,7 @@ func _build_hud() -> void:
 	var mbtn := AetherTheme.make_button("← Menu", "glass", "md"); mbtn.pressed.connect(func() -> void: exit_requested.emit())
 	brow.add_child(_modal_cta); brow.add_child(mbtn); cvb.add_child(brow)
 	_modal_card.add_child(cvb); mc.add_child(_modal_card); _modal_root.add_child(mc); _hud_layer.add_child(_modal_root)
-	_boon_modal = BoonDraftModal.new()
+	_boon_modal = BoonDraftModal.create()
 	_boon_modal.boon_picked.connect(_on_boon_picked)
 	_hud_layer.add_child(_boon_modal)
 

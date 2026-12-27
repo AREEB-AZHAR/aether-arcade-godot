@@ -349,12 +349,80 @@ def build_astral() -> None:
     img.save(os.path.join(OUT_DIR, "tiles-astral.png"))
 
 
+def build_skyforge() -> None:
+    img = new_atlas()
+    d = ImageDraw.Draw(img)
+    # (0,0) Brass-riveted sky-dock deck plating
+    fill_noisy_stone(img, 0, 0, rgba("#24293d"), rgba("#171b2b"), rgba("#323a54"), 501, bricks=True, mortar=rgba("#0e111d"))
+    ox, oy = tile_origin(0, 0)
+    for rx, ry in [(4, 4), (27, 4), (4, 27), (27, 27)]:
+        d.rectangle([ox + rx, oy + ry, ox + rx + 1, oy + ry + 1], fill=rgba("#d97706"))
+    # (1,0) Copper gantry grate (aether vents)
+    fill_noisy_stone(img, 1, 0, rgba("#2e241c"), rgba("#1c1510"), rgba("#4a3828"), 502, bricks=False)
+    ox, oy = tile_origin(1, 0)
+    for gx in range(4, 30, 6):
+        d.rectangle([ox + gx, oy + 4, ox + gx + 2, oy + 27], fill=rgba("#0d1324"))
+    d.rectangle([ox, oy, ox + 31, oy + 2], fill=rgba("#b45309"))
+    d.rectangle([ox, oy + 29, ox + 31, oy + 31], fill=rgba("#b45309"))
+    # (2,0) Armored brass bastion wall body
+    draw_wall_body(img, 2, 0, rgba("#3b3026"), rgba("#211a14"), rgba("#5c4a38"), rgba("#120e0b"), rivet=rgba("#fbbf24"), seed=503)
+    # (3,0) Gilded steel sky-dock parapet cap
+    draw_wall_cap(img, 3, 0, rgba("#574636"), rgba("#876e54"), rgba("#1a140f"), rgba("#2b2119"), trim=rgba("#38bdf8"), seed=504)
+    # (4,0) Slipstream conduit catwalk
+    ox, oy = tile_origin(4, 0)
+    fill_noisy_stone(img, 4, 0, rgba("#16233b"), rgba("#0e1729"), rgba("#223659"), 505, bricks=False)
+    d.rectangle([ox, oy, ox + 31, oy + 2], fill=rgba("#f59e0b"))
+    d.rectangle([ox, oy + 29, ox + 31, oy + 31], fill=rgba("#f59e0b"))
+    d.rectangle([ox, oy + 13, ox + 31, oy + 18], fill=rgba("#0ea5e9"))
+    d.line([ox, oy + 15, ox + 31, oy + 15], fill=rgba("#bae6fd"))
+    # (5,0) Hazard landing deck stripe (clipped cleanly to 32x32)
+    ox, oy = tile_origin(5, 0)
+    haz = Image.new("RGBA", (T, T), rgba("#1e2438"))
+    hd = ImageDraw.Draw(haz)
+    for k in range(-32, 64, 12):
+        hd.polygon([(k, 0), (k + 5, 0), (k - 10, 31), (k - 15, 31)], fill=rgba("#f59e0b"))
+    hd.rectangle([0, 0, 31, 1], fill=rgba("#0e111d"))
+    hd.rectangle([0, 30, 31, 31], fill=rgba("#0e111d"))
+    img.paste(haz, (ox, oy))
+    # (6,0) Brass bastion corner turret cap
+    draw_bastion_cap(img, 6, 0, rgba("#47392c"), rgba("#786048"), rgba("#17120e"), rgba("#fbbf24"), rgba("#38bdf8"))
+    # (7,0) Sky-Dock compass pad center
+    fill_noisy_stone(img, 7, 0, rgba("#24293d"), rgba("#171b2b"), rgba("#323a54"), 507, bricks=False)
+    ox, oy = tile_origin(7, 0)
+    d.ellipse([ox + 4, oy + 4, ox + 27, oy + 27], outline=rgba("#fbbf24"), width=2)
+    d.ellipse([ox + 11, oy + 11, ox + 20, oy + 20], fill=rgba("#38bdf8"))
+
+    # Row 1 transparent props
+    # (0,1) Explosive Aether Fuel Canister
+    ox, oy = tile_origin(0, 1)
+    d.rounded_rectangle([ox + 7, oy + 5, ox + 24, oy + 27], radius=4, fill=rgba("#0284c7"), outline=rgba("#082f49"), width=2)
+    d.rectangle([ox + 9, oy + 12, ox + 22, oy + 19], fill=rgba("#fbbf24"))
+    d.rectangle([ox + 12, oy + 14, ox + 19, oy + 17], fill=rgba("#e0f2fe"))
+    d.rectangle([ox + 11, oy + 3, ox + 20, oy + 6], fill=rgba("#94a3b8"))
+    # (1,1) Brass Wind-Vane Beacon
+    ox, oy = tile_origin(1, 1)
+    d.rectangle([ox + 13, oy + 10, ox + 18, oy + 28], fill=rgba("#78350f"), outline=rgba("#1c1917"))
+    d.ellipse([ox + 9, oy + 4, ox + 22, oy + 16], fill=rgba("#38bdf8"), outline=rgba("#fbbf24"), width=2)
+    d.ellipse([ox + 13, oy + 8, ox + 18, oy + 12], fill=rgba("#e0f2fe"))
+    # (2,1) Riveted Mooring Bollard
+    ox, oy = tile_origin(2, 1)
+    d.ellipse([ox + 6, oy + 8, ox + 25, oy + 27], fill=rgba("#475569"), outline=rgba("#0f172a"), width=2)
+    d.ellipse([ox + 10, oy + 11, ox + 21, oy + 22], fill=rgba("#d97706"), outline=rgba("#fef08a"))
+    # (3,1) Aether Slipstream Booster Ring
+    ox, oy = tile_origin(3, 1)
+    d.ellipse([ox + 4, oy + 4, ox + 27, oy + 27], outline=rgba("#38bdf8"), width=3)
+    d.polygon([(ox + 12, oy + 10), (ox + 22, oy + 16), (ox + 12, oy + 22)], fill=rgba("#fde047"))
+
+    img.save(os.path.join(OUT_DIR, "tiles-skyforge.png"))
+
+
 if __name__ == "__main__":
     build_abyssal()
     build_cinder()
     build_riftblade()
     build_astral()
-    for name in ("tiles-abyssal.png", "tiles-cinder.png", "tiles-riftblade.png", "tiles-astral.png"):
+    build_skyforge()
+    for name in ("tiles-abyssal.png", "tiles-cinder.png", "tiles-riftblade.png", "tiles-astral.png", "tiles-skyforge.png"):
         p = os.path.join(OUT_DIR, name)
         im = Image.open(p)
         print(f"BUILT {name}: {im.size} ({os.path.getsize(p)} bytes)")

@@ -46,6 +46,7 @@ var _leveling: bool = false
 var _shell_paused: bool = false
 var _run_elapsed: float = 0.0
 var _now_sec: float = 0.0
+var _dash_buf: float = 0.0
 var _last_wall_msec: int = 0
 
 var _wave: int = 1
@@ -205,7 +206,9 @@ func handle_touch_action(action_name: String, pressed: bool) -> void:
 
 func _trigger_dash() -> void:
 	if float(_player["dash_cd"]) > 0.0:
+		_dash_buf = 0.14
 		return
+	_dash_buf = 0.0
 	var mv := SettingsStore.get_move_vector("astral-survivor")
 	var dir := mv.normalized() if mv.length() > 0.15 else Vector2(float(_player["facing"]), 0.0)
 	_player["vx"] = dir.x * 680.0; _player["vy"] = dir.y * 680.0
@@ -329,6 +332,9 @@ func _spawn_wave_enemy(forced_type: String = "") -> void:
 func _step(dt: float) -> void:
 	_player["prev_x"] = float(_player["x"]); _player["prev_y"] = float(_player["y"])
 	_player["dash_cd"] = maxf(0.0, float(_player["dash_cd"]) - dt * _relics.get_cd_rate_mult())
+	_dash_buf = maxf(0.0, _dash_buf - dt)
+	if _dash_buf > 0.0 and float(_player["dash_cd"]) <= 0.0:
+		_trigger_dash()
 	_player["invuln"] = maxf(0.0, float(_player["invuln"]) - dt)
 	_player["hit_flash"] = maxf(0.0, float(_player["hit_flash"]) - dt)
 	_player["atk_anim"] = maxf(0.0, float(_player["atk_anim"]) - dt)
@@ -823,7 +829,7 @@ func _build_hud() -> void:
 	rvb.add_child(AetherTheme.make_label("✦ CHOOSE AN ASTRAL RELIC ✦", 20, Color("#fde047"), "cinzel_black", HORIZONTAL_ALIGNMENT_CENTER))
 	_relic_row = HBoxContainer.new(); _relic_row.alignment = BoxContainer.ALIGNMENT_CENTER; _relic_row.add_theme_constant_override("separation", 14)
 	rvb.add_child(_relic_row); rc.add_child(rvb); _relic_root.add_child(rc); _hud_layer.add_child(_relic_root)
-	_boon_modal = BoonDraftModal.new()
+	_boon_modal = BoonDraftModal.create()
 	_boon_modal.boon_picked.connect(_on_boon_picked)
 	_hud_layer.add_child(_boon_modal)
 

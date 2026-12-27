@@ -118,15 +118,16 @@ theme_override_constants/separation = 2
 layout_mode = 2
 theme_override_colors/font_color = Color(0.9961, 0.9529, 0.7804, 1)
 theme_override_fonts/font = ExtResource("2_sndoj")
-theme_override_font_sizes/font_size = 28
-text = "SELECT YOUR REALM"
+theme_override_font_sizes/font_size = 24
+text = "SELECT REALM"
 
 [node name="SubLabel" type="Label" parent="ContentCenter/MainCol/Header/HeaderLeft" unique_id=4405251]
+visible = false
 layout_mode = 2
 theme_override_colors/font_color = Color(0.5804, 0.6392, 0.7216, 1)
 theme_override_fonts/font = ExtResource("3_pejyc")
-theme_override_font_sizes/font_size = 12
-text = "Choose an adventure to begin your run."
+theme_override_font_sizes/font_size = 11
+text = "Swipe to explore realms."
 
 [node name="HeaderSpacer" type="Control" parent="ContentCenter/MainCol/Header" unique_id=597493681]
 layout_mode = 2
@@ -185,6 +186,7 @@ theme_override_font_sizes/font_size = 18
 text = "AETHER ARCADE"
 
 [node name="BrandSub" type="Label" parent="TopBar/Brand/BrandText" unique_id=1430299405]
+visible = false
 layout_mode = 2
 theme_override_colors/font_color = Color(0.2196, 0.7412, 0.9725, 1)
 theme_override_fonts/font = ExtResource("5_0xd4j")
@@ -198,7 +200,29 @@ size_flags_horizontal = 3
 [node name="Actions" type="HBoxContainer" parent="TopBar" unique_id=1433389488]
 layout_mode = 2
 size_flags_vertical = 4
-theme_override_constants/separation = 10
+theme_override_constants/separation = 8
+
+[node name="LoadoutButton" type="Button" parent="TopBar/Actions"]
+unique_name_in_owner = true
+layout_mode = 2
+focus_mode = 0
+mouse_default_cursor_shape = 2
+theme_override_colors/font_color = Color(0.9961, 0.9412, 0.5412, 1)
+theme_override_fonts/font = ExtResource("6_puchr")
+theme_override_font_sizes/font_size = 11
+theme_override_styles/normal = SubResource("StyleBoxFlat_xb80l")
+text = "⚡ Loadout"
+
+[node name="StarsButton" type="Button" parent="TopBar/Actions"]
+unique_name_in_owner = true
+layout_mode = 2
+focus_mode = 0
+mouse_default_cursor_shape = 2
+theme_override_colors/font_color = Color(0.9961, 0.9529, 0.7804, 1)
+theme_override_fonts/font = ExtResource("6_puchr")
+theme_override_font_sizes/font_size = 11
+theme_override_styles/normal = SubResource("StyleBoxFlat_xb80l")
+text = "★ 0/24"
 
 [node name="LeaderboardButton" type="Button" parent="TopBar/Actions" unique_id=1174462118]
 unique_name_in_owner = true
@@ -209,7 +233,7 @@ theme_override_colors/font_color = Color(0.9451, 0.9608, 0.9765, 1)
 theme_override_fonts/font = ExtResource("6_puchr")
 theme_override_font_sizes/font_size = 11
 theme_override_styles/normal = SubResource("StyleBoxFlat_xb80l")
-text = "🏆 Leaderboard"
+text = "🏆"
 
 [node name="SettingsButton" type="Button" parent="TopBar/Actions" unique_id=1623192282]
 unique_name_in_owner = true
@@ -220,7 +244,7 @@ theme_override_colors/font_color = Color(0.9451, 0.9608, 0.9765, 1)
 theme_override_fonts/font = ExtResource("6_puchr")
 theme_override_font_sizes/font_size = 11
 theme_override_styles/normal = SubResource("StyleBoxFlat_5iamg")
-text = "⚙ Settings"
+text = "⚙"
 
 [node name="HomeButton" type="Button" parent="TopBar/Actions" unique_id=300502020]
 unique_name_in_owner = true
@@ -231,7 +255,7 @@ theme_override_colors/font_color = Color(0.9451, 0.9608, 0.9765, 1)
 theme_override_fonts/font = ExtResource("6_puchr")
 theme_override_font_sizes/font_size = 11
 theme_override_styles/normal = SubResource("StyleBoxFlat_gxfg0")
-text = "← Home"
+text = "←"
 
 [node name="VersionBadge" type="PanelContainer" parent="." unique_id=115014270]
 layout_mode = 0
@@ -250,4 +274,4 @@ layout_mode = 2
 theme_override_colors/font_color = Color(0.5804, 0.6392, 0.7216, 1)
 theme_override_fonts/font = ExtResource("6_puchr")
 theme_override_font_sizes/font_size = 11
-text = "v1.6.3"
+text = "v1.6.5"

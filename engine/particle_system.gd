@@ -121,7 +121,10 @@ func render(ci: CanvasItem, bounds: Rect2 = Rect2()) -> void:
 			continue
 		var a := maxf(0.0, float(r["life"]) / float(r["max_life"]))
 		var col: Color = r["color"]
-		ci.draw_arc(Vector2(roundf(rx), roundf(ry)), rad, 0.0, TAU, 36, Color(col.r, col.g, col.b, a * 0.85), maxf(1.0, float(r["line_width"]) * a))
+		var lw := maxf(1.0, float(r["line_width"]) * a)
+		ci.draw_arc(Vector2(roundf(rx), roundf(ry)), rad, 0.0, TAU, 36, Color(col.r, col.g, col.b, a * 0.88), lw)
+		if float(r["max_radius"]) >= 100.0 and a > 0.35:
+			ci.draw_arc(Vector2(roundf(rx), roundf(ry)), rad * 0.94, 0.0, TAU, 32, Color(1.0, 1.0, 1.0, (a - 0.35) * 0.85), maxf(1.0, lw * 0.42))
 
 	for pt in particles:
 		var px := float(pt["x"])
@@ -139,13 +142,24 @@ func render(ci: CanvasItem, bounds: Rect2 = Rect2()) -> void:
 		var fy := float(ft["y"])
 		if cull and not bounds.has_point(Vector2(fx, fy)):
 			continue
-		var a := minf(1.0, (float(ft["life"]) / float(ft["max_life"])) * 1.6)
-		var fsz := int(roundf(13.0 * float(ft["scale"])))
+		var life_v := float(ft["life"])
+		var max_l := float(ft["max_life"])
+		var elapsed := max_l - life_v
+		var base_s := float(ft["scale"])
+		var pop := 1.0
+		if base_s >= 1.10 and elapsed < 0.14:
+			var t_pop := clampf(elapsed / 0.14, 0.0, 1.0)
+			pop = 1.0 + sin(t_pop * PI) * 0.36
+		var a := minf(1.0, (life_v / max_l) * 1.65)
+		var fsz := int(roundf(13.0 * base_s * pop))
 		var t: String = str(ft["text"])
 		var col: Color = ft["color"]
 		var font := SpriteAtlas.font_inter_black
 		var tw := font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, fsz).x
 		var tx := roundf(fx - tw * 0.5)
 		var ty := roundf(fy)
-		ci.draw_string(font, Vector2(tx + 1.0, ty + 1.0), t, HORIZONTAL_ALIGNMENT_LEFT, -1, fsz, Color(4.0/255.0, 7.0/255.0, 15.0/255.0, 0.85 * a))
+		var sh_col := Color(4.0/255.0, 7.0/255.0, 15.0/255.0, 0.90 * a)
+		ci.draw_string(font, Vector2(tx + 1.5, ty + 1.5), t, HORIZONTAL_ALIGNMENT_LEFT, -1, fsz, sh_col)
+		if base_s >= 1.15:
+			ci.draw_string(font, Vector2(tx - 1.0, ty - 1.0), t, HORIZONTAL_ALIGNMENT_LEFT, -1, fsz, Color(4.0/255.0, 7.0/255.0, 15.0/255.0, 0.55 * a))
 		ci.draw_string(font, Vector2(tx, ty), t, HORIZONTAL_ALIGNMENT_LEFT, -1, fsz, Color(col.r, col.g, col.b, a))
