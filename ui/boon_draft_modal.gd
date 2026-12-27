@@ -1,7 +1,7 @@
 class_name BoonDraftModal
 extends ColorRect
 ## AAA Tarot-style 1-tap / [1][2][3] Boon Draft overlay backed by res://ui/boon_draft_modal.tscn.
-## Crisp emblem medallions, punchy 1-line effects, golden Duo callout ribbons & staggered entrance.
+## Large readable typography (14px-18px), big 56px emblem medallions & glowing Duo ribbons.
 
 signal boon_picked(boon_id: String)
 
@@ -39,17 +39,17 @@ func _ready() -> void:
 		_hint_lbl.visible = not SettingsStore.is_mobile_platform()
 
 func _build_fallback_nodes() -> void:
-	color = Color(5.0 / 255.0, 6.0 / 255.0, 16.0 / 255.0, 0.84)
+	color = Color(5.0 / 255.0, 6.0 / 255.0, 16.0 / 255.0, 0.88)
 	var cc := CenterContainer.new()
 	AetherTheme.fill_parent(cc)
 	var vb := VBoxContainer.new()
 	vb.alignment = BoxContainer.ALIGNMENT_CENTER
-	vb.add_theme_constant_override("separation", 12)
-	_title_lbl = AetherTheme.make_label("FORGE YOUR BUILD", 22, AetherTheme.CREAM, "cinzel_black", HORIZONTAL_ALIGNMENT_CENTER)
-	_sub_lbl = AetherTheme.make_label("Tap a card • Pair tags to evolve", 11, AetherTheme.TEXT_SEC, "semibold", HORIZONTAL_ALIGNMENT_CENTER)
+	vb.add_theme_constant_override("separation", 14)
+	_title_lbl = AetherTheme.make_label("CHOOSE YOUR BLESSING", 28, AetherTheme.CREAM, "cinzel_black", HORIZONTAL_ALIGNMENT_CENTER)
+	_sub_lbl = AetherTheme.make_label("Tap a card • Pair matching tags to evolve", 14, AetherTheme.TEXT_SEC, "semibold", HORIZONTAL_ALIGNMENT_CENTER)
 	_row = HBoxContainer.new()
 	_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	_row.add_theme_constant_override("separation", 14)
+	_row.add_theme_constant_override("separation", 16)
 	vb.add_child(_title_lbl)
 	vb.add_child(_sub_lbl)
 	vb.add_child(_row)
@@ -63,13 +63,13 @@ func open_draft(choices: Array[Dictionary], header: String = "CHOOSE A BOON", su
 	if _title_lbl != null:
 		_title_lbl.text = "CHOOSE YOUR BLESSING"
 	if _sub_lbl != null:
-		_sub_lbl.text = sub if sub.length() <= 46 else "Pair matching tags for a Golden Duo Evolution"
+		_sub_lbl.text = sub if sub.length() <= 54 else "Pair matching tags for a Golden Duo Evolution"
 	for c in _row.get_children():
 		c.queue_free()
 
 	var vp := get_viewport().get_visible_rect().size
-	var cw := clampf((vp.x - 84.0) / 3.0, 148.0, 214.0)
-	var ch := clampf(vp.y * 0.44, 178.0, 224.0)
+	var cw := clampf((vp.x - 84.0) / 3.0, 176.0, 276.0)
+	var ch := clampf(vp.y * 0.50, 224.0, 296.0)
 
 	for i in range(choices.size()):
 		var b: Dictionary = choices[i]
@@ -81,18 +81,17 @@ func open_draft(choices: Array[Dictionary], header: String = "CHOOSE A BOON", su
 		var icon := str(TAG_ICONS.get(tag_raw, "✦"))
 		var st_n := int(b.get("stack_next", 0))
 
-		# Whole card is a sleek clickable Button container so 1 tap anywhere picks cleanly
 		var card := Button.new()
 		card.custom_minimum_size = Vector2(cw, ch)
 		card.focus_mode = Control.FOCUS_NONE
 		card.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-		var bg_norm := Color(18.0/255.0, 14.0/255.0, 34.0/255.0, 0.96) if has_duo else Color(11.0/255.0, 15.0/255.0, 30.0/255.0, 0.96)
-		var bg_hov := Color(28.0/255.0, 22.0/255.0, 46.0/255.0, 0.99) if has_duo else Color(18.0/255.0, 24.0/255.0, 48.0/255.0, 0.99)
-		var sb_n := AetherTheme.box(bg_norm, accent, 2, 16, 0, 0, 0.72, 24)
-		sb_n.shadow_color = Color(accent.r, accent.g, accent.b, 0.34 if has_duo else 0.18)
-		var sb_h := AetherTheme.box(bg_hov, accent.lightened(0.2), 2, 16, 0, 0, 0.85, 30)
-		sb_h.shadow_color = Color(accent.r, accent.g, accent.b, 0.52)
-		var sb_p := AetherTheme.box(bg_norm.darkened(0.15), AetherTheme.GOLD_BRIGHT, 2, 16, 0, 0)
+		var bg_norm := Color(20.0/255.0, 15.0/255.0, 38.0/255.0, 0.97) if has_duo else Color(11.0/255.0, 15.0/255.0, 32.0/255.0, 0.97)
+		var bg_hov := Color(30.0/255.0, 24.0/255.0, 52.0/255.0, 0.99) if has_duo else Color(18.0/255.0, 25.0/255.0, 50.0/255.0, 0.99)
+		var sb_n := AetherTheme.box(bg_norm, accent, 2, 18, 0, 0, 0.72, 26)
+		sb_n.shadow_color = Color(accent.r, accent.g, accent.b, 0.38 if has_duo else 0.20)
+		var sb_h := AetherTheme.box(bg_hov, accent.lightened(0.2), 3, 18, 0, 0, 0.85, 32)
+		sb_h.shadow_color = Color(accent.r, accent.g, accent.b, 0.55)
+		var sb_p := AetherTheme.box(bg_norm.darkened(0.15), AetherTheme.GOLD_BRIGHT, 3, 18, 0, 0)
 		card.add_theme_stylebox_override("normal", sb_n)
 		card.add_theme_stylebox_override("hover", sb_h)
 		card.add_theme_stylebox_override("pressed", sb_p)
@@ -103,9 +102,8 @@ func open_draft(choices: Array[Dictionary], header: String = "CHOOSE A BOON", su
 		root.add_theme_constant_override("separation", 0)
 		card.add_child(root)
 
-		# Glowing top accent bar
 		var bar := ColorRect.new()
-		bar.custom_minimum_size = Vector2(0, 4)
+		bar.custom_minimum_size = Vector2(0, 5)
 		bar.color = accent
 		bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		root.add_child(bar)
@@ -113,64 +111,58 @@ func open_draft(choices: Array[Dictionary], header: String = "CHOOSE A BOON", su
 		var pad := MarginContainer.new()
 		pad.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		pad.add_theme_constant_override("margin_left", 12)
-		pad.add_theme_constant_override("margin_right", 12)
-		pad.add_theme_constant_override("margin_top", 10)
-		pad.add_theme_constant_override("margin_bottom", 10)
+		pad.add_theme_constant_override("margin_left", 16)
+		pad.add_theme_constant_override("margin_right", 16)
+		pad.add_theme_constant_override("margin_top", 14)
+		pad.add_theme_constant_override("margin_bottom", 14)
 		root.add_child(pad)
 
 		var cvb := VBoxContainer.new()
 		cvb.alignment = BoxContainer.ALIGNMENT_CENTER
 		cvb.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		cvb.add_theme_constant_override("separation", 6)
+		cvb.add_theme_constant_override("separation", 8)
 		pad.add_child(cvb)
 
-		# Centered glowing icon medallion
 		var med_wrap := CenterContainer.new()
 		med_wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var med := PanelContainer.new()
-		med.custom_minimum_size = Vector2(44, 44)
+		med.custom_minimum_size = Vector2(56, 56)
 		med.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		med.add_theme_stylebox_override("panel", AetherTheme.box(Color(accent.r, accent.g, accent.b, 0.18), accent, 2, 999, 0, 0))
-		var ic_l := AetherTheme.make_label(icon, 20, accent.lightened(0.25), "black", HORIZONTAL_ALIGNMENT_CENTER)
+		med.add_theme_stylebox_override("panel", AetherTheme.box(Color(accent.r, accent.g, accent.b, 0.22), accent, 2, 999, 0, 0))
+		var ic_l := AetherTheme.make_label(icon, 26, accent.lightened(0.25), "black", HORIZONTAL_ALIGNMENT_CENTER)
 		ic_l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		ic_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		med.add_child(ic_l)
 		med_wrap.add_child(med)
 		cvb.add_child(med_wrap)
 
-		# Tag + Level pill
 		var tag_txt := "%s%s" % [tag_raw, ("  LV.%d" % st_n) if st_n > 1 else ""]
-		var tag_l := AetherTheme.make_label(tag_txt, 9, col, "black", HORIZONTAL_ALIGNMENT_CENTER)
+		var tag_l := AetherTheme.make_label(tag_txt, 12, col, "black", HORIZONTAL_ALIGNMENT_CENTER)
 		tag_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		cvb.add_child(tag_l)
 
-		# Crisp bold name
-		var name_l := AetherTheme.make_label(str(b.get("name", "")).to_upper(), 13, Color.WHITE, "cinzel_black", HORIZONTAL_ALIGNMENT_CENTER)
+		var name_l := AetherTheme.make_label(str(b.get("name", "")).to_upper(), 18, Color.WHITE, "cinzel_black", HORIZONTAL_ALIGNMENT_CENTER)
 		name_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		name_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		cvb.add_child(name_l)
 
-		# Golden Duo Evolution Ribbon (ONLY when completing a Duo!)
 		if has_duo:
 			var dp := PanelContainer.new()
 			dp.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			dp.add_theme_stylebox_override("panel", AetherTheme.box(Color(0.98, 0.75, 0.14, 0.24), AetherTheme.GOLD, 1, 999, 8, 2))
-			var dpl := AetherTheme.make_label(duo_txt, 9, Color("#fef08a"), "black", HORIZONTAL_ALIGNMENT_CENTER)
+			dp.add_theme_stylebox_override("panel", AetherTheme.box(Color(0.98, 0.75, 0.14, 0.26), AetherTheme.GOLD, 2, 999, 10, 4))
+			var dpl := AetherTheme.make_label(duo_txt, 12, Color("#fef08a"), "black", HORIZONTAL_ALIGNMENT_CENTER)
 			dpl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			dp.add_child(dpl)
 			cvb.add_child(dp)
 
-		# Single punchy effect line
-		var dl := AetherTheme.make_label(str(b.get("desc", "")), 10, AetherTheme.TEXT_SEC, "semibold", HORIZONTAL_ALIGNMENT_CENTER)
+		var dl := AetherTheme.make_label(str(b.get("desc", "")), 13, AetherTheme.TEXT_MAIN, "semibold", HORIZONTAL_ALIGNMENT_CENTER)
 		dl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		dl.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		dl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		cvb.add_child(dl)
 
-		# Subtle bottom keycap hint
 		var k_txt := "TAP TO PICK" if SettingsStore.is_mobile_platform() else ("[%d] SELECT" % (i + 1))
-		var kl := AetherTheme.make_label(k_txt, 9, accent, "black", HORIZONTAL_ALIGNMENT_CENTER)
+		var kl := AetherTheme.make_label(k_txt, 12, accent.lightened(0.15), "black", HORIZONTAL_ALIGNMENT_CENTER)
 		kl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		cvb.add_child(kl)
 
@@ -178,7 +170,6 @@ func open_draft(choices: Array[Dictionary], header: String = "CHOOSE A BOON", su
 		card.pressed.connect(func() -> void: _select_id(bid))
 		_row.add_child(card)
 
-		# Snappy staggered card reveal animation
 		if SettingsStore.allow_ui_animations():
 			card.modulate.a = 0.0
 			card.pivot_offset = Vector2(cw * 0.5, ch * 0.5)

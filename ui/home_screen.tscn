@@ -346,7 +346,7 @@ theme_override_styles/panel = SubResource("StyleBoxFlat_clxg4")
 layout_mode = 2
 theme_override_colors/font_color = Color(0.9922, 0.902, 0.5412, 1)
 theme_override_fonts/font = ExtResource("2_4erek")
-theme_override_font_sizes/font_size = 11
+theme_override_font_sizes/font_size = 13
 text = "✦  AETHER ARCADE"
 
 [node name="TitleLabel" type="Label" parent="CenterHero/Hero" unique_id=1340572992]
@@ -356,8 +356,8 @@ theme_override_colors/font_shadow_color = Color(0.9608, 0.6196, 0.0431, 0.25)
 theme_override_constants/line_spacing = -4
 theme_override_constants/shadow_offset_y = 6
 theme_override_fonts/font = ExtResource("3_euwpp")
-theme_override_font_sizes/font_size = 62
-text = "THREE REALMS.
+theme_override_font_sizes/font_size = 58
+text = "EIGHT REALMS.
 ONE LEGEND."
 horizontal_alignment = 1
 
@@ -365,20 +365,20 @@ horizontal_alignment = 1
 layout_mode = 2
 
 [node name="ButtonStack" type="VBoxContainer" parent="CenterHero/Hero/ButtonStackWrap" unique_id=1644670956]
-custom_minimum_size = Vector2(300, 0)
+custom_minimum_size = Vector2(340, 0)
 layout_mode = 2
-theme_override_constants/separation = 13
+theme_override_constants/separation = 14
 
 [node name="PlayButton" type="Button" parent="CenterHero/Hero/ButtonStackWrap/ButtonStack" unique_id=1691208564]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(300, 52)
+custom_minimum_size = Vector2(340, 62)
 layout_mode = 2
 focus_mode = 0
 mouse_default_cursor_shape = 2
 theme_override_colors/font_color = Color(0.0353, 0.0314, 0.0588, 1)
 theme_override_colors/font_hover_color = Color(0.0353, 0.0314, 0.0588, 1)
 theme_override_fonts/font = ExtResource("2_4erek")
-theme_override_font_sizes/font_size = 14
+theme_override_font_sizes/font_size = 20
 theme_override_styles/normal = SubResource("StyleBoxFlat_x645w")
 theme_override_styles/pressed = SubResource("StyleBoxFlat_wiqkm")
 theme_override_styles/hover = SubResource("StyleBoxFlat_pd0ij")
@@ -386,26 +386,26 @@ text = "▶   PLAY"
 
 [node name="LeaderboardButton" type="Button" parent="CenterHero/Hero/ButtonStackWrap/ButtonStack" unique_id=737608566]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(300, 52)
+custom_minimum_size = Vector2(340, 54)
 layout_mode = 2
 focus_mode = 0
 mouse_default_cursor_shape = 2
 theme_override_colors/font_color = Color(0.9451, 0.9608, 0.9765, 1)
 theme_override_fonts/font = ExtResource("2_4erek")
-theme_override_font_sizes/font_size = 14
+theme_override_font_sizes/font_size = 16
 theme_override_styles/normal = SubResource("StyleBoxFlat_q4lfu")
 theme_override_styles/hover = SubResource("StyleBoxFlat_phdw3")
-text = "🏆   LEADERBOARD"
+text = "🏆   RANKS & MASTERY"
 
 [node name="SettingsButton" type="Button" parent="CenterHero/Hero/ButtonStackWrap/ButtonStack" unique_id=1757623113]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(300, 52)
+custom_minimum_size = Vector2(340, 54)
 layout_mode = 2
 focus_mode = 0
 mouse_default_cursor_shape = 2
 theme_override_colors/font_color = Color(0.9451, 0.9608, 0.9765, 1)
 theme_override_fonts/font = ExtResource("2_4erek")
-theme_override_font_sizes/font_size = 14
+theme_override_font_sizes/font_size = 16
 theme_override_styles/normal = SubResource("StyleBoxFlat_60pxk")
 theme_override_styles/hover = SubResource("StyleBoxFlat_f77xh")
 text = "⚙   SETTINGS"
@@ -414,10 +414,10 @@ text = "⚙   SETTINGS"
 layout_mode = 1
 anchors_preset = 10
 anchor_right = 1.0
-offset_left = 36.0
-offset_top = 18.0
-offset_right = -36.0
-offset_bottom = 66.0
+offset_left = 20.0
+offset_top = 14.0
+offset_right = -20.0
+offset_bottom = 64.0
 
 [node name="Brand" type="HBoxContainer" parent="TopBar" unique_id=1259813975]
 layout_mode = 2
@@ -444,14 +444,15 @@ alignment = 1
 layout_mode = 2
 theme_override_colors/font_color = Color(0.9961, 0.9529, 0.7804, 1)
 theme_override_fonts/font = ExtResource("3_euwpp")
-theme_override_font_sizes/font_size = 18
+theme_override_font_sizes/font_size = 22
 text = "AETHER ARCADE"
 
 [node name="BrandSub" type="Label" parent="TopBar/Brand/BrandText" unique_id=1220874254]
+visible = false
 layout_mode = 2
 theme_override_colors/font_color = Color(0.2196, 0.7412, 0.9725, 1)
 theme_override_fonts/font = ExtResource("5_bmu87")
-theme_override_font_sizes/font_size = 10
+theme_override_font_sizes/font_size = 11
 text = "CHRONICLES OF THE SHATTERED REALMS"
 
 [node name="Spacer" type="Control" parent="TopBar" unique_id=1868858931]
@@ -479,7 +480,7 @@ unique_name_in_owner = true
 layout_mode = 2
 theme_override_colors/font_color = Color(0.9961, 0.9529, 0.7804, 1)
 theme_override_fonts/font = ExtResource("5_bmu87")
-theme_override_font_sizes/font_size = 12
+theme_override_font_sizes/font_size = 14
 text = "Wanderer"
 
 [node name="VersionBadge" type="PanelContainer" parent="." unique_id=1943590632]
@@ -500,8 +501,8 @@ unique_name_in_owner = true
 layout_mode = 2
 theme_override_colors/font_color = Color(0.5804, 0.6392, 0.7216, 1)
 theme_override_fonts/font = ExtResource("2_4erek")
-theme_override_font_sizes/font_size = 11
-text = "v1.6.3"
+theme_override_font_sizes/font_size = 13
+text = "v1.7.0"
 
 [node name="NameModal" type="ColorRect" parent="." unique_id=1082809592]
 unique_name_in_owner = true

@@ -6,16 +6,16 @@
 [ext_resource type="FontFile" path="res://assets/fonts/Inter-600.ttf" id="4_inter_sb"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_badge"]
-content_margin_left = 12.0
-content_margin_top = 4.0
-content_margin_right = 12.0
-content_margin_bottom = 4.0
-bg_color = Color(0.9843, 0.749, 0.1412, 0.16)
-border_width_left = 1
-border_width_top = 1
-border_width_right = 1
-border_width_bottom = 1
-border_color = Color(0.9843, 0.749, 0.1412, 0.65)
+content_margin_left = 16.0
+content_margin_top = 6.0
+content_margin_right = 16.0
+content_margin_bottom = 6.0
+bg_color = Color(0.9843, 0.749, 0.1412, 0.18)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.9843, 0.749, 0.1412, 0.72)
 corner_radius_top_left = 999
 corner_radius_top_right = 999
 corner_radius_bottom_right = 999
@@ -28,7 +28,7 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 0
-color = Color(0.0196, 0.0235, 0.0627, 0.84)
+color = Color(0.0157, 0.0196, 0.0549, 0.88)
 script = ExtResource("1_script")
 
 [node name="Center" type="CenterContainer" parent="."]
@@ -41,7 +41,7 @@ grow_vertical = 2
 
 [node name="MainVBox" type="VBoxContainer" parent="Center"]
 layout_mode = 2
-theme_override_constants/separation = 12
+theme_override_constants/separation = 14
 alignment = 1
 
 [node name="BadgeWrap" type="CenterContainer" parent="Center/MainVBox"]
@@ -57,7 +57,7 @@ unique_name_in_owner = true
 layout_mode = 2
 theme_override_colors/font_color = Color(0.9961, 0.9412, 0.5412, 1)
 theme_override_fonts/font = ExtResource("3_inter_eb")
-theme_override_font_sizes/font_size = 10
+theme_override_font_sizes/font_size = 13
 text = "✦ BLESSING DRAFT"
 horizontal_alignment = 1
 
@@ -66,8 +66,8 @@ unique_name_in_owner = true
 layout_mode = 2
 theme_override_colors/font_color = Color(0.9961, 0.9529, 0.7804, 1)
 theme_override_fonts/font = ExtResource("2_cinzel")
-theme_override_font_sizes/font_size = 22
-text = "FORGE YOUR BUILD"
+theme_override_font_sizes/font_size = 28
+text = "CHOOSE YOUR BLESSING"
 horizontal_alignment = 1
 
 [node name="SubLabel" type="Label" parent="Center/MainVBox"]
@@ -75,21 +75,21 @@ unique_name_in_owner = true
 layout_mode = 2
 theme_override_colors/font_color = Color(0.7961, 0.8353, 0.8824, 1)
 theme_override_fonts/font = ExtResource("4_inter_sb")
-theme_override_font_sizes/font_size = 11
-text = "Tap a card • Pair matching tags to evolve"
+theme_override_font_sizes/font_size = 14
+text = "Tap a card • Pair matching tags for a Golden Duo Evolution"
 horizontal_alignment = 1
 
 [node name="CardsRow" type="HBoxContainer" parent="Center/MainVBox"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_constants/separation = 14
+theme_override_constants/separation = 16
 alignment = 1
 
 [node name="HintLabel" type="Label" parent="Center/MainVBox"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_colors/font_color = Color(0.5804, 0.6392, 0.7216, 0.85)
+theme_override_colors/font_color = Color(0.5804, 0.6392, 0.7216, 0.9)
 theme_override_fonts/font = ExtResource("4_inter_sb")
-theme_override_font_sizes/font_size = 10
-text = "Keys [1] [2] [3] or Tap Card"
+theme_override_font_sizes/font_size = 12
+text = "Press [1] [2] [3] or Tap Card"
 horizontal_alignment = 1

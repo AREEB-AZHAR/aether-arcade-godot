@@ -56,19 +56,39 @@ func _run() -> void:
 			fails.append("missing tile atlas: " + tk)
 	print("[QA 2/5] Tile atlases checked: 8/8")
 
-	# 3. Verify 1-finger TouchScroller on MenuScreen (scrolls immediately without firing launch_game!)
+	# 3. Verify 4-Tab AAA Hub + 3-Tab Settings + HomeScreen ZERO OVERFLOW across 4 resolutions + 1-finger TouchScroller
+	var host := Control.new()
+	host.size = Vector2(1280, 720)
+	root.add_child(host)
 	var ms := (load("res://ui/menu_screen.tscn") as PackedScene).instantiate()
-	var launched_by_drag := false
-	ms.connect("launch_game", func(_id: String) -> void: launched_by_drag = true)
-	ms.connect("launch_gauntlet", func() -> void: launched_by_drag = true)
-	root.add_child(ms)
+	var ev_state := {"drag": false, "cta": "", "arm": false}
+	ms.connect("launch_game", func(id: String) -> void:
+		if bool(ev_state["arm"]):
+			ev_state["cta"] = id
+		else:
+			ev_state["drag"] = true
+	)
+	ms.connect("launch_gauntlet", func() -> void: ev_state["drag"] = true)
+	host.add_child(ms)
+	for res_v: Vector2i in [Vector2i(1280, 720), Vector2i(960, 540), Vector2i(1600, 720), Vector2i(1024, 768)]:
+		host.size = Vector2(res_v)
+		ms.call("_on_viewport_resized")
+		for tname in ["play", "loadout", "challenges", "ranks"]:
+			ms.call("switch_tab", tname, true)
+			await process_frame
+			var sm := ms.get_node("SafeMargin") as Control
+			var svb := ms.get_node("SafeMargin/ShellVBox") as Control
+			var sr := sm.get_global_rect()
+			if sr.end.x > float(res_v.x) + 4.0 or sr.end.y > float(res_v.y) + 4.0 or svb.size.x > float(res_v.x) + 4.0:
+				fails.append("MenuScreen overflow at " + str(res_v) + " tab=" + tname + " rect=" + str(sr) + " vb=" + str(svb.size))
+	host.size = Vector2(1280, 720)
+	ms.call("switch_tab", "play", true)
 	await process_frame
 	await process_frame
 	var mscroll: ScrollContainer = ms.get("_cards_scroll")
 	if mscroll == null:
 		fails.append("MenuScreen: null _cards_scroll")
 	else:
-		var gr := mscroll.get_global_rect()
 		var p_start := mscroll.get_global_transform_with_canvas() * (mscroll.size * 0.5)
 		var t_down := InputEventScreenTouch.new()
 		t_down.index = 0; t_down.pressed = true; t_down.position = p_start
@@ -88,14 +108,31 @@ func _run() -> void:
 		if mscroll.scroll_horizontal <= 20:
 			var hbar := mscroll.get_h_scroll_bar()
 			fails.append("TouchScroller: 1-finger swipe did not scroll MenuScreen (scroll_x=" + str(mscroll.scroll_horizontal) + " size=" + str(mscroll.size) + " hmax=" + str(hbar.max_value if hbar else -1) + " p_start=" + str(p_start) + ")")
-		if launched_by_drag:
+		if bool(ev_state["drag"]):
 			fails.append("TouchScroller: swipe accidentally launched a game")
-		print("[QA 3/5] TouchScroller 1-finger swipe OK: scroll_x=", mscroll.scroll_horizontal)
-	ms.free()
+		ev_state["arm"] = true
+		(ms.get_node("%HeroPlayButton") as Button).emit_signal("pressed")
+		if str(ev_state["cta"]).is_empty():
+			fails.append("MenuScreen: HeroPlayButton did not emit launch_game")
+		print("[QA 3/5] 4-Tab Hub + 4-Resolution Overflow + TouchScroller OK: scroll_x=", mscroll.scroll_horizontal, " cta=", ev_state["cta"])
+	host.free()
 	await process_frame
 
-	# Test editable modal scenes instantiate cleanly
-	for mpath in ["res://ui/boon_draft_modal.tscn", "res://ui/relic_modal.tscn", "res://ui/codex_modal.tscn"]:
+	# Test 3-Tab SettingsModal overflow + editable modals instantiate cleanly
+	var st_m := (load("res://ui/settings_modal.tscn") as PackedScene).instantiate()
+	root.add_child(st_m)
+	await process_frame
+	for st_t in ["general", "graphics", "controls"]:
+		st_m.call("_switch_tab", st_t)
+		await process_frame
+		var mc := st_m.get_node("%ModalCard") as Control
+		var vp_s := root.get_visible_rect().size
+		if mc.size.x > vp_s.x + 4.0 or mc.size.y > vp_s.y + 4.0:
+			fails.append("SettingsModal overflow on tab=" + st_t + " card=" + str(mc.size) + " vp=" + str(vp_s))
+	st_m.free()
+	await process_frame
+
+	for mpath in ["res://ui/boon_draft_modal.tscn", "res://ui/relic_modal.tscn", "res://ui/codex_modal.tscn", "res://ui/home_screen.tscn"]:
 		var inst := (load(mpath) as PackedScene).instantiate()
 		root.add_child(inst)
 		await process_frame

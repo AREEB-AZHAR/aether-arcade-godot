@@ -73,16 +73,9 @@ func show_menu() -> void:
 	_screen_host.add_child(scr)
 
 func show_leaderboard(initial_game_id: String = "runeslinger") -> void:
-	_clear_current()
-	_hub_layer.visible = true
-	_hub_bg.visible = true
-	var scr := (load("res://ui/leaderboard_screen.tscn") as PackedScene).instantiate() as LeaderboardScreen
-	scr.active_game = initial_game_id
-	scr.back_home.connect(show_home)
-	scr.open_menu.connect(show_menu)
-	scr.open_settings.connect(func() -> void: _open_hub_settings(initial_game_id))
-	_current_screen = scr
-	_screen_host.add_child(scr)
+	show_menu()
+	if _current_screen is MenuScreen:
+		(_current_screen as MenuScreen).open_ranks_for(initial_game_id)
 
 func launch_game(game_id: String) -> void:
 	_clear_current()

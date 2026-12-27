@@ -179,9 +179,9 @@ func is_emulated_mouse(ev: InputEventMouseButton) -> bool:
 func get_effective_ui_scale() -> float:
 	match ui_scale_mode:
 		"100": return 1.0
-		"120": return 1.20
-		"135": return 1.35
-		_: return 1.30 if is_mobile_platform() else 1.0
+		"120": return 1.12
+		"135": return 1.20
+		_: return 1.0
 
 func apply_ui_scale() -> void:
 	var win := get_window()

@@ -61,36 +61,47 @@ static func make_button(text: String, variant: String = "glass", size_kind: Stri
 	btn.focus_mode = Control.FOCUS_NONE
 
 	var pad_h := 22
-	var pad_v := 11
-	var fsize := 13
+	var pad_v := 12
+	var fsize := 16
 	var radius := 14
+	var min_h := 46.0
 	match size_kind:
 		"sm":
-			pad_h = 14
-			pad_v = 7
-			fsize = 11
-			radius = 10
-		"lg":
-			pad_h = 28
-			pad_v = 14
+			pad_h = 16
+			pad_v = 9
 			fsize = 14
+			radius = 11
+			min_h = 40.0
+		"lg":
+			pad_h = 32
+			pad_v = 15
+			fsize = 19
 			radius = 16
+			min_h = 56.0
 		"play":
-			pad_h = 14
-			pad_v = 8
-			fsize = 12
-			radius = 10
+			pad_h = 22
+			pad_v = 12
+			fsize = 17
+			radius = 14
+			min_h = 48.0
+		"tab":
+			pad_h = 16
+			pad_v = 10
+			fsize = 15
+			radius = 12
+			min_h = 48.0
 
+	btn.custom_minimum_size.y = maxf(btn.custom_minimum_size.y, min_h)
 	btn.add_theme_font_override("font", SpriteAtlas.font_inter_extrabold)
 	btn.add_theme_font_size_override("font_size", fsize)
 
 	match variant:
 		"primary":
-			var normal := box(Color("#f59e0b"), Color(254.0/255.0, 240.0/255.0, 138.0/255.0, 0.78), 1, radius, pad_h, pad_v, 0.36, 16)
-			normal.shadow_color = Color(245.0/255.0, 158.0/255.0, 11.0/255.0, 0.34)
-			var hover := box(Color("#fbbf24"), Color("#fef08a"), 1, radius, pad_h, pad_v, 0.5, 20)
-			hover.shadow_color = Color(245.0/255.0, 158.0/255.0, 11.0/255.0, 0.50)
-			var pressed := box(Color("#d97706"), Color("#fde68a"), 1, radius, pad_h, pad_v)
+			var normal := box(Color("#f59e0b"), Color(254.0/255.0, 240.0/255.0, 138.0/255.0, 0.85), 2, radius, pad_h, pad_v, 0.40, 18)
+			normal.shadow_color = Color(245.0/255.0, 158.0/255.0, 11.0/255.0, 0.36)
+			var hover := box(Color("#fbbf24"), Color("#fef08a"), 2, radius, pad_h, pad_v, 0.55, 22)
+			hover.shadow_color = Color(245.0/255.0, 158.0/255.0, 11.0/255.0, 0.52)
+			var pressed := box(Color("#d97706"), Color("#fde68a"), 2, radius, pad_h, pad_v)
 			btn.add_theme_stylebox_override("normal", normal)
 			btn.add_theme_stylebox_override("hover", hover)
 			btn.add_theme_stylebox_override("pressed", pressed)
@@ -100,11 +111,11 @@ static func make_button(text: String, variant: String = "glass", size_kind: Stri
 		"accent":
 			var bright := accent.lightened(0.14)
 			var dark := accent.darkened(0.14)
-			var normal := box(accent, Color(1, 1, 1, 0.45), 1, radius, pad_h, pad_v, 0.36, 14)
-			normal.shadow_color = Color(accent.r, accent.g, accent.b, 0.32)
-			var hover := box(bright, Color(1, 1, 1, 0.65), 1, radius, pad_h, pad_v, 0.5, 18)
-			hover.shadow_color = Color(accent.r, accent.g, accent.b, 0.48)
-			var pressed := box(dark, Color(1, 1, 1, 0.5), 1, radius, pad_h, pad_v)
+			var normal := box(accent, Color(1, 1, 1, 0.50), 2, radius, pad_h, pad_v, 0.40, 16)
+			normal.shadow_color = Color(accent.r, accent.g, accent.b, 0.36)
+			var hover := box(bright, Color(1, 1, 1, 0.72), 2, radius, pad_h, pad_v, 0.55, 22)
+			hover.shadow_color = Color(accent.r, accent.g, accent.b, 0.54)
+			var pressed := box(dark, Color(1, 1, 1, 0.55), 2, radius, pad_h, pad_v)
 			btn.add_theme_stylebox_override("normal", normal)
 			btn.add_theme_stylebox_override("hover", hover)
 			btn.add_theme_stylebox_override("pressed", pressed)
@@ -112,28 +123,51 @@ static func make_button(text: String, variant: String = "glass", size_kind: Stri
 			btn.add_theme_color_override("font_hover_color", Color("#050a14"))
 			btn.add_theme_color_override("font_pressed_color", Color("#050a14"))
 		"danger":
-			var normal := box(Color("#e11d48"), Color(254.0/255.0, 205.0/255.0, 211.0/255.0, 0.5), 1, radius, pad_h, pad_v)
-			var hover := box(Color("#fb7185"), Color("#fecdd3"), 1, radius, pad_h, pad_v)
-			var pressed := box(Color("#be123c"), Color("#fda4af"), 1, radius, pad_h, pad_v)
+			var normal := box(Color("#e11d48"), Color(254.0/255.0, 205.0/255.0, 211.0/255.0, 0.55), 2, radius, pad_h, pad_v)
+			var hover := box(Color("#fb7185"), Color("#fecdd3"), 2, radius, pad_h, pad_v)
+			var pressed := box(Color("#be123c"), Color("#fda4af"), 2, radius, pad_h, pad_v)
 			btn.add_theme_stylebox_override("normal", normal)
 			btn.add_theme_stylebox_override("hover", hover)
 			btn.add_theme_stylebox_override("pressed", pressed)
 			btn.add_theme_color_override("font_color", Color.WHITE)
 			btn.add_theme_color_override("font_hover_color", Color.WHITE)
+			btn.add_theme_color_override("font_pressed_color", Color.WHITE)
 		"chip":
-			var normal := box(Color(15.0/255.0, 23.0/255.0, 42.0/255.0, 0.78), BORDER_SUBTLE, 1, 999, 12, 6)
-			var hover := box(Color(24.0/255.0, 34.0/255.0, 62.0/255.0, 0.90), Color(251.0/255.0, 191.0/255.0, 36.0/255.0, 0.5), 1, 999, 12, 6)
+			var normal := box(Color(15.0/255.0, 23.0/255.0, 42.0/255.0, 0.84), BORDER_SUBTLE, 1, 999, 15, 8)
+			var hover := box(Color(26.0/255.0, 38.0/255.0, 68.0/255.0, 0.94), Color(251.0/255.0, 191.0/255.0, 36.0/255.0, 0.55), 1, 999, 15, 8)
+			btn.custom_minimum_size.y = 38.0
 			btn.add_theme_font_override("font", SpriteAtlas.font_inter_bold)
-			btn.add_theme_font_size_override("font_size", 11)
+			btn.add_theme_font_size_override("font_size", 13)
 			btn.add_theme_stylebox_override("normal", normal)
 			btn.add_theme_stylebox_override("hover", hover)
 			btn.add_theme_stylebox_override("pressed", hover)
 			btn.add_theme_color_override("font_color", TEXT_SEC)
 			btn.add_theme_color_override("font_hover_color", CREAM)
 		"chip_active":
-			var normal := box(Color(251.0/255.0, 191.0/255.0, 36.0/255.0, 0.18), GOLD, 1, 999, 12, 6)
-			btn.add_theme_font_override("font", SpriteAtlas.font_inter_bold)
-			btn.add_theme_font_size_override("font_size", 11)
+			var normal := box(Color(251.0/255.0, 191.0/255.0, 36.0/255.0, 0.24), GOLD, 2, 999, 15, 8)
+			btn.custom_minimum_size.y = 38.0
+			btn.add_theme_font_override("font", SpriteAtlas.font_inter_extrabold)
+			btn.add_theme_font_size_override("font_size", 13)
+			btn.add_theme_stylebox_override("normal", normal)
+			btn.add_theme_stylebox_override("hover", normal)
+			btn.add_theme_stylebox_override("pressed", normal)
+			btn.add_theme_color_override("font_color", GOLD_BRIGHT)
+			btn.add_theme_color_override("font_hover_color", GOLD_BRIGHT)
+		"tab":
+			var normal := box(Color(12.0/255.0, 17.0/255.0, 34.0/255.0, 0.84), Color(1, 1, 1, 0.12), 1, 12, pad_h, pad_v)
+			var hover := box(Color(22.0/255.0, 30.0/255.0, 56.0/255.0, 0.94), Color(251.0/255.0, 191.0/255.0, 36.0/255.0, 0.45), 1, 12, pad_h, pad_v)
+			btn.add_theme_font_override("font", SpriteAtlas.font_inter_extrabold)
+			btn.add_theme_font_size_override("font_size", 15)
+			btn.add_theme_stylebox_override("normal", normal)
+			btn.add_theme_stylebox_override("hover", hover)
+			btn.add_theme_stylebox_override("pressed", hover)
+			btn.add_theme_color_override("font_color", TEXT_SEC)
+			btn.add_theme_color_override("font_hover_color", CREAM)
+		"tab_active":
+			var normal := box(Color(251.0/255.0, 191.0/255.0, 36.0/255.0, 0.22), GOLD, 2, 12, pad_h, pad_v, 0.30, 14)
+			normal.shadow_color = Color(251.0/255.0, 191.0/255.0, 36.0/255.0, 0.28)
+			btn.add_theme_font_override("font", SpriteAtlas.font_inter_black)
+			btn.add_theme_font_size_override("font_size", 15)
 			btn.add_theme_stylebox_override("normal", normal)
 			btn.add_theme_stylebox_override("hover", normal)
 			btn.add_theme_stylebox_override("pressed", normal)

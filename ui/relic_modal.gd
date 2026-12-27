@@ -79,9 +79,9 @@ func _fit_to_viewport() -> void:
 	if _modal_card == null:
 		return
 	var vp := get_viewport().get_visible_rect().size
-	_modal_card.custom_minimum_size = Vector2(clampf(vp.x - 32.0, 320.0, 740.0), clampf(vp.y - 36.0, 300.0, 540.0))
+	_modal_card.custom_minimum_size = Vector2(clampf(vp.x - 36.0, 320.0, 860.0), clampf(vp.y - 36.0, 300.0, 600.0))
 	if _grid != null:
-		_grid.columns = 1 if vp.x < 520.0 else 2
+		_grid.columns = 1 if vp.x < 700.0 else 2
 
 func _refresh() -> void:
 	if _grid == null:
@@ -148,11 +148,11 @@ func _build_relics_tab() -> void:
 
 		# Compact glowing icon badge
 		var ic_box := PanelContainer.new()
-		ic_box.custom_minimum_size = Vector2(40, 40)
+		ic_box.custom_minimum_size = Vector2(48, 48)
 		ic_box.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		ic_box.mouse_filter = Control.MOUSE_FILTER_PASS
 		ic_box.add_theme_stylebox_override("panel", AetherTheme.box(Color(col.r, col.g, col.b, 0.16 if unlocked else 0.06), AetherTheme.GOLD if equipped else col, 1, 12, 0, 0))
-		var ic_l := AetherTheme.make_label(str(r["icon"]) if unlocked else "🔒", 18, col if unlocked else AetherTheme.TEXT_MUTED, "black", HORIZONTAL_ALIGNMENT_CENTER)
+		var ic_l := AetherTheme.make_label(str(r["icon"]) if unlocked else "🔒", 22, col if unlocked else AetherTheme.TEXT_MUTED, "black", HORIZONTAL_ALIGNMENT_CENTER)
 		ic_l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		ic_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		ic_box.add_child(ic_l)
@@ -162,11 +162,11 @@ func _build_relics_tab() -> void:
 		var info := VBoxContainer.new()
 		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		info.mouse_filter = Control.MOUSE_FILTER_PASS
-		info.add_theme_constant_override("separation", 2)
-		var nl := AetherTheme.make_label(str(r["name"]).to_upper(), 12, AetherTheme.GOLD if equipped else (Color.WHITE if unlocked else AetherTheme.TEXT_MUTED), "cinzel_black")
+		info.add_theme_constant_override("separation", 3)
+		var nl := AetherTheme.make_label(str(r["name"]).to_upper(), 15, AetherTheme.GOLD if equipped else (Color.WHITE if unlocked else AetherTheme.TEXT_MUTED), "cinzel_black")
 		nl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		info.add_child(nl)
-		var dl := AetherTheme.make_label(str(r["desc"]), 10, AetherTheme.TEXT_SEC if unlocked else AetherTheme.TEXT_MUTED, "semibold")
+		var dl := AetherTheme.make_label(str(r["desc"]), 13, AetherTheme.TEXT_SEC if unlocked else AetherTheme.TEXT_MUTED, "semibold")
 		dl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		dl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		info.add_child(dl)

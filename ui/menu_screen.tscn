@@ -2,276 +2,621 @@
 
 [ext_resource type="Script" uid="uid://lffcbu6by72y" path="res://ui/menu_screen.gd" id="1_pcnu0"]
 [ext_resource type="FontFile" uid="uid://coftueq4ix62a" path="res://assets/fonts/Cinzel-900.ttf" id="2_sndoj"]
-[ext_resource type="FontFile" uid="uid://c1ke2nhdbnpkt" path="res://assets/fonts/Inter-400.ttf" id="3_pejyc"]
 [ext_resource type="Texture2D" uid="uid://cu27qj7j7x3ub" path="res://assets/art/icon.svg" id="4_moxb4"]
 [ext_resource type="FontFile" uid="uid://dkhetxj37cw2k" path="res://assets/fonts/Inter-700.ttf" id="5_0xd4j"]
 [ext_resource type="FontFile" uid="uid://b705rysa77tdg" path="res://assets/fonts/Inter-800.ttf" id="6_puchr"]
+[ext_resource type="FontFile" path="res://assets/fonts/Inter-900.ttf" id="7_black"]
+[ext_resource type="FontFile" path="res://assets/fonts/Inter-600.ttf" id="8_sb"]
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_i1xwa"]
-content_margin_left = 6.0
-content_margin_top = 6.0
-content_margin_right = 6.0
-content_margin_bottom = 6.0
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_emblem"]
+content_margin_left = 7.0
+content_margin_top = 7.0
+content_margin_right = 7.0
+content_margin_bottom = 7.0
 bg_color = Color(0.0824, 0.0706, 0.1569, 1)
-border_width_left = 1
-border_width_top = 1
-border_width_right = 1
-border_width_bottom = 1
-border_color = Color(0.9843, 0.749, 0.1412, 0.55)
-corner_radius_top_left = 11
-corner_radius_top_right = 11
-corner_radius_bottom_right = 11
-corner_radius_bottom_left = 11
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.9843, 0.749, 0.1412, 0.65)
+corner_radius_top_left = 12
+corner_radius_top_right = 12
+corner_radius_bottom_right = 12
+corner_radius_bottom_left = 12
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_xb80l"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_pill"]
 content_margin_left = 14.0
 content_margin_top = 7.0
 content_margin_right = 14.0
 content_margin_bottom = 7.0
-bg_color = Color(0.0627, 0.0863, 0.1647, 0.9)
+bg_color = Color(0.0588, 0.0863, 0.1647, 0.9)
 border_width_left = 1
 border_width_top = 1
 border_width_right = 1
 border_width_bottom = 1
-border_color = Color(0.5804, 0.6392, 0.7216, 0.3)
-corner_radius_top_left = 10
-corner_radius_top_right = 10
-corner_radius_bottom_right = 10
-corner_radius_bottom_left = 10
-
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_5iamg"]
-content_margin_left = 14.0
-content_margin_top = 7.0
-content_margin_right = 14.0
-content_margin_bottom = 7.0
-bg_color = Color(0.0627, 0.0863, 0.1647, 0.9)
-border_width_left = 1
-border_width_top = 1
-border_width_right = 1
-border_width_bottom = 1
-border_color = Color(0.5804, 0.6392, 0.7216, 0.3)
-corner_radius_top_left = 10
-corner_radius_top_right = 10
-corner_radius_bottom_right = 10
-corner_radius_bottom_left = 10
-
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_gxfg0"]
-content_margin_left = 14.0
-content_margin_top = 7.0
-content_margin_right = 14.0
-content_margin_bottom = 7.0
-bg_color = Color(0.0627, 0.0863, 0.1647, 0.9)
-border_width_left = 1
-border_width_top = 1
-border_width_right = 1
-border_width_bottom = 1
-border_color = Color(0.5804, 0.6392, 0.7216, 0.3)
-corner_radius_top_left = 10
-corner_radius_top_right = 10
-corner_radius_bottom_right = 10
-corner_radius_bottom_left = 10
-
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_oevfg"]
-content_margin_left = 10.0
-content_margin_top = 4.0
-content_margin_right = 10.0
-content_margin_bottom = 4.0
-bg_color = Color(0.0392, 0.0549, 0.1098, 0.76)
-border_width_left = 1
-border_width_top = 1
-border_width_right = 1
-border_width_bottom = 1
-border_color = Color(0.5804, 0.6392, 0.7216, 0.24)
+border_color = Color(0.5804, 0.6392, 0.7216, 0.28)
 corner_radius_top_left = 999
 corner_radius_top_right = 999
 corner_radius_bottom_right = 999
 corner_radius_bottom_left = 999
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_sparks"]
+content_margin_left = 16.0
+content_margin_top = 7.0
+content_margin_right = 16.0
+content_margin_bottom = 7.0
+bg_color = Color(0.12, 0.085, 0.03, 0.94)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.9843, 0.749, 0.1412, 0.75)
+corner_radius_top_left = 999
+corner_radius_top_right = 999
+corner_radius_bottom_right = 999
+corner_radius_bottom_left = 999
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_iconbtn"]
+content_margin_left = 14.0
+content_margin_top = 8.0
+content_margin_right = 14.0
+content_margin_bottom = 8.0
+bg_color = Color(0.0627, 0.0863, 0.1647, 0.92)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.5804, 0.6392, 0.7216, 0.34)
+corner_radius_top_left = 12
+corner_radius_top_right = 12
+corner_radius_bottom_right = 12
+corner_radius_bottom_left = 12
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_hero"]
+bg_color = Color(0.0431, 0.0588, 0.1216, 0.96)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.2196, 0.7412, 0.9725, 0.55)
+corner_radius_top_left = 20
+corner_radius_top_right = 20
+corner_radius_bottom_right = 20
+corner_radius_bottom_left = 20
+shadow_color = Color(0, 0, 0, 0.55)
+shadow_size = 24
+shadow_offset = Vector2(0, 8)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_playcta"]
+content_margin_left = 28.0
+content_margin_top = 14.0
+content_margin_right = 28.0
+content_margin_bottom = 14.0
+bg_color = Color(0.9608, 0.6196, 0.0431, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.9961, 0.9412, 0.5412, 0.85)
+corner_radius_top_left = 16
+corner_radius_top_right = 16
+corner_radius_bottom_right = 16
+corner_radius_bottom_left = 16
+shadow_color = Color(0.9608, 0.6196, 0.0431, 0.45)
+shadow_size = 22
+shadow_offset = Vector2(0, 6)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_navpanel"]
+content_margin_left = 10.0
+content_margin_top = 6.0
+content_margin_right = 10.0
+content_margin_bottom = 6.0
+bg_color = Color(0.0431, 0.0588, 0.1255, 0.95)
+border_width_left = 1
+border_width_top = 2
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.5804, 0.6392, 0.7216, 0.24)
+corner_radius_top_left = 16
+corner_radius_top_right = 16
+corner_radius_bottom_right = 16
+corner_radius_bottom_left = 16
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_heatpanel"]
+content_margin_left = 16.0
+content_margin_top = 12.0
+content_margin_right = 16.0
+content_margin_bottom = 12.0
+bg_color = Color(0.0549, 0.0745, 0.149, 0.92)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.9765, 0.451, 0.0863, 0.45)
+corner_radius_top_left = 16
+corner_radius_top_right = 16
+corner_radius_bottom_right = 16
+corner_radius_bottom_left = 16
 
 [node name="MenuScreen" type="Control" unique_id=1312272731]
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
 script = ExtResource("1_pcnu0")
 
-[node name="ContentCenter" type="CenterContainer" parent="." unique_id=771637421]
-layout_mode = 0
+[node name="SafeMargin" type="MarginContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_top = 60.0
-mouse_filter = 2
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/margin_left = 18
+theme_override_constants/margin_top = 12
+theme_override_constants/margin_right = 18
+theme_override_constants/margin_bottom = 12
 
-[node name="MainCol" type="VBoxContainer" parent="ContentCenter" unique_id=1424717868]
-custom_minimum_size = Vector2(860, 0)
+[node name="ShellVBox" type="VBoxContainer" parent="SafeMargin"]
 layout_mode = 2
-theme_override_constants/separation = 20
+theme_override_constants/separation = 10
 
-[node name="Header" type="HBoxContainer" parent="ContentCenter/MainCol" unique_id=1932263168]
+[node name="TopBar" type="HBoxContainer" parent="SafeMargin/ShellVBox"]
+custom_minimum_size = Vector2(0, 48)
 layout_mode = 2
-theme_override_constants/separation = 16
+theme_override_constants/separation = 10
 
-[node name="HeaderLeft" type="VBoxContainer" parent="ContentCenter/MainCol/Header" unique_id=88162328]
-layout_mode = 2
-theme_override_constants/separation = 2
-
-[node name="TitleLabel" type="Label" parent="ContentCenter/MainCol/Header/HeaderLeft" unique_id=1766179808]
-layout_mode = 2
-theme_override_colors/font_color = Color(0.9961, 0.9529, 0.7804, 1)
-theme_override_fonts/font = ExtResource("2_sndoj")
-theme_override_font_sizes/font_size = 24
-text = "SELECT REALM"
-
-[node name="SubLabel" type="Label" parent="ContentCenter/MainCol/Header/HeaderLeft" unique_id=4405251]
-visible = false
-layout_mode = 2
-theme_override_colors/font_color = Color(0.5804, 0.6392, 0.7216, 1)
-theme_override_fonts/font = ExtResource("3_pejyc")
-theme_override_font_sizes/font_size = 11
-text = "Swipe to explore realms."
-
-[node name="HeaderSpacer" type="Control" parent="ContentCenter/MainCol/Header" unique_id=597493681]
-layout_mode = 2
-size_flags_horizontal = 3
-
-[node name="ChipsRow" type="HBoxContainer" parent="ContentCenter/MainCol/Header" unique_id=154296529]
-unique_name_in_owner = true
-layout_mode = 2
-size_flags_vertical = 4
-theme_override_constants/separation = 6
-
-[node name="GridWrap" type="CenterContainer" parent="ContentCenter/MainCol" unique_id=672330875]
-layout_mode = 2
-
-[node name="CardsGrid" type="HBoxContainer" parent="ContentCenter/MainCol/GridWrap" unique_id=936201865]
-unique_name_in_owner = true
-layout_mode = 2
-theme_override_constants/separation = 16
-
-[node name="TopBar" type="HBoxContainer" parent="." unique_id=1373152877]
-layout_mode = 0
-anchor_right = 1.0
-offset_left = 36.0
-offset_top = 18.0
-offset_right = -36.0
-offset_bottom = 66.0
-
-[node name="Brand" type="HBoxContainer" parent="TopBar" unique_id=1715669344]
+[node name="Brand" type="HBoxContainer" parent="SafeMargin/ShellVBox/TopBar"]
 unique_name_in_owner = true
 layout_mode = 2
 mouse_default_cursor_shape = 2
-theme_override_constants/separation = 12
+theme_override_constants/separation = 10
 
-[node name="Emblem" type="PanelContainer" parent="TopBar/Brand" unique_id=1405060427]
-custom_minimum_size = Vector2(38, 38)
+[node name="Emblem" type="PanelContainer" parent="SafeMargin/ShellVBox/TopBar/Brand"]
+custom_minimum_size = Vector2(44, 44)
 layout_mode = 2
-theme_override_styles/panel = SubResource("StyleBoxFlat_i1xwa")
+theme_override_styles/panel = SubResource("StyleBoxFlat_emblem")
 
-[node name="IconRect" type="TextureRect" parent="TopBar/Brand/Emblem" unique_id=1054253472]
-custom_minimum_size = Vector2(24, 24)
+[node name="IconRect" type="TextureRect" parent="SafeMargin/ShellVBox/TopBar/Brand/Emblem"]
+custom_minimum_size = Vector2(26, 26)
 layout_mode = 2
 texture = ExtResource("4_moxb4")
 expand_mode = 1
 stretch_mode = 5
 
-[node name="BrandText" type="VBoxContainer" parent="TopBar/Brand" unique_id=239242919]
-layout_mode = 2
-theme_override_constants/separation = 1
-alignment = 1
-
-[node name="BrandTitle" type="Label" parent="TopBar/Brand/BrandText" unique_id=1177107410]
+[node name="BrandTitle" type="Label" parent="SafeMargin/ShellVBox/TopBar/Brand"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.9961, 0.9529, 0.7804, 1)
 theme_override_fonts/font = ExtResource("2_sndoj")
-theme_override_font_sizes/font_size = 18
+theme_override_font_sizes/font_size = 22
 text = "AETHER ARCADE"
+vertical_alignment = 1
 
-[node name="BrandSub" type="Label" parent="TopBar/Brand/BrandText" unique_id=1430299405]
-visible = false
-layout_mode = 2
-theme_override_colors/font_color = Color(0.2196, 0.7412, 0.9725, 1)
-theme_override_fonts/font = ExtResource("5_0xd4j")
-theme_override_font_sizes/font_size = 10
-text = "REALM SELECTION"
-
-[node name="Spacer" type="Control" parent="TopBar" unique_id=429284796]
+[node name="Spacer" type="Control" parent="SafeMargin/ShellVBox/TopBar"]
 layout_mode = 2
 size_flags_horizontal = 3
 
-[node name="Actions" type="HBoxContainer" parent="TopBar" unique_id=1433389488]
+[node name="PlayerPill" type="PanelContainer" parent="SafeMargin/ShellVBox/TopBar"]
+unique_name_in_owner = true
 layout_mode = 2
 size_flags_vertical = 4
-theme_override_constants/separation = 8
+theme_override_styles/panel = SubResource("StyleBoxFlat_pill")
 
-[node name="LoadoutButton" type="Button" parent="TopBar/Actions"]
+[node name="PlayerLabel" type="Label" parent="SafeMargin/ShellVBox/TopBar/PlayerPill"]
 unique_name_in_owner = true
 layout_mode = 2
-focus_mode = 0
-mouse_default_cursor_shape = 2
-theme_override_colors/font_color = Color(0.9961, 0.9412, 0.5412, 1)
-theme_override_fonts/font = ExtResource("6_puchr")
-theme_override_font_sizes/font_size = 11
-theme_override_styles/normal = SubResource("StyleBoxFlat_xb80l")
-text = "⚡ Loadout"
+theme_override_colors/font_color = Color(0.9451, 0.9608, 0.9765, 1)
+theme_override_fonts/font = ExtResource("5_0xd4j")
+theme_override_font_sizes/font_size = 14
+text = "Wanderer"
 
-[node name="StarsButton" type="Button" parent="TopBar/Actions"]
+[node name="SparksPill" type="PanelContainer" parent="SafeMargin/ShellVBox/TopBar"]
 unique_name_in_owner = true
 layout_mode = 2
-focus_mode = 0
-mouse_default_cursor_shape = 2
-theme_override_colors/font_color = Color(0.9961, 0.9529, 0.7804, 1)
-theme_override_fonts/font = ExtResource("6_puchr")
-theme_override_font_sizes/font_size = 11
-theme_override_styles/normal = SubResource("StyleBoxFlat_xb80l")
-text = "★ 0/24"
+size_flags_vertical = 4
+theme_override_styles/panel = SubResource("StyleBoxFlat_sparks")
 
-[node name="LeaderboardButton" type="Button" parent="TopBar/Actions" unique_id=1174462118]
+[node name="SparksLabel" type="Label" parent="SafeMargin/ShellVBox/TopBar/SparksPill"]
 unique_name_in_owner = true
 layout_mode = 2
+theme_override_colors/font_color = Color(0.9922, 0.902, 0.5412, 1)
+theme_override_fonts/font = ExtResource("7_black")
+theme_override_font_sizes/font_size = 15
+text = "✦ 0"
+
+[node name="SettingsButton" type="Button" parent="SafeMargin/ShellVBox/TopBar"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(48, 44)
+layout_mode = 2
+size_flags_vertical = 4
 focus_mode = 0
 mouse_default_cursor_shape = 2
 theme_override_colors/font_color = Color(0.9451, 0.9608, 0.9765, 1)
 theme_override_fonts/font = ExtResource("6_puchr")
-theme_override_font_sizes/font_size = 11
-theme_override_styles/normal = SubResource("StyleBoxFlat_xb80l")
-text = "🏆"
-
-[node name="SettingsButton" type="Button" parent="TopBar/Actions" unique_id=1623192282]
-unique_name_in_owner = true
-layout_mode = 2
-focus_mode = 0
-mouse_default_cursor_shape = 2
-theme_override_colors/font_color = Color(0.9451, 0.9608, 0.9765, 1)
-theme_override_fonts/font = ExtResource("6_puchr")
-theme_override_font_sizes/font_size = 11
-theme_override_styles/normal = SubResource("StyleBoxFlat_5iamg")
+theme_override_font_sizes/font_size = 18
+theme_override_styles/normal = SubResource("StyleBoxFlat_iconbtn")
 text = "⚙"
 
-[node name="HomeButton" type="Button" parent="TopBar/Actions" unique_id=300502020]
+[node name="HomeButton" type="Button" parent="SafeMargin/ShellVBox/TopBar"]
 unique_name_in_owner = true
+custom_minimum_size = Vector2(48, 44)
 layout_mode = 2
+size_flags_vertical = 4
 focus_mode = 0
 mouse_default_cursor_shape = 2
 theme_override_colors/font_color = Color(0.9451, 0.9608, 0.9765, 1)
 theme_override_fonts/font = ExtResource("6_puchr")
-theme_override_font_sizes/font_size = 11
-theme_override_styles/normal = SubResource("StyleBoxFlat_gxfg0")
+theme_override_font_sizes/font_size = 18
+theme_override_styles/normal = SubResource("StyleBoxFlat_iconbtn")
 text = "←"
 
-[node name="VersionBadge" type="PanelContainer" parent="." unique_id=115014270]
-layout_mode = 0
-anchor_left = 1.0
-anchor_top = 1.0
+[node name="Stage" type="Control" parent="SafeMargin/ShellVBox"]
+unique_name_in_owner = true
+clip_contents = true
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+
+[node name="TabPlay" type="VBoxContainer" parent="SafeMargin/ShellVBox/Stage"]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_right = -14.0
-offset_bottom = -10.0
-grow_horizontal = 0
-grow_vertical = 0
-theme_override_styles/panel = SubResource("StyleBoxFlat_oevfg")
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/separation = 10
 
-[node name="VersionLabel" type="Label" parent="VersionBadge" unique_id=1985414827]
+[node name="HeroStage" type="PanelContainer" parent="SafeMargin/ShellVBox/Stage/TabPlay"]
+unique_name_in_owner = true
+clip_contents = true
 layout_mode = 2
-theme_override_colors/font_color = Color(0.5804, 0.6392, 0.7216, 1)
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_styles/panel = SubResource("StyleBoxFlat_hero")
+
+[node name="HeroArtHost" type="Control" parent="SafeMargin/ShellVBox/Stage/TabPlay/HeroStage"]
+unique_name_in_owner = true
+clip_contents = true
+layout_mode = 2
+
+[node name="HeroScrim" type="ColorRect" parent="SafeMargin/ShellVBox/Stage/TabPlay/HeroStage"]
+layout_mode = 2
+mouse_filter = 2
+color = Color(0.0235, 0.0314, 0.0745, 0.56)
+
+[node name="HeroPad" type="MarginContainer" parent="SafeMargin/ShellVBox/Stage/TabPlay/HeroStage"]
+layout_mode = 2
+theme_override_constants/margin_left = 26
+theme_override_constants/margin_top = 18
+theme_override_constants/margin_right = 26
+theme_override_constants/margin_bottom = 20
+
+[node name="HeroRow" type="HBoxContainer" parent="SafeMargin/ShellVBox/Stage/TabPlay/HeroStage/HeroPad"]
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="HeroLeft" type="VBoxContainer" parent="SafeMargin/ShellVBox/Stage/TabPlay/HeroStage/HeroPad/HeroRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 8
+alignment = 2
+
+[node name="HeroBadges" type="HBoxContainer" parent="SafeMargin/ShellVBox/Stage/TabPlay/HeroStage/HeroPad/HeroRow/HeroLeft"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="HeroTitle" type="Label" parent="SafeMargin/ShellVBox/Stage/TabPlay/HeroStage/HeroPad/HeroRow/HeroLeft"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.9961, 0.9529, 0.7804, 1)
+theme_override_colors/font_shadow_color = Color(0, 0, 0, 0.85)
+theme_override_constants/shadow_offset_x = 0
+theme_override_constants/shadow_offset_y = 3
+theme_override_fonts/font = ExtResource("2_sndoj")
+theme_override_font_sizes/font_size = 34
+text = "RUNESLINGER"
+autowrap_mode = 3
+
+[node name="HeroTagline" type="Label" parent="SafeMargin/ShellVBox/Stage/TabPlay/HeroStage/HeroPad/HeroRow/HeroLeft"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.9059, 0.9333, 0.9686, 1)
+theme_override_colors/font_shadow_color = Color(0, 0, 0, 0.85)
+theme_override_constants/shadow_offset_x = 0
+theme_override_constants/shadow_offset_y = 2
+theme_override_fonts/font = ExtResource("8_sb")
+theme_override_font_sizes/font_size = 15
+text = "Master arcane spell weaving across the Shattered Isles."
+autowrap_mode = 3
+
+[node name="HeroRelicsRow" type="HBoxContainer" parent="SafeMargin/ShellVBox/Stage/TabPlay/HeroStage/HeroPad/HeroRow/HeroLeft"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="HeroRight" type="VBoxContainer" parent="SafeMargin/ShellVBox/Stage/TabPlay/HeroStage/HeroPad/HeroRow"]
+layout_mode = 2
+alignment = 2
+
+[node name="HeroPlayButton" type="Button" parent="SafeMargin/ShellVBox/Stage/TabPlay/HeroStage/HeroPad/HeroRow/HeroRight"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(210, 60)
+layout_mode = 2
+focus_mode = 0
+mouse_default_cursor_shape = 2
+theme_override_colors/font_color = Color(0.0353, 0.0314, 0.0588, 1)
+theme_override_fonts/font = ExtResource("7_black")
+theme_override_font_sizes/font_size = 20
+theme_override_styles/normal = SubResource("StyleBoxFlat_playcta")
+text = "▶  PLAY"
+
+[node name="RealmStripScroll" type="ScrollContainer" parent="SafeMargin/ShellVBox/Stage/TabPlay"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 108)
+layout_mode = 2
+size_flags_horizontal = 3
+vertical_scroll_mode = 0
+scroll_deadzone = 12
+follow_focus = false
+
+[node name="RealmStripRow" type="HBoxContainer" parent="SafeMargin/ShellVBox/Stage/TabPlay/RealmStripScroll"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+mouse_filter = 1
+theme_override_constants/separation = 10
+
+[node name="TabLoadout" type="VBoxContainer" parent="SafeMargin/ShellVBox/Stage"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/separation = 10
+
+[node name="LoadoutHeader" type="HBoxContainer" parent="SafeMargin/ShellVBox/Stage/TabLoadout"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="LoadoutSlotsRow" type="HBoxContainer" parent="SafeMargin/ShellVBox/Stage/TabLoadout/LoadoutHeader"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 10
+
+[node name="SubRelicsBtn" type="Button" parent="SafeMargin/ShellVBox/Stage/TabLoadout/LoadoutHeader"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 44)
+layout_mode = 2
+focus_mode = 0
+mouse_default_cursor_shape = 2
 theme_override_fonts/font = ExtResource("6_puchr")
-theme_override_font_sizes/font_size = 11
-text = "v1.6.5"
+theme_override_font_sizes/font_size = 14
+text = "⚡ RELICS"
+
+[node name="SubBoonsBtn" type="Button" parent="SafeMargin/ShellVBox/Stage/TabLoadout/LoadoutHeader"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 44)
+layout_mode = 2
+focus_mode = 0
+mouse_default_cursor_shape = 2
+theme_override_fonts/font = ExtResource("6_puchr")
+theme_override_font_sizes/font_size = 14
+text = "✦ BOON POOL"
+
+[node name="LoadoutScroll" type="ScrollContainer" parent="SafeMargin/ShellVBox/Stage/TabLoadout"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+scroll_deadzone = 12
+follow_focus = false
+
+[node name="LoadoutGrid" type="GridContainer" parent="SafeMargin/ShellVBox/Stage/TabLoadout/LoadoutScroll"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 1
+theme_override_constants/h_separation = 12
+theme_override_constants/v_separation = 12
+columns = 2
+
+[node name="TabChallenges" type="VBoxContainer" parent="SafeMargin/ShellVBox/Stage"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/separation = 12
+
+[node name="FeaturedRow" type="HBoxContainer" parent="SafeMargin/ShellVBox/Stage/TabChallenges"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_constants/separation = 12
+
+[node name="HeatSection" type="PanelContainer" parent="SafeMargin/ShellVBox/Stage/TabChallenges"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_heatpanel")
+
+[node name="HeatVBox" type="VBoxContainer" parent="SafeMargin/ShellVBox/Stage/TabChallenges/HeatSection"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="HeatHeader" type="HBoxContainer" parent="SafeMargin/ShellVBox/Stage/TabChallenges/HeatSection/HeatVBox"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="HeatTitle" type="Label" parent="SafeMargin/ShellVBox/Stage/TabChallenges/HeatSection/HeatVBox/HeatHeader"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.9961, 0.902, 0.5412, 1)
+theme_override_fonts/font = ExtResource("2_sndoj")
+theme_override_font_sizes/font_size = 18
+text = "🔥 HEAT DIAL  •  0 / 6  (1.00× ✦ SPARKS)"
+
+[node name="HeatResetBtn" type="Button" parent="SafeMargin/ShellVBox/Stage/TabChallenges/HeatSection/HeatVBox/HeatHeader"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 38)
+layout_mode = 2
+focus_mode = 0
+mouse_default_cursor_shape = 2
+theme_override_fonts/font = ExtResource("6_puchr")
+theme_override_font_sizes/font_size = 13
+text = "RESET"
+
+[node name="HeatGrid" type="GridContainer" parent="SafeMargin/ShellVBox/Stage/TabChallenges/HeatSection/HeatVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/h_separation = 10
+theme_override_constants/v_separation = 10
+columns = 4
+
+[node name="TabRanks" type="VBoxContainer" parent="SafeMargin/ShellVBox/Stage"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/separation = 10
+
+[node name="RanksHeader" type="HBoxContainer" parent="SafeMargin/ShellVBox/Stage/TabRanks"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="SubLbBtn" type="Button" parent="SafeMargin/ShellVBox/Stage/TabRanks/RanksHeader"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 44)
+layout_mode = 2
+focus_mode = 0
+mouse_default_cursor_shape = 2
+theme_override_fonts/font = ExtResource("6_puchr")
+theme_override_font_sizes/font_size = 14
+text = "🏆 LEADERBOARDS"
+
+[node name="SubStarsBtn" type="Button" parent="SafeMargin/ShellVBox/Stage/TabRanks/RanksHeader"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 44)
+layout_mode = 2
+focus_mode = 0
+mouse_default_cursor_shape = 2
+theme_override_fonts/font = ExtResource("6_puchr")
+theme_override_font_sizes/font_size = 14
+text = "★ MASTERY 0/24"
+
+[node name="RanksSpacer" type="Control" parent="SafeMargin/ShellVBox/Stage/TabRanks/RanksHeader"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="RanksRefreshBtn" type="Button" parent="SafeMargin/ShellVBox/Stage/TabRanks/RanksHeader"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 44)
+layout_mode = 2
+focus_mode = 0
+mouse_default_cursor_shape = 2
+theme_override_fonts/font = ExtResource("6_puchr")
+theme_override_font_sizes/font_size = 14
+text = "↻ Refresh"
+
+[node name="LbRealmScroll" type="ScrollContainer" parent="SafeMargin/ShellVBox/Stage/TabRanks"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 46)
+layout_mode = 2
+size_flags_horizontal = 3
+vertical_scroll_mode = 0
+scroll_deadzone = 12
+follow_focus = false
+
+[node name="LbRealmRow" type="HBoxContainer" parent="SafeMargin/ShellVBox/Stage/TabRanks/LbRealmScroll"]
+unique_name_in_owner = true
+layout_mode = 2
+mouse_filter = 1
+theme_override_constants/separation = 8
+
+[node name="RanksScroll" type="ScrollContainer" parent="SafeMargin/ShellVBox/Stage/TabRanks"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+scroll_deadzone = 12
+follow_focus = false
+
+[node name="RanksList" type="VBoxContainer" parent="SafeMargin/ShellVBox/Stage/TabRanks/RanksScroll"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 1
+theme_override_constants/separation = 8
+
+[node name="BottomNavBar" type="PanelContainer" parent="SafeMargin/ShellVBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 58)
+layout_mode = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_navpanel")
+
+[node name="NavRow" type="HBoxContainer" parent="SafeMargin/ShellVBox/BottomNavBar"]
+layout_mode = 2
+theme_override_constants/separation = 10
+alignment = 1
+
+[node name="NavPlay" type="Button" parent="SafeMargin/ShellVBox/BottomNavBar/NavRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 46)
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 0
+mouse_default_cursor_shape = 2
+theme_override_fonts/font = ExtResource("7_black")
+theme_override_font_sizes/font_size = 16
+text = "⚔  PLAY"
+
+[node name="NavLoadout" type="Button" parent="SafeMargin/ShellVBox/BottomNavBar/NavRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 46)
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 0
+mouse_default_cursor_shape = 2
+theme_override_fonts/font = ExtResource("7_black")
+theme_override_font_sizes/font_size = 16
+text = "⚡  LOADOUT"
+
+[node name="NavChallenges" type="Button" parent="SafeMargin/ShellVBox/BottomNavBar/NavRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 46)
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 0
+mouse_default_cursor_shape = 2
+theme_override_fonts/font = ExtResource("7_black")
+theme_override_font_sizes/font_size = 16
+text = "🔥  CHALLENGES"
+
+[node name="NavRanks" type="Button" parent="SafeMargin/ShellVBox/BottomNavBar/NavRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 46)
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 0
+mouse_default_cursor_shape = 2
+theme_override_fonts/font = ExtResource("7_black")
+theme_override_font_sizes/font_size = 16
+text = "🏆  RANKS"
